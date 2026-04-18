@@ -1,0 +1,159 @@
+# Audit Trail
+
+The durable record of security-relevant, lifecycle, and workflow decisions made during a session. **Audit records never drop.** They are the authoritative operator-facing view of what happened.
+
+---
+
+## Intent
+
+The [Event Bus](../core/Event-Bus) is the **projection** side of observability — lossy, fan-out, real-time. The audit trail is the **durable** side — append-only, persisted through the active [Session Store](../contracts/Session-Store), queryable after the fact.
+
+Audit answers questions like: who approved this tool call? When was this MCP server first trusted? Which reload introduced the extension that later misbehaved?
+
+---
+
+## Shape
+
+```mermaid
+classDiagram
+    class AuditRecord {
+        recordId : UUID
+        sessionId : UUID
+        revisionId : int
+        correlationId : UUID
+        emittedAt : Instant
+        class : AuditClass
+        kind : string
+        actor : Actor
+        subject : Subject
+        outcome : Outcome
+        data : References
+    }
+    class Actor {
+        type : user | sm | mode | interactor | guardHook | core
+        id : string?
+    }
+    class Subject {
+        type : tool | extension | server | path | prompt | resource | session
+        id : string
+    }
+```
+
+| Field | Meaning |
+|---|---|
+| `recordId` | Globally unique per record. |
+| `correlationId` | Threads related records (same turn, same tool call, same trust exchange). |
+| `class` | High-level category. |
+| `kind` | Typed discriminator. |
+| `actor` | Who decided or caused the event (user / SM / mode / guard / core). |
+| `subject` | What was decided about (tool, server, extension, path, ...). |
+| `outcome` | `approved`, `denied`, `executed`, `failed`, `registered`, `revoked`, etc. |
+| `data` | **References**, never resolved secrets. Argument references, env name references, prompt IDs. |
+
+---
+
+## Audit classes
+
+| Class | What lands here |
+|---|---|
+| `Approval` | Tool-call approvals and denials (every path: SM, mode, allowlist, interactor, guard). |
+| `Compaction` | Context compaction events (threshold hit, summary generated, reassembly). |
+| `StageExecution` | SM stage lifecycle — `StageEntered`, `StageInitFailed` (authoring diagnostic), `StageCheckGateResult`, `StageAssertOutcome`, `StageExited`, `StageCancelled` (strict cancel), `StageGranted` (one-shot tool grant resolved), `WorkflowExit`. |
+| `ModelSwitch` / `ProviderSwitch` | `/model`, `/provider` commands succeeded or failed with capability mismatch. |
+| `ExtensionSetRevision` | Reload added / removed / replaced extensions; manifest revision. |
+| `TrustDecision` | Project trust granted / declined / revoked; MCP server trust changes. |
+| `SMTransition` | State machine transitions, attachments, detachments. |
+| `Integrity` | Integrity check results (checksum, signature, pin). |
+| `SessionLifecycle` | `SessionStarted`, `SessionPersisted`, `SessionResumed`, `SessionClosed`. |
+| `SuppressedError` | An extension explicitly suppressed an error with a reason. |
+
+Each class has a stable set of `kind` values listed on the relevant pages.
+
+---
+
+## Durability
+
+- Audit records are written through the active [Session Store](../contracts/Session-Store).
+- The store owns retention. The filesystem bundled store retains for the life of the session file on disk.
+- Audit records **must** be written before the logical effect propagates where possible. E.g., a `ToolCallApproved` record is written before the tool begins executing. If the store fails to persist, the approval fails per the store's error policy.
+
+This is "audit before act" discipline. It is why core gives the store authority over audit durability.
+
+---
+
+## Audit vs event bus
+
+```mermaid
+flowchart LR
+    Core[core emits event] --> Bus[Event Bus<br/>lossy]
+    Core --> Audit[Audit classifier]
+    Audit -->|if class maps to audit| Store[Session Store]
+    Bus --> Loggers[Loggers]
+    Bus --> UI[UI]
+```
+
+Many events map to audit records; not all. `ToolInvocationProposed` (an informational event) has no audit counterpart; `ToolCallApproved` (a decision) does.
+
+A logger that wants **durability** subscribes as a Logger that marks its class `audit` (see [Loggers](../contracts/Loggers)). Core's own audit path uses the Session Store, which ships bundled.
+
+---
+
+## References, never content
+
+Audit records store **references** to sensitive values:
+
+- Tool arguments → `argsReferences` (e.g., `{ path: "@userInput[3]" }`) or redacted shapes per the tool's contract.
+- Env reads → `envName` (never `envValue`).
+- Prompts → `promptId`.
+- Resources → `resourceId`.
+- User interaction answers → `requestId`, `decision` (e.g., `approved`), never the answer text.
+
+This invariant is repeated across [LLM Context Isolation](../security/LLM-Context-Isolation), [Secrets Hygiene](../security/Secrets-Hygiene), and [Session Manifest](../core/Session-Manifest).
+
+---
+
+## Retention and query
+
+Audit shape is stable within a contract version. Queries (via the `/audit` command or direct store access) filter by:
+
+- `class` / `kind`.
+- `correlationId` (threading).
+- `actor.type`.
+- Time range.
+
+The Session Store decides retention. Filesystem sessions keep everything for as long as the file exists. Cross-session audit aggregation is the operator's problem — out of scope for v1.
+
+---
+
+## Audit during reload
+
+A reload emits a dedicated correlation ID. All records from the reload (validation diagnostics, capability negotiations, extension registrations, ordering-manifest rewrites, trust re-prompts) share it. See [Extension Reloading](../runtime/Extension-Reloading).
+
+---
+
+## Audit at resume
+
+Resume appends to the existing audit history; it does not overwrite. A `SessionResumed` record marks the join, including validation results against the persisted manifest.
+
+Audit records from the pre-crash portion of the session are already persisted. Resume does not re-emit them.
+
+---
+
+## Audit does not replace the event bus
+
+Audit is for the operator question "what happened, why, and who decided it." The event bus is for real-time observation, UI rendering, and debugger tooling. Subscribers that need every transform, every token, every hook invocation use the bus. Audit is the security / lifecycle cut.
+
+---
+
+## Related pages
+
+- [Observability](Observability)
+- [Event Bus](../core/Event-Bus)
+- [Session Store (contract)](../contracts/Session-Store)
+- [Session Manifest](../core/Session-Manifest)
+- [State Machines](../contracts/State-Machines)
+- [Security Modes](../security/Security-Modes)
+- [Tool Approvals](../security/Tool-Approvals)
+- [LLM Context Isolation](../security/LLM-Context-Isolation)
+- [Secrets Hygiene](../security/Secrets-Hygiene)
+- [Extension Reloading](../runtime/Extension-Reloading)

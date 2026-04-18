@@ -1,0 +1,157 @@
+# Extension Discovery
+
+How core finds extensions across layers, orders them, validates them, and registers them. Discovery is **core-owned** — extensions cannot replace the loader.
+
+---
+
+## The flow
+
+```mermaid
+flowchart LR
+    Scan[scan bundled<br/>+ global<br/>+ project] --> Resolve[resolve deps &<br/>layer merge]
+    Resolve --> Order[order within<br/>categories]
+    Order --> Validate[validate shape,<br/>version, config]
+    Validate --> Register[register + activate]
+    Register --> Health[health report]
+```
+
+Each stage emits diagnostic events. See [Health and Diagnostics](../operations/Health-and-Diagnostics), [Validation Pipeline](../contracts/Validation-Pipeline).
+
+---
+
+## Convention over configuration
+
+Discovery is folder-based. Each layer has a conventional subfolder per extension category:
+
+```
+<layer>/
+  providers/
+  tools/
+  hooks/
+  ui/
+  loggers/
+  state-machines/
+  commands/
+  session-stores/
+  context-providers/
+```
+
+A category folder may also contain an **ordering manifest** (abstract term — the wiki does not name a specific file). The ordering manifest is consulted for ordered categories.
+
+The wiki does not specify the on-disk shape beyond this convention. Implementations choose the file format.
+
+---
+
+## Layer scan order
+
+Layers are scanned in order:
+
+1. **Bundled** — from the package.
+2. **Global** — `~/.stud/`.
+3. **Project** — `<cwd>/.stud/` (if trusted).
+
+Scanning continues regardless of earlier-layer results — all three are always scanned. Merging happens in the next stage.
+
+---
+
+## Dependency and layer merge
+
+After scan, core has a union of all discovered extensions with their origin layer. Merging applies per [Configuration Scopes](Configuration-Scopes):
+
+- Unordered categories: name-based override, later-layer wins.
+- Ordered categories: concatenation + optional ordering manifest rewrite.
+
+Then [Dependency Resolution](../contracts/Dependency-Resolution) topologically sorts based on declared `dependsOn` / `optionalCapabilities`. Conflicts (`conflictsWith`) block loading.
+
+---
+
+## Ordering manifest
+
+For ordered categories (Hooks), each layer may supply an ordering manifest that rewrites the order of that category's items for that layer. Example:
+
+- Bundled hooks at `pre-TOOL_CALL observer` load in bundled order.
+- Global ordering manifest rewrites the order → global's order wins for global-provided hooks.
+- Project ordering manifest rewrites the full order — **including hooks from earlier layers** — with a warning event.
+
+A project ordering-manifest rewrite is treated as a control-plane action because it can reposition bundled or global hooks to positions that weaken security (e.g., moving a guard hook to a no-op slot). Trusting the project trusts this. See [Project Trust](../security/Project-Trust) and [Configuration Scopes](Configuration-Scopes).
+
+---
+
+## Validation
+
+Each extension passes through the [Validation Pipeline](../contracts/Validation-Pipeline):
+
+1. Shape (required fields present; types correct).
+2. Contract version compatibility.
+3. Core version compatibility.
+4. Config schema validation (extension-specific).
+5. Register.
+
+Severity is per-category. Critical categories hard-fail the session; optional categories warn-and-skip. See [Validation Pipeline](../contracts/Validation-Pipeline).
+
+---
+
+## Activation
+
+Registration and activation are separate lifecycle steps:
+
+- **Registered** — the extension's contract is validated and it is known to core.
+- **Activated** — the extension's `activate()` has returned. It can now be routed to.
+
+Activation respects **active cardinality** rules from [Cardinality and Activation](../contracts/Cardinality-and-Activation):
+
+- Providers, Tools, Commands, Hooks, Context Providers — all loaded instances activate.
+- UI — unlimited subscribers, one interactor.
+- State Machine — one **attached**, others remain loaded but inactive.
+- Session Store — one active.
+
+---
+
+## Enable / disable
+
+Each layer can disable an inherited extension by name (`disable: true`). Disabling happens before validation — disabled extensions are not validated, registered, or activated.
+
+A disabled extension still appears in the session manifest with a `disabled: true` marker and its origin, for auditability.
+
+---
+
+## Extension state slot allocation
+
+Each activated extension may declare a state slot per [Extension State](../contracts/Extension-State). The slot is allocated during registration; its shape is defined by the extension's contract.
+
+On resume, the allocator uses the persisted manifest to allocate slots with prior state attached where possible. Drift (an extension that declared a slot in the prior session but not in this one) is a session manifest diagnostic — see [Session Manifest](../core/Session-Manifest).
+
+---
+
+## Discovery diagnostics
+
+| Diagnostic | Meaning |
+|---|---|
+| `DiscoveryFolderMissing` | A category folder does not exist in a layer. Info only; not an error. |
+| `DiscoveryFileUnreadable` | Permission / IO issue. Error — the extension fails to load. |
+| `ShapeInvalid` | Validation-pipeline error. |
+| `OrderingRewrite` | A layer's ordering manifest rewrote an inherited order. Warn. |
+| `DependencyMissing` | An extension's `dependsOn` did not resolve. Error or warn per severity. |
+| `DependencyCycle` | Topological sort failed. Error; session refuses to start. |
+
+See [Health and Diagnostics](../operations/Health-and-Diagnostics).
+
+---
+
+## Reload vs fresh discovery
+
+A `/reload` command re-runs discovery against the current layers (without re-prompting for trust if still valid). See [Extension Reloading](Extension-Reloading). A fresh session start re-runs discovery from scratch and may re-prompt for project trust if the project has changed in security-relevant ways.
+
+---
+
+## Related pages
+
+- [Configuration Scopes](Configuration-Scopes)
+- [Project Root](Project-Root)
+- [Extension Reloading](Extension-Reloading)
+- [Dependency Resolution](../contracts/Dependency-Resolution)
+- [Validation Pipeline](../contracts/Validation-Pipeline)
+- [Cardinality and Activation](../contracts/Cardinality-and-Activation)
+- [Extension Lifecycle](../core/Extension-Lifecycle)
+- [Session Manifest](../core/Session-Manifest)
+- [Health and Diagnostics](../operations/Health-and-Diagnostics)
