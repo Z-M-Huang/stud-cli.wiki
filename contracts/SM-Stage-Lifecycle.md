@@ -59,6 +59,31 @@ These names are reserved. An SM that writes `ctx.attempts` (or any other core-pr
 |---|---|---|---|
 | `ctx.<name>` the SM writes | SM-owned, any shape | `Setup`'s preamble, or inherited from a prior stage's `Exit` output | Free naming outside the reserved set above. Read by body templates (see [Stage Definitions § Template placeholders](Stage-Definitions#template-placeholders)) and by `CheckGate`/`Assert` code. Core does not coerce, validate, or enumerate these; the SM owns the names it picks. |
 
+### Lifecycle and mutation
+
+`StageContext` has one writer window and then freezes for SM authors. Core continues to mutate reserved fields under a controlled set of rules.
+
+| Phase | Who may write `ctx` | What may change |
+|---|---|---|
+| `Setup` preamble | SM pipeline code | Any `ctx.<name>` outside the reserved set. Writing a reserved name fails `Setup` with `StageInitFailed`. Core is populating reserved fields in this phase. |
+| After `Setup` returns | Core only | SM-authored fields are frozen from the SM author's perspective — `CheckGate`, `Init`, `Act` body rendering, `Assert`, and `Exit` see the same SM-authored values. Core still appends to `ctx.attempts[]` on each `Assert → retry` re-entry. |
+| `Assert → retry` re-entry of `Act` | Core only | `ctx.attempts[]` grows by one slot; no other core-provided field is rewritten; SM-authored fields are unchanged. |
+| New stage execution (sequential successor, parallel sibling, `retry-later` re-entry) | SM pipeline code, then core | A fresh `StageContext` is built. `ctx.stageExecutionId` is new; `ctx.attempts[]` is a single empty slot; `ctx.upstream` is populated per [How successors receive `StageResult`](#how-successors-receive-stageresult); SM-authored fields are **not** inherited from the prior execution. The SM carries anything it needs across executions through its state slot. |
+
+There is no mid-`Act` mutation channel. An SM author who wants the stage's LLM turn to see a value it did not have at `Setup` must end the stage with `Assert → retry` and re-enter — the retry surface is an extra message in the existing transcript, not a re-render of `ctx`.
+
+### Parallel-fan-out visibility
+
+Each stage execution owns its own `StageContext`. Under a parallel fan-out (see [`NextResult.execution = "parallel"`](#next)):
+
+| Relationship | What the stage sees in `ctx` |
+|---|---|
+| Sibling ↔ sibling | **No visibility.** Parallel siblings run with independent `StageContext` values. `ctx.upstream` is an empty list for each sibling (the pre-fan-out predecessor's `StageResult` is not forwarded into siblings in v1). A sibling that needs a shared input reads it from the SM's state slot as it stood at the start of the compound turn — peer siblings' in-flight writes are not visible. See [Stage Executions § Turn boundary and persistence](../core/Stage-Executions#turn-boundary-and-persistence) and [Extension State § Visibility inside a parallel fan-out](Extension-State#visibility-inside-a-parallel-fan-out-compound-turn). |
+| Sibling → `join` | The `join` stage's `ctx.upstream` receives every sibling's `StageResult` in `NextResult.stages` order. Under v1 strict-cancel, the `join` runs only if every sibling reached `Exit` with `verdict: "ok"`. |
+| Predecessor → sequential successor | `ctx.upstream = [predecessorResult]` on the successor. The reduced `StageResult` (typed fields plus optional `output`) is what crosses the boundary — the predecessor's transcript does not. |
+
+`ctx.host.cancellation` tokens scope to the stage execution. A sibling failure strict-cancels the remaining siblings; their in-flight `Act` is aborted and `Exit` does not run — so nothing those siblings wrote to their `ctx` is observable after the fact. See [Concurrency and Cancellation](../core/Concurrency-and-Cancellation).
+
 ### Template resolution
 
 `Setup` populates the `StageContext`; `Init` interpolates the body template against it (with `ctx` bound to the whole context object) and sends the composed system prompt. A placeholder that names a missing field fails at `Init` with an authoring diagnostic; see [StageInitFailed — authoring diagnostics before Act](#stageinitfailed--authoring-diagnostics-before-act). Resolution never reaches into env, settings, or session message history; see [Stage Definitions § What does not enter the body](Stage-Definitions#what-does-not-enter-the-body).

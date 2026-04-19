@@ -1,6 +1,14 @@
 # Hook Taxonomy
 
-The attachment points extensions use to intercept the [message loop](Message-Loop). This page catalogs the stage × sub-kind matrix and the attachment-point layout. Sub-kind semantics (what `transform`, `observer`, `guard` can do), firing-mode rules, ordering, and SM orthogonality are specified in [Hooks (contract)](../contracts/Hooks) — this page links rather than restates.
+The attachment points extensions use to intercept the [message loop](Message-Loop). This page is the **canonical hook-point inventory** for the runtime — every hook point an extension may attach to is listed below. If a hook point is not named here, it does not exist. Sub-kind semantics (what `transform`, `observer`, `guard` can do), firing-mode rules, ordering mechanics, and SM orthogonality are specified in [Hooks (contract)](../contracts/Hooks) — this page links rather than restates.
+
+---
+
+## Terminology
+
+A **hook point** is a `(turn-stage, position)` pair. A hook attaches to exactly one hook point and declares a `subKind` (transform, observer, or guard). The matrix below enumerates every hook point and the sub-kinds it supports.
+
+Hook-point slot names follow the pattern `<turn-stage>/<position>` (e.g., `COMPOSE_REQUEST/pre`). Extensions reference slots by this name in ordering manifests.
 
 ---
 
@@ -24,24 +32,63 @@ Observers at the pre point fire regardless of guard outcome (so you can observe 
 
 ---
 
-## Stage × sub-kind matrix
+## Canonical hook points
 
-The table below lists the **currently supported** attachment combinations. Individual hook points marked "proposed" are not stable; they will be specified concretely when the kernel exists. This matrix is the catalog surface — specific hook-point names are not.
+The runtime exposes exactly the hook points named below. There are six turn stages, each with `pre` and `post` positions — twelve hook-point slots total. The matrix names each slot and declares which sub-kinds are valid there.
 
-| Turn stage | `pre` transform | `pre` guard | `pre` observer | `post` transform | `post` observer |
-|---|---|---|---|---|---|
-| `RECEIVE_INPUT` | Supported | Supported | Supported | Supported | Supported |
-| `COMPOSE_REQUEST` | Supported | Supported | Supported | Supported | Supported |
-| `SEND_REQUEST` | Supported — **rare** | Supported | Supported | — | Supported |
-| `STREAM_RESPONSE` | Supported — **per-token**; proposed | Supported — **rare** | Supported | — | Supported |
-| `TOOL_CALL` | Supported — **per-call, args-only** | Supported — **per-call** | Supported — **per-call** | Supported — **per-call, result** | Supported — **per-call** |
-| `RENDER` | Supported | — | Supported | — | Supported |
+| Slot | `transform` | `guard` | `observer` | Notes |
+|---|---|---|---|---|
+| `RECEIVE_INPUT/pre` | Supported | Supported | Supported | Input from user or resume-queue is visible; transforms may normalize. |
+| `RECEIVE_INPUT/post` | Supported | — | Supported | Post-normalization view of accepted input. Guards would fire too late to be meaningful. |
+| `COMPOSE_REQUEST/pre` | Supported | Supported | Supported | Before Context Providers contribute. Transforms here reshape user input before assembly. |
+| `COMPOSE_REQUEST/post` | Supported | — | Supported | Assembled request visible; transforms may strip or rewrite. |
+| `SEND_REQUEST/pre` | Supported — **rare** | Supported | Supported | Last chance to intervene before wire send. Transforms are discouraged; prefer `COMPOSE_REQUEST/post`. |
+| `SEND_REQUEST/post` | — | — | Supported | Wire send issued. Observer-only; nothing to transform, nothing to vote on post-send. |
+| `STREAM_RESPONSE/pre` | Supported — **per-token**; proposed | Supported — **rare** | Supported | Streaming deltas. Per-token transforms are a proposed surface — subject to kernel refinement. |
+| `STREAM_RESPONSE/post` | — | — | Supported | Stream complete. Final assistant message assembled. |
+| `TOOL_CALL/pre` | Supported — **per-call, args-only** | Supported — **per-call** | Supported — **per-call** | The primary policy hook point. Transforms see args; guards vote; observers record. |
+| `TOOL_CALL/post` | Supported — **per-call, result** | — | Supported — **per-call** | Transforms may rewrite the tool result; observers audit the outcome. Guards would fire after the side effect. |
+| `RENDER/pre` | Supported | — | Supported | Pre-render transforms of the user-facing message. |
+| `RENDER/post` | — | — | Supported | After the UI sees the rendered output. |
 
-Notes:
+Legend:
 
-- "Supported" means the kind is allowed at that point.
-- "—" means not supported; attaching a hook here is a validation error.
-- "proposed" means the attachment point is under specification and subject to change until the kernel lands.
+- **"Supported"** — the sub-kind is a valid declaration at this slot.
+- **"—"** — invalid; attaching a hook with that sub-kind here fails the [validation pipeline](../contracts/Validation-Pipeline) with `HookInvalidAttachment`.
+- **"rare"** — allowed but discouraged; prefer an earlier slot.
+- **"proposed"** — surface subject to refinement until the implementation kernel lands. Non-stable.
+- **"per-call"** — the hook fires once per tool invocation within the turn stage, not once per turn.
+- **"per-token"** — the hook fires once per streaming delta.
+
+Any combination not named above does not exist. There is no `CLEANUP/post`, no `LLM_RESPONSE/mid`, no `COMMAND_DISPATCH/pre`.
+
+---
+
+## Per-slot ordering
+
+Within a single slot, multiple hooks fire in a **deterministic order** fixed by the [ordering manifest](../runtime/Extension-Discovery#the-ordering-manifest). Sub-kinds interleave inside the slot:
+
+```mermaid
+flowchart TD
+    Slot["slot: e.g., TOOL_CALL/pre"] --> Guards[guards fire in manifest order]
+    Guards -->|any deny| Deny["short-circuit: body blocked"]
+    Guards -->|all approve| Transforms[transforms fire in manifest order]
+    Transforms --> SyncObs[sync observers fire in manifest order]
+    SyncObs --> Async[async observers dispatched<br/>in registration order,<br/>not awaited]
+    Async --> Body[turn-stage body runs]
+    Deny --> PreObs[pre observers still fire<br/>for the deny event]
+    PreObs --> Audit["audit record: blocked"]
+```
+
+Rules visible in the flow:
+
+1. **Guards vote first.** A single deny short-circuits the remainder of the slot's transforms and sync-observers.
+2. **Transforms run after guards approve**, in manifest order. Each sees the prior transform's output.
+3. **Sync observers run after transforms**, in manifest order. They cannot mutate.
+4. **Async observers dispatch last and are not awaited.** They fire in registration order because they do not participate in the ordering manifest — see [Hooks § Firing mode](../contracts/Hooks#firing-mode).
+5. **Pre observers still see a denied turn stage.** A guard deny does not cancel pre-slot observers — observability of "this was blocked" is the point.
+
+The ordering manifest is per-slot (`TOOL_CALL/pre` has its own manifest; `COMPOSE_REQUEST/post` has its own). A project-scope manifest that rewrites bundled or global order emits `OrderingRewrite` and is a [control-plane action](../runtime/Extension-Discovery#the-ordering-manifest).
 
 ---
 

@@ -10,11 +10,12 @@ If you are editing the wiki and add a page that belongs in one of these tours, u
 
 *You have heard of stud-cli and want to know what it is.*
 
-1. [Vision](../overview/Vision) — problem, philosophy, non-goals.
-2. [Glossary](../overview/Glossary) — the vocabulary used everywhere else. Skim; come back as needed.
-3. [High-Level Architecture](../overview/High-Level-Architecture) — one diagram of the whole system.
-4. [Extensibility Boundary](../overview/Extensibility-Boundary) — what is extensible vs. core.
-5. [Default Chat flow](../flows/Default-Chat) — an end-to-end turn with no SM attached. Concretizes the diagram.
+1. [First Run flow](../flows/First-Run) — what the very first invocation looks like (provider setup + project-trust prompt). Grounds the rest of the path in a concrete experience.
+2. [Vision](../overview/Vision) — problem, philosophy, non-goals.
+3. [Glossary](../overview/Glossary) — the vocabulary used everywhere else. Skim; come back as needed.
+4. [High-Level Architecture](../overview/High-Level-Architecture) — one diagram of the whole system.
+5. [Extensibility Boundary](../overview/Extensibility-Boundary) — what is extensible vs. core.
+6. [Default Chat flow](../flows/Default-Chat) — an end-to-end turn with no SM attached. Concretizes the diagram.
 
 After this you should be able to answer: *What does stud-cli do that existing tools do not? What is core vs. extension? How does one turn actually flow?*
 

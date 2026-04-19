@@ -8,7 +8,7 @@ How the `protocol` field in a provider config chooses the adapter that translate
 
 ```mermaid
 flowchart LR
-    Cfg[provider config<br/>protocol: X] --> Match[match adapter<br/>by protocol key]
+    Cfg["provider config<br/>protocol: X"] --> Match[match adapter<br/>by protocol key]
     Match --> A1[anthropic adapter]
     Match --> A2[openai-compatible adapter]
     Match --> A3[gemini adapter]

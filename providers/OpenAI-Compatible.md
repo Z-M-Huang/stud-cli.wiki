@@ -105,7 +105,7 @@ Retry policy (default):
 - `NetworkTimeout` → linear backoff, max 2 attempts.
 - Others → no retry.
 
-User-configurable per provider.
+This adapter's `RateLimited` schedule **overrides** the [core default](../core/Error-Model#core-default-on-ratelimited) because OpenAI-compatible providers typically recover faster than the core default anticipates. User-configurable per provider.
 
 ---
 

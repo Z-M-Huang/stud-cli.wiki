@@ -47,13 +47,13 @@ References are by `{ kind, name }` or `{ kind, capability }`. Capability-based r
 flowchart TD
     Validated[validated set] --> Build[build dependency graph]
     Build --> Cycle{cycle<br/>detected?}
-    Cycle -->|yes| FailCycle[reject: cycle]
+    Cycle -->|yes| FailCycle["reject: cycle"]
     Cycle -->|no| Conflict{conflict<br/>pair loaded?}
-    Conflict -->|yes| FailConflict[reject: conflict]
+    Conflict -->|yes| FailConflict["reject: conflict"]
     Conflict -->|no| Missing{required<br/>dep missing?}
-    Missing -->|yes| FailMissing[reject: missing]
+    Missing -->|yes| FailMissing["reject: missing"]
     Missing -->|no| Topo[topological sort]
-    Topo --> Order[init order: deps first]
+    Topo --> Order["init order: deps first"]
 ```
 
 Cycles fail the session with a clear diagnostic — the wiki does not permit silent topological-break heuristics.

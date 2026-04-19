@@ -75,6 +75,51 @@ For ordered categories (Hooks), each layer may supply an ordering manifest that 
 
 A project ordering-manifest rewrite is treated as a control-plane action because it can reposition bundled or global hooks to positions that weaken security (e.g., moving a guard hook to a no-op slot). Trusting the project trusts this. See [Project Trust](../security/Project-Trust) and [Configuration Scopes](Configuration-Scopes).
 
+### Ordering-manifest shape
+
+The wiki does not prescribe the on-disk file name. The manifest's **logical shape** is a list of slot-keyed orderings:
+
+```mermaid
+classDiagram
+    class OrderingManifest {
+        category : "hooks"
+        slots : OrderingSlot[]
+    }
+    class OrderingSlot {
+        stage : TurnStageName
+        position : "pre" | "post"
+        subKind : "transform" | "observer" | "guard"
+        order : string[]
+    }
+    OrderingManifest --> OrderingSlot
+```
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `category` | literal `"hooks"` | Yes | — | v1 supports only hooks as an ordered category. |
+| `slots` | `OrderingSlot[]` | Yes | — | One entry per turn stage × position × sub-kind being rewritten. |
+
+| `OrderingSlot` field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `stage` | turn-stage name (e.g. `"TOOL_CALL"`) | Yes | — | See [Hook Taxonomy](../core/Hook-Taxonomy). |
+| `position` | `"pre" \| "post"` | Yes | — | Attachment point. |
+| `subKind` | `"transform" \| "observer" \| "guard"` | Yes | — | Hook sub-kind. |
+| `order` | `string[]` (hook names) | Yes | — | The full desired order for this slot. Names not listed are appended in their discovered order with a `HookOrderIncomplete` diagnostic. |
+
+### Merge semantics
+
+A layer's manifest governs only the **slots it declares**. Slots not declared by the manifest follow the default [per-category merge rule](Configuration-Scopes#per-category-merge-rules) (concatenation in layer order).
+
+| Situation | Effect |
+|---|---|
+| Manifest at bundled layer | Fixes the bundled default order for each declared slot. |
+| Manifest at global layer | Rewrites only slots it declares, across bundled + global hooks. Non-declared slots fall through to bundled defaults. |
+| Manifest at project layer | Rewrites any declared slot across bundled + global + project hooks. Emits an `OrderingRewrite` warning event. **Requires project trust.** |
+| Name in `order` that no layer loaded | `HookOrderDangling` diagnostic; the name is skipped. |
+| Duplicate name in `order` | Shape error; layer refuses the manifest. |
+
+A project manifest that silently reorders global or bundled hooks is the canonical example of why [Project Trust](../security/Project-Trust) covers the project's ordering manifest as a control-plane action.
+
 ---
 
 ## Validation

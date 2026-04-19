@@ -11,7 +11,7 @@ flowchart LR
     MCPS[MCP server] --> Tools[tools]
     MCPS --> Prompts[prompts]
     MCPS --> Resources[resources]
-    Tools --> TC[Tools contract<br/>executor: remote]
+    Tools --> TC["Tools contract<br/>executor: remote"]
     Prompts --> PR[Prompt Registry]
     Resources --> RR[Resource Registry]
 ```
@@ -36,36 +36,66 @@ Two layers:
 Merge per [Configuration Scopes](../runtime/Configuration-Scopes):
 
 - Server `id` collisions → project wins.
-- Project disabling a global server by id is supported.
+- Project disabling a global server by id is supported via `disable: true` on the overriding entry.
 - No walk-up for project root.
 
 ---
 
-## Server shape
+## `mcp.json` shape
 
-A server entry declares enough for the MCP client to spawn or connect:
+`mcp.json` carries a single top-level field:
 
 ```mermaid
 classDiagram
+    class MCPFile {
+        servers : MCPServerConfig[]
+    }
     class MCPServerConfig {
         id : string
-        transport : stdio | network
-        command : string?
-        args : []string?
-        url : string?
-        env : map~string,string~?
+        transport : "stdio" | "network"
+        command : string
+        args : string[]
+        url : string
+        env : "map<string, EnvReference>"
+        disable : bool
         trustRequired : bool
     }
+    MCPFile --> MCPServerConfig
 ```
 
-| Field | Meaning |
+### Top-level
+
+| Field | Type | Required | Default | Merge |
+|---|---|---|---|---|
+| `servers` | `MCPServerConfig[]` | No | `[]` | Unordered union across layers; dedup by `id` with project winning on collision. |
+
+An `mcp.json` that contains no `servers` field contributes nothing but is not a shape error.
+
+### `MCPServerConfig`
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `id` | string | Yes | — | Stable identifier; namespace for routed tools / prompts / resources. Unique within the merged set. |
+| `transport` | `"stdio" \| "network"` | Yes | — | Determines which of `command`/`args` or `url` applies. |
+| `command` | string | When `transport: "stdio"` | — | Absolute paths emit a warn diagnostic. Subject to the [secure-defaults](../security/Trust-Model) rules for executable-launching entries. |
+| `args` | `string[]` | No | `[]` | Positional arguments for `stdio` transport. |
+| `url` | string | When `transport: "network"` | — | TLS is enforced. Plaintext `http://` is rejected. |
+| `env` | `map<string, EnvReference>` | No | `{}` | Per-server env injected through the [Env Provider](../core/Env-Provider). **References only, never resolved values.** See [Secrets Hygiene](../security/Secrets-Hygiene). |
+| `disable` | bool | No | `false` | Disables an inherited server by `id` without replacement. |
+| `trustRequired` | bool | No | `false` | Reserved for a future explicit-trust flag; v1 inherits project trust. |
+
+### Merge semantics
+
+| Scenario | Resolution |
 |---|---|
-| `id` | Stable identifier; namespace for routed tools/prompts/resources. |
-| `transport` | `stdio` (spawned subprocess) or `network` (remote endpoint). |
-| `command` / `args` | For `stdio`. Resolved paths as-is; absolute paths emit a warn diagnostic. |
-| `url` | For `network`. TLS enforced. |
-| `env` | Per-server env overrides passed by the env provider. References, not values. |
-| `trustRequired` | Reserved for future explicit-trust flag; v1 inherits project trust. |
+| Same `id` in global and project | Project entry replaces the global entry wholesale — fields are not deep-merged. |
+| Project sets `disable: true` on an inherited `id` | The server is removed from the merged set. |
+| New `id` at any layer | Added to the merged set. |
+| Duplicate `id` within the same layer | Shape error; the session refuses to start. See [Validation Pipeline](../contracts/Validation-Pipeline). |
+
+### `EnvReference`
+
+The `env` map values follow the same shape as `settings.json` `env` values — `"${NAME}"` for an OS env indirection, or a literal string. Literal strings are a project-scope commit footgun; see [Secrets Hygiene](../security/Secrets-Hygiene).
 
 ---
 

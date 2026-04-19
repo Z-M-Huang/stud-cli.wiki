@@ -105,8 +105,8 @@ Events and interactions are different shapes. They travel on different rails.
 flowchart LR
     subgraph core[Core]
         Loop[Message loop]
-        Bus[Event bus<br/>pub/sub, projection]
-        Intx[Interaction protocol<br/>typed request/response]
+        Bus["Event bus<br/>pub/sub, projection"]
+        Intx["Interaction protocol<br/>typed request/response"]
     end
 
     subgraph uiext[UI extension]

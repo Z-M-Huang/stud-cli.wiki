@@ -85,7 +85,7 @@ Organization / account scoping is passed through if the config declares it.
 | `overloaded_error` with retry-after | `ProviderTransient` / `RateLimited` with adapter-honored backoff |
 | Network timeout | `ProviderTransient` / `NetworkTimeout` |
 
-Retry policy: same shape as [OpenAI-Compatible](OpenAI-Compatible); defaults tuned for Anthropic's observed response patterns.
+Retry policy: same shape as [OpenAI-Compatible](OpenAI-Compatible); defaults tuned for Anthropic's observed response patterns. Both adapters override the [core default retry schedule](../core/Error-Model#core-default-on-ratelimited); the core default applies only when no adapter override is declared.
 
 ---
 

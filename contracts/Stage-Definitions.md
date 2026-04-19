@@ -120,7 +120,7 @@ The `completionTool` names a **stage-local completion channel** — not a Tool i
 flowchart TD
     Start[Act starts] --> LLM[LLM turn]
     LLM -->|"called completionTool"| Parse{parse completionSchema}
-    Parse -->|ok| Done[Act ends: completion ok]
+    Parse -->|ok| Done["Act ends: completion ok"]
     Parse -->|fail| Retry[core returns parse-error<br/>as a tool-call result;<br/>Act continues]
     LLM -->|"no tool call<br/>plain-text only"| Steer[core appends a<br/>steering message;<br/>Act continues]
     LLM -->|"called another tool"| RouteTool[dispatch through<br/>allowedTools and gates]
@@ -128,7 +128,7 @@ flowchart TD
     Steer --> TurnCount{"turn count < turnCap?"}
     Retry --> TurnCount
     TurnCount -->|yes| LLM
-    TurnCount -->|no| Cap[Act ends: capHit]
+    TurnCount -->|no| Cap["Act ends: capHit"]
 ```
 
 - **Success.** The LLM calls `completionTool` with a payload that passes `completionSchema`. `Act` ends; `Assert` receives `{ parsed, transcript, attempts }`.

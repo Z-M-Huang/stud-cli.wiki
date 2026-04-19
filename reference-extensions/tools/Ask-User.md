@@ -31,7 +31,7 @@ sequenceDiagram
     Interactor->>User: display prompt
     User-->>Interactor: answer
     Interactor-->>Core: response
-    Core-->>LLM: { answer }
+    Core-->>LLM: "{ answer }"
 ```
 
 This is the canonical pattern where a tool delegates to the Interaction Protocol rather than inventing its own UI.

@@ -53,7 +53,7 @@ The boundary between "recent" and "older" is the session's compaction threshold 
 sequenceDiagram
     autonumber
     participant Core
-    participant Provider as compaction provider<br/>(bundled: LLM-based)
+    participant Provider as "compaction provider<br/>(bundled: LLM-based)"
     participant LLM
     Core->>Provider: request summary<br/>(older history + prior compaction)
     Provider->>LLM: summarization call

@@ -143,9 +143,9 @@ The event bus is explicitly non-authoritative (see [Event Bus](Event-Bus)). A sl
 
 ## Reentrancy
 
-Stages are not reentrant within a turn. A hook that tries to fire another hook on the same stage of the same turn is rejected. Cross-turn reentrancy is fine — a hook that records state and fires on the next turn is normal.
+Turn stages are not reentrant within a turn. A hook that tries to fire another hook on the same turn stage of the same turn is rejected. Cross-turn reentrancy is fine — a hook that records state and fires on the next turn is normal.
 
-State Machines drive workflow progression via stage `Next()` transitions that schedule subsequent stages, not by reentering the current turn stage. See [State Machines](../contracts/State-Machines) and [SM Stage Lifecycle](../contracts/SM-Stage-Lifecycle).
+State Machines drive workflow progression via SM-stage `Next()` transitions that schedule subsequent SM stages, not by reentering the current turn stage. See [State Machines](../contracts/State-Machines) and [SM Stage Lifecycle](../contracts/SM-Stage-Lifecycle).
 
 ---
 

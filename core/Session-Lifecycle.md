@@ -99,7 +99,7 @@ Critical drift (missing attached SM, active Session Store mismatch) fails the re
 
 ```mermaid
 flowchart LR
-    Cl[close requested] --> Drain[drain in-flight<br/>work: turns,<br/>tool calls,<br/>interactions]
+    Cl[close requested] --> Drain["drain in-flight<br/>work: turns,<br/>tool calls,<br/>interactions"]
     Drain --> Snap[final snapshot]
     Snap --> Deact[deactivate extensions<br/>in reverse dep order]
     Deact --> Disp[dispose extensions]

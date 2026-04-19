@@ -32,7 +32,7 @@ flowchart LR
     Start((session start)) --> Setup[Setup]
     Setup --> Init[Init]
     Init --> Gate[CheckGate]
-    Gate -->|proceed| Act[Act: bounded LLM loop]
+    Gate -->|proceed| Act["Act: bounded LLM loop"]
     Act -->|submit_review called<br/>or turnCap| Assert[Assert]
     Assert -->|retry| Act
     Assert -->|ok or fail| Exit[Exit]

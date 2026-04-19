@@ -101,7 +101,7 @@ flowchart LR
     CLI[CLI --mode flag] --> Chosen[chosen mode]
     ProjSet[project settings.json<br/>securityMode] --> Chosen
     GlobSet[global settings.json<br/>securityMode] --> Chosen
-    Default[default: ask] --> Chosen
+    Default["default: ask"] --> Chosen
 ```
 
 Resolution order (highest wins):

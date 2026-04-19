@@ -29,7 +29,7 @@ Isolation is **not** a runtime control in v1. The controls that are:
 
 ```mermaid
 flowchart LR
-    Goal[small<br/>plugin-host kernel] --> Choice[v1: in-process,<br/>trust-gated]
+    Goal[small<br/>plugin-host kernel] --> Choice["v1: in-process,<br/>trust-gated"]
     Choice --> T1[+ low latency<br/>between extensions]
     Choice --> T2[+ simple contracts<br/>no IPC shape]
     Choice --> T3[+ shared memory<br/>for context assembly]

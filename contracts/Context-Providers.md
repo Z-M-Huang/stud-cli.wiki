@@ -16,15 +16,20 @@ Context Providers are the reconciliation: structured, capability-declared contri
 
 ## Context Providers vs Hooks
 
-This is a deliberate architectural choice and worth stating plainly. A pre-`COMPOSE_REQUEST` transform hook could also mutate the outgoing request; the architecture forbids that for LLM-request content. The rule:
+Both Context Providers and [Hooks](Hooks) can land content in the LLM request. They are complementary surfaces, not alternatives — the distinction is the **guarantee** each carries.
 
-| If the extension wants to… | Use… |
-|---|---|
-| Contribute content to the LLM request (prompt fragments, context, system text, resource bindings) | **Context Provider** |
-| Observe, audit, or enforce policy around the request without changing its content | **Hook** (observer or guard) |
-| Transform stage data that is not the LLM request itself (e.g., transform an internal event payload) | **Hook** (transform, on a non-request stage) |
+A `COMPOSE_REQUEST` transform hook **may** introduce new request content: that is what a transform hook does ([Message Loop § COMPOSE_REQUEST](../core/Message-Loop#compose_request), [Hooks contract](Hooks)). A Context Provider contributes through the core [context assembly](../context/Context-Assembly) pipeline, which enforces token budget, priority, contribution-kind typing, and capability flags (including whether the contribution may surface env or settings values).
 
-Transform hooks on the `COMPOSE_REQUEST` stage may rearrange or enforce shape **constraints**, but they may not introduce new content. New content comes through Context Providers, subject to budget and capability rules.
+| If the extension wants to… | Use… | Why |
+|---|---|---|
+| Contribute content that must be budget-bounded, priority-ranked, capability-declared, and audited as a named source (prompt fragments, context snippets, system messages, resource bindings, tool hints) | **Context Provider** | The contract's `budget`, `priority`, `contribution`, and `capabilities` fields are what core reads during assembly. Env/settings surfacing is gated here; the user's `allowSurfacingEnv` session opt-in applies only to Context Providers. |
+| Observe, audit, or enforce policy around the request without changing its content | **Hook** (observer or guard) | Hooks at `COMPOSE_REQUEST` see the composed request without having to author content. |
+| Transform stage data that is not the LLM request (e.g., normalize an input payload in `RECEIVE_INPUT`, mask a render payload in `RENDER`) | **Hook** (transform, on a non-request stage) | The transform surface is category-general, not Context-Provider-shaped. |
+| Rewrite the composed request imperatively — reshape, append, or remove — **without** budget, priority, contribution-kind, or capability accounting | **Hook** (transform, on `COMPOSE_REQUEST`) | Hooks run on the already-assembled request. They bypass Context Provider budget and capability audits. |
+
+Transform hooks on `COMPOSE_REQUEST` are powerful and explicitly permitted: they see the final composed request and may rewrite any part of it, including adding new content. They are **not** subject to the Context Provider budget/priority/capability pipeline — and that is the load-bearing trade-off. A hook that injects env values into the request is **not** audited as a `surfacesEnvValues` provider; a reviewer sees only that a transform hook ran.
+
+Prefer a Context Provider whenever the content is structured (fits one of the four [contribution kinds](#contribution-kinds)), budget-bounded, or sourced from a surface the user should be able to see declared (env, settings, network, filesystem). Reach for a `COMPOSE_REQUEST` transform hook only for imperative, request-shape-level rewrites where the Context Provider guarantees are not needed or do not fit.
 
 ---
 

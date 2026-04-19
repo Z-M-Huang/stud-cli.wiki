@@ -31,7 +31,7 @@ sequenceDiagram
     Core->>Block: pre-TOOL_CALL guard
     Block-->>Core: pass (path outside node_modules)
     Core->>Edit: execute
-    Edit-->>Core: { pathEdited, replacementCount: 3 }
+    Edit-->>Core: "{ pathEdited, replacementCount: 3 }"
     Core->>Log: post-TOOL_CALL observer
     Log-->>Core: recorded
     Core->>Core: ToolInvocationSucceeded

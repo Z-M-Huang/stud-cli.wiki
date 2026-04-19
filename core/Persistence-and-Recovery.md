@@ -72,7 +72,7 @@ flowchart TD
     Start[process crashes] --> Q{was last<br/>snapshot<br/>acknowledged?}
     Q -->|yes| Intact[snapshot intact]
     Q -->|no| Prev[previous snapshot in force]
-    Intact --> Resume[resume: replay journal tail if any]
+    Intact --> Resume["resume: replay journal tail if any"]
     Prev --> Resume
     Resume --> Valid{manifest validates?}
     Valid -->|yes| Active[session Active]
@@ -107,6 +107,26 @@ Resume is the inverse of snapshot. It runs in this order:
 6. Transitions the session to `Resumed`, then `Active` on first input.
 
 See [Session Resume flow](../flows/Session-Resume) for the full sequence including drift outcomes.
+
+---
+
+## Retention and garbage collection
+
+Core does **not** garbage-collect sessions. There is no automatic expiry, no background sweeper, no "sessions older than N days" policy in core.
+
+| Concern | Owned by |
+|---|---|
+| When a session is removed from durable storage | The active [Session Store](../contracts/Session-Store)'s own retention policy. |
+| What "removed" means (hard delete, archive, mark-as-expired) | The Session Store. |
+| User-initiated cleanup | A command that calls through the Session Store's host API; the store implements it. |
+
+A session persists **until** the user or the Session Store implementation acts on it. Saying "persists forever" would overstate the guarantee — a filesystem store eventually faces disk pressure; a remote store may implement tiering or expiry. The core promise is:
+
+- **Durability at the turn boundary** — an acknowledged snapshot is readable until the store removes it.
+- **No silent loss** — a store that removes a session emits an audit record (`SessionRemoved`) so operators can reconcile.
+- **Predictable deletion surface** — every Session Store documents its retention policy on its own contract page. See [Session Store § Retention](../contracts/Session-Store) and the bundled [Filesystem session store reference](../reference-extensions/session-stores/Filesystem).
+
+The reference filesystem store keeps every session on disk until the user removes it. Other stores (future) may choose differently; they declare the policy in their configuration.
 
 ---
 

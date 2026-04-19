@@ -51,9 +51,18 @@ Every logger's `configSchema` must accept:
 | Field | Meaning |
 |---|---|
 | `enabled` | Whether this logger participates. |
-| `redactSecrets` | Whether to apply the default redaction filter before writing. Default: `true`. See [Secrets Hygiene](../security/Secrets-Hygiene). |
+| `level` | Minimum severity to emit — `trace`, `debug`, `info`, `warn`, `error`. Default: `info`. Overridden by the [`--debug`](../runtime/Launch-Arguments#--debug) flag or `logging.level: "debug"` in [`settings.json`](Settings-Shape). |
+| `redactSecrets` | Whether to apply the default redaction filter before writing. Default: `true`. **Must remain `true` whenever `level` is `debug` or below** — see [Debug-level redaction](#debug-level-redaction). |
 
 Plus sink-specific options (file path, remote URL, rotation size).
+
+### Debug-level redaction
+
+Debug and trace levels are the highest-risk levels for secret exfiltration — they widen the aperture on request/response bodies, tool inputs, and provider metadata that might carry resolved secrets. Therefore:
+
+- A conforming logger **must not** disable the redaction filter when its effective `level` is `debug` or `trace`. A configuration that pairs `level: "debug"` with `redactSecrets: false` is a **validation error**, not a warning.
+- The redaction pipeline that runs for debug logs is the **same** pipeline that runs for `info`-level logs. There is no "debug-only" bypass. See [Secrets Hygiene § Redaction pipeline](../security/Secrets-Hygiene#redaction-pipeline).
+- A debug log entry that contains a resolved secret is a **bug in the record producer**, not a logger configuration question. Loggers are defense in depth; the primary duty remains on producers.
 
 ---
 
@@ -103,7 +112,7 @@ Loggers live in a `loggers/` folder under each [configuration scope](../runtime/
 
 | Layer | Location |
 |---|---|
-| Bundled | Ships with the package (at minimum a file logger). |
+| Bundled | Ships with the package. See [File logger reference](../reference-extensions/loggers/File) — the bundled file logger is always loaded. |
 | Global | `~/.stud/loggers/…` |
 | Project | `<cwd>/.stud/loggers/…` |
 
@@ -152,6 +161,9 @@ A logger never:
 - [Audit Trail](../operations/Audit-Trail)
 - [Secrets Hygiene](../security/Secrets-Hygiene)
 - [Event Bus](../core/Event-Bus)
+- [Launch Arguments § --debug](../runtime/Launch-Arguments#--debug)
+- [Settings Shape § logging](Settings-Shape)
+- [File logger reference](../reference-extensions/loggers/File)
 
 ---
 

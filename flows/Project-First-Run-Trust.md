@@ -20,7 +20,7 @@ sequenceDiagram
     actor User
     participant CLI as stud-cli startup
     participant Core
-    participant Trust as trust list (~/.stud/trust.json)
+    participant Trust as "trust list (~/.stud/trust.json)"
     participant TUI
     User->>CLI: "invoke in {cwd}"
     CLI->>Core: bootstrap
@@ -32,15 +32,15 @@ sequenceDiagram
     alt user trusts
         User-->>TUI: trust
         TUI-->>Core: trust
-        Core->>Trust: append { path, decision: trust, timestamp }
+        Core->>Trust: "append { path, decision: trust, timestamp }"
         Core->>Core: load project layer
         Core->>Core: start session with bundled + global + project
     else user declines
         User-->>TUI: decline
         TUI-->>Core: decline
-        Core->>Trust: append { path, decision: decline, timestamp }
+        Core->>Trust: "append { path, decision: decline, timestamp }"
         Core->>Core: start session with bundled + global only
-        Core-->>TUI: notice: project layer skipped
+        Core-->>TUI: "notice: project layer skipped"
     else user picks "trust once"
         User-->>TUI: trust once
         TUI-->>Core: trust once

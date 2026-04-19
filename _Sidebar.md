@@ -52,6 +52,7 @@
 - [Commands](contracts/Commands)
 - [Session Store](contracts/Session-Store)
 - [Context Providers](contracts/Context-Providers)
+- [Settings Shape](contracts/Settings-Shape)
 
 ### Context
 - [Context Assembly](context/Context-Assembly)
@@ -74,16 +75,20 @@
 - [Configuration Scopes](runtime/Configuration-Scopes)
 - [Project Root](runtime/Project-Root)
 - [Extension Discovery](runtime/Extension-Discovery)
+- [Extension Installation](runtime/Extension-Installation)
 - [Extension Reloading](runtime/Extension-Reloading)
 - [Headless and Interactor](runtime/Headless-and-Interactor)
 - [Determinism and Ordering](runtime/Determinism-and-Ordering)
+- [Launch Arguments](runtime/Launch-Arguments)
+- [Network Policy](runtime/Network-Policy)
+- [Platform Integration](runtime/Platform-Integration)
 
 ### Operations
 - [Observability](operations/Observability)
 - [Audit Trail](operations/Audit-Trail)
 - [Health and Diagnostics](operations/Health-and-Diagnostics)
 
-### Providers (reference)
+### Providers (bundled)
 - [Protocol Adapters](providers/Protocol-Adapters)
 - [Model Capabilities](providers/Model-Capabilities)
 - [OpenAI-Compatible](providers/OpenAI-Compatible)
@@ -109,6 +114,20 @@
 **Session Stores**
 - [Filesystem](reference-extensions/session-stores/Filesystem)
 
+**Loggers**
+- [File](reference-extensions/loggers/File)
+
+**Providers**
+- [CLI-Wrapper](reference-extensions/providers/CLI-Wrapper)
+
+**Hooks**
+- [Guard Example](reference-extensions/hooks/Guard-Example)
+- [Transform Example](reference-extensions/hooks/Transform-Example)
+- [Observer Example](reference-extensions/hooks/Observer-Example)
+
+**Context Providers**
+- [System Prompt File](reference-extensions/context-providers/System-Prompt-File)
+
 **Commands**
 - [Built-ins](reference-extensions/commands/Built-ins)
 
@@ -117,19 +136,29 @@
 - [LLM vs SM Orchestration](case-studies/LLM-vs-SM-Orchestration)
 
 ### Flows
+- [First Run](flows/First-Run)
 - [Default Chat](flows/Default-Chat)
 - [Tool Call Cycle](flows/Tool-Call-Cycle)
 - [Hook Interception](flows/Hook-Interception)
+- [Guard Deny Reproposal](flows/Guard-Deny-Reproposal)
 - [State Machine Workflow](flows/State-Machine-Workflow)
+- [SM Stage Retry](flows/SM-Stage-Retry)
 - [Hot Model Switch](flows/Hot-Model-Switch)
 - [Capability Mismatch Switch](flows/Capability-Mismatch-Switch)
 - [Session Resume](flows/Session-Resume)
+- [Session Resume Drift](flows/Session-Resume-Drift)
 - [Approval and Auth](flows/Approval-and-Auth)
+- [Interaction Timeout](flows/Interaction-Timeout)
 - [Headless Run](flows/Headless-Run)
 - [Parallel Tool Approvals](flows/Parallel-Tool-Approvals)
 - [Scope Layering](flows/Scope-Layering)
 - [Project First-Run Trust](flows/Project-First-Run-Trust)
+- [Reload Mid-Turn](flows/Reload-Mid-Turn)
+- [Compaction Warning](flows/Compaction-Warning)
 - [MCP Remote Tool Call](flows/MCP-Remote-Tool-Call)
+- [MCP Prompt Consume](flows/MCP-Prompt-Consume)
+- [MCP Resource Bind](flows/MCP-Resource-Bind)
+- [MCP Reconnect](flows/MCP-Reconnect)
 
 ### Maintainers
 - [CLAUDE.md](CLAUDE)

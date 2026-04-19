@@ -15,9 +15,9 @@ A small refactor: rename a function `getUser` to `loadUser` across a codebase, v
 ```mermaid
 flowchart LR
     start((user asks for rename))
-    start --> step1[LLM: grep for getUser]
-    step1 --> step2[LLM: edit files]
-    step2 --> step3{LLM decides: tests?}
+    start --> step1["LLM: grep for getUser"]
+    step1 --> step2["LLM: edit files"]
+    step2 --> step3{"LLM decides: tests?"}
     step3 -- "sometimes" --> tests[LLM runs tests]
     step3 -- "sometimes" --> commit[LLM commits]
     tests --> commit

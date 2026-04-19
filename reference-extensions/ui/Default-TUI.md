@@ -18,10 +18,10 @@ Reference only. Normative UI contract in [UI](../../contracts/UI).
 
 ```mermaid
 flowchart TD
-    Root[TUI window] --> Header[header:<br/>session id, model, mode]
-    Root --> Main[main pane:<br/>conversation history]
-    Root --> Side[side pane:<br/>tool call summary]
-    Root --> Bottom[bottom:<br/>input + status]
+    Root[TUI window] --> Header["header:<br/>session id, model, mode"]
+    Root --> Main["main pane:<br/>conversation history"]
+    Root --> Side["side pane:<br/>tool call summary"]
+    Root --> Bottom["bottom:<br/>input + status"]
 ```
 
 Panes adapt to terminal size; narrow terminals collapse the side pane into a toggle.

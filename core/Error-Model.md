@@ -93,6 +93,30 @@ Retryable classes declare a retry policy in their contract:
 
 Retries are **audited**. A retried tool call lands in the audit trail with the attempt count so operators see when providers or tools become flaky.
 
+### Core default on `RateLimited`
+
+A provider adapter may override, but core ships a default for `ProviderTransient / RateLimited`:
+
+| Signal | Core response |
+|---|---|
+| Upstream `Retry-After` header present | Honor it exactly. Sleep the given duration, then retry. |
+| No `Retry-After` header | Exponential backoff: `5 → 10 → 20 → 40 → 80 → 160` seconds, with ±20% jitter. |
+| Cap on attempts | 6 attempts total (matching the six-step schedule above). After the sixth failure, surface `RateLimited` as a terminal error on the class. |
+
+Rationale: users ran out of patience before they ran out of retries in pre-v1 experiments — an explicit, bounded default is easier to reason about than an open-ended one. No token budget or cost cap is imposed on top of the retry schedule in v1.
+
+Bundled provider adapters may declare their own retry policy that overrides this default. See [OpenAI-Compatible](../providers/OpenAI-Compatible) and [Anthropic](../providers/Anthropic) for adapter-specific overrides.
+
+### Other retryable classes
+
+| Class | Default |
+|---|---|
+| `ProviderTransient / NetworkTimeout`, `Provider5xx` | Three attempts; exponential backoff `1 → 2 → 4` seconds with jitter. |
+| `ToolTransient / ExecutionTimeout`, `ResourceBusy` | Policy set by the tool's contract. Core does not impose a default here — tools know their own cost. |
+| `Session / StoreUnavailable` | Three attempts; linear backoff `2 → 4 → 6` seconds. After failure, the session errors. |
+
+The SM's stage-level `retryPolicy` (see [SM Stage Lifecycle](../contracts/SM-Stage-Lifecycle)) sits **on top** of these defaults — the SM decides whether a failed tool call re-enters `Act`, not the class-level retry. The class-level retry governs transport-level redo; the SM's retry governs workflow-level redo.
+
 ---
 
 ## Interaction Protocol on error

@@ -28,7 +28,7 @@ sequenceDiagram
     LLM->>Core: tool call Compact
     Core->>Compact: run now
     Compact-->>Core: summary integrated<br/>into history
-    Core-->>LLM: { beforeTokens, afterTokens, summaryRef }
+    Core-->>LLM: "{ beforeTokens, afterTokens, summaryRef }"
 ```
 
 The tool exists so an SM or a workflow can decide compaction should fire before the threshold would otherwise trigger it. See [Compaction and Memory](../../context/Compaction-and-Memory).

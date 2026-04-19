@@ -79,7 +79,7 @@ A single run of stud-cli from start to close. Has a [lifecycle](../core/Session-
 One user-visible pass of the [message loop](../core/Message-Loop): the core walks input, composes a request, streams the response, executes tool calls, renders. Turns are the unit gated by [SM precedence](#sm-precedence).
 
 ### turn stage
-A named point inside a single turn: `RECEIVE_INPUT`, `COMPOSE_REQUEST`, `SEND_REQUEST`, `STREAM_RESPONSE`, `TOOL_CALL`, `RENDER`, and others documented in [Message Loop](../core/Message-Loop). Turn stages are core-owned and not extensible; [Hooks](../contracts/Hooks) attach to them. **Not** the same as a workflow **stage** (below).
+A named point inside a single turn: `RECEIVE_INPUT`, `COMPOSE_REQUEST`, `SEND_REQUEST`, `STREAM_RESPONSE`, `TOOL_CALL`, `RENDER`, and others documented in [Message Loop](../core/Message-Loop). Turn stages are core-owned and not extensible; [Hooks](../contracts/Hooks) attach to them. **Distinct from an [SM stage](#stage).** Turn stages are core-owned turn-internal phases; SM stages are workflow units owned by an attached [state machine](#state-machine-sm). When both coexist, each SM stage execution runs its own pass of the turn stages internally — see [Message Loop § Stage sequence](../core/Message-Loop#stage-sequence). When normative prose writes only `stage`, it refers to the SM stage unless the surrounding heading scopes it to `turn stage`.
 
 ### hook
 A turn-stage-scoped interception point. Three sub-kinds:
@@ -92,7 +92,7 @@ See [Hooks contract](../contracts/Hooks).
 An authoritative workflow engine. The attached SM drives workflow as a **Stage pipeline** (see below) inside the orchestrator session and takes [SM precedence](#sm-precedence) on gated tool calls. **One attached per session; many may be loaded.** SMs are orthogonal to hooks (the SM owns coarse workflow flow; guard hooks own per-call argument-sensitive deny) and to commands (commands act on the orchestrator session and are never gated by the SM). See [State Machines contract](../contracts/State-Machines).
 
 ### stage
-A named unit of the SM workflow (e.g., `Plan`, `Build`, `Review`). A stage runs as a fresh LLM transcript block — a [stage execution](#stage-execution) — inside the [orchestrator session](#orchestrator-session), following the stage lifecycle `Setup → Init → CheckGate → Act → Assert → Exit → Next`. Distinct from a [turn stage](#turn-stage). See [SM Stage Lifecycle](../contracts/SM-Stage-Lifecycle).
+Short for **SM stage** — a named unit of the SM workflow (e.g., `Plan`, `Build`, `Review`). A stage runs as a fresh LLM transcript block — a [stage execution](#stage-execution) — inside the [orchestrator session](#orchestrator-session), following the stage lifecycle `Setup → Init → CheckGate → Act → Assert → Exit → Next`. **Distinct from a [turn stage](#turn-stage).** Turn stages are core-owned turn-internal phases (`RECEIVE_INPUT`, `COMPOSE_REQUEST`, …); SM stages are workflow units an attached SM owns. Prose names the kind explicitly (`SM stage` / `turn stage`) whenever the distinction could be ambiguous. See [SM Stage Lifecycle](../contracts/SM-Stage-Lifecycle).
 
 ### stage definition
 The declared shape of a stage: a markdown body (the system-prompt template) plus frontmatter: `id`, `name`, `allowedTools`, `completionTool`, `completionSchema`, `retryPolicy`, `turnCap`, `resolutionPolicy`. All eight frontmatter fields are required. See [Stage Definitions](../contracts/Stage-Definitions).
@@ -117,6 +117,9 @@ The schema declared in a [stage definition](#stage-definition)'s frontmatter. Wh
 
 ### turnCap
 The declared maximum LLM turn count for a stage execution. If reached before `completionTool` fires, the stage exits with a cap outcome and `Assert` runs with the raw transcript. Required in every [stage definition](#stage-definition).
+
+### envelope
+The set of tool calls the attached SM has SM-approved for the current stage attempt: the stage definition's `allowedTools` **plus** any currently-active `grantStageTool` tokens minted for this attempt. A proposal **in-envelope** is SM-approved (mode gate bypassed, guard hooks still run); a proposal **out-of-envelope** triggers a core-auto-issued `grantStageTool` interaction that may approve (adding a token to the envelope), deny, or defer. Envelope scope is per attempt — tokens do not carry across `Assert → retry` re-entries and are discarded on a `retry-later` new stage execution. Distinct from `allowedTools` (the static contract field) and `grantStageTool` (the interaction kind that expands the envelope one call at a time). See [SM precedence](#sm-precedence), [SM Stage Lifecycle § Act](../contracts/SM-Stage-Lifecycle#act), and [Interaction Protocol § grantStageTool](../core/Interaction-Protocol#grantstagetool).
 
 ### event bus
 Core → consumer pub/sub channel for projection. **Events are non-authoritative** — control flow does not ride the bus. UIs subscribe to reflect state; they do not gate state via events. See [Event Bus](../core/Event-Bus).
@@ -145,6 +148,24 @@ Core subsystem that builds the LLM request: system prompt + history + tool defin
 
 ### context provider
 An extension that contributes prompt fragments, context snippets, resource references, or system messages to [context assembly](../context/Context-Assembly). Declares target stage, budget, and capability flags (including whether it surfaces env/settings values). See [Context Providers contract](../contracts/Context-Providers).
+
+### prompt-fragment
+A [Context Provider contribution kind](../contracts/Context-Providers#contribution-kinds). A text chunk inlined into the message history or user-context section. Budget- and priority-bounded by the contract; see [Context Assembly](../context/Context-Assembly).
+
+### system-message
+A [Context Provider contribution kind](../contracts/Context-Providers#contribution-kinds). A string injected into the system-prompt layer alongside the bundled default.
+
+### resource-binding
+A [Context Provider contribution kind](../contracts/Context-Providers#contribution-kinds). A pointer to an entry in the [Resource Registry](../core/Resource-Registry); core fetches and **inlines** the referenced content during assembly. Also called a **binding** in prose.
+
+### tool-hint
+A [Context Provider contribution kind](../contracts/Context-Providers#contribution-kinds). A structured hint steering the model toward or away from particular tools. Does **not** register new tools — that is the [Tools contract](../contracts/Tools).
+
+### snippet
+Colloquial for a prompt-fragment-sized chunk of context. Normative pages prefer `prompt-fragment`; `snippet` appears in informal prose where brevity matters.
+
+### inlining
+The assembly-time act of fetching referenced content — for example, a [`resource-binding`](#resource-binding)'s target from the [Resource Registry](../core/Resource-Registry) — and embedding it into the composed LLM request. Contrast with a **reference**, which points at content without embedding it.
 
 ### prompt registry
 Core registry of prompt surfaces (including MCP prompts). Exposed to Commands and Context Providers. See [Prompt Registry](../core/Prompt-Registry).
@@ -183,6 +204,9 @@ The extension category for session persistence. Owns both read and write. **Exac
 
 ### resume
 Reopening a persisted session. Core replays the manifest, restores state slots, and checks drift. Critical drift (missing provider, SM, Session Store) fails fast; optional drift warns. See [Session Resume flow](../flows/Session-Resume).
+
+### serialization
+Writing the [session manifest](#session-manifest) and per-extension [state slots](#state-slot) through the active [Session Store](../contracts/Session-Store). Core owns the manifest shape; the store owns the on-disk or remote representation. The manifest records **references, never resolved secrets** (see [Secrets Hygiene](../security/Secrets-Hygiene)). See [Persistence and Recovery](../core/Persistence-and-Recovery).
 
 ---
 
@@ -237,6 +261,9 @@ The invariant that env/settings values never enter the LLM request except via tw
 ### extension isolation (v1)
 v1 runs all extensions **in-process with no sandbox**. Trust is enforced by project-trust prompts and extension review, not by a sandbox. Documented explicitly with enumerated future models. See [Extension Isolation](../security/Extension-Isolation).
 
+### redaction
+The masking or removal of sensitive substrings — resolved secret values, env-reference contents, tokens — before a value leaves core into any sink: loggers, audit records, event-bus payloads, debug output. Redaction is the boundary control. Budget truncation is **not** redaction; a truncated payload may still contain the tail of a secret. See [Secrets Hygiene](../security/Secrets-Hygiene).
+
 ---
 
 ## Observability
@@ -249,6 +276,9 @@ A durable record of an authoritative action: approvals, forced prompts, compacti
 
 ### logger
 The extension category for log sinks. Fan-out. Observers — not gates. See [Loggers contract](../contracts/Loggers).
+
+### sink
+A downstream consumer of projection — a [Logger](../contracts/Loggers), an observer [Hook](../contracts/Hooks), or a UI subscriber. Sinks **observe** state; they never gate it. See [Event Bus § non-authoritative rule](../core/Event-Bus).
 
 ---
 
@@ -266,6 +296,9 @@ MCP server startup inherits project-scope trust — a project's first-run prompt
 
 ### wiki spine
 The minimal reading path from Home → a reading path → a flow that delivers a complete mental model. Named in [Reading Paths](../meta/Reading-Paths).
+
+### determinism
+The property that the same inputs produce the same outputs. stud-cli is deterministic where it can be (context assembly, event ordering, stage scheduling, tool dispatch order) and non-deterministic where it must be (LLM sampling, compaction summarization, user input timing, the clock). Deterministic workflows keep their Context Provider inputs deterministic and their SM assertions independent of sampling noise. See [Determinism and Ordering](../runtime/Determinism-and-Ordering).
 
 ### ai-sdk
 Vercel's TypeScript SDK for LLM interaction. stud-cli builds on it; core speaks `ai-sdk` `tool()` shapes through the [Tools contract](../contracts/Tools).

@@ -32,11 +32,11 @@ flowchart LR
         P1[RepoLint]
         P2[Bash - override]
     end
-    Bundled --> Merge
-    Global --> Merge
-    Project --> Merge
+    Bundled -->|contribute| Merge
+    Global -->|contribute| Merge
+    Project -->|contribute + override| Merge
     Merge((layer merge))
-    Merge --> Live[live tool set]
+    Merge -->|resolve| Live[live tool set]
 ```
 
 ---

@@ -14,7 +14,7 @@ flowchart LR
     History[conversation history] --> Req
     Tools[tool manifest] --> Req
     Ctx[context fragments<br/>from providers] --> Req
-    Params[model parameters<br/>temperature, max tokens, etc.] --> Req
+    Params["model parameters<br/>temperature, max tokens, etc."] --> Req
 ```
 
 Assembly is a pure build step from session state + Context Provider contributions to the outgoing request. The transformation is **core-owned** so it is deterministic (modulo non-determinism already inherent to session state, e.g., past tool results).
@@ -96,7 +96,7 @@ Contributions are **additive** by default. Exclusive-slot contributions (a singl
 
 ## Hooks and assembly
 
-Hooks attach at stage boundaries:
+Hooks attach at turn-stage boundaries around `COMPOSE_REQUEST`:
 
 - `pre-COMPOSE_REQUEST transform` can adjust session inputs before assembly.
 - `post-COMPOSE_REQUEST transform` can adjust the assembled request before send.
@@ -112,12 +112,12 @@ When an SM is attached, each [stage execution](../core/Stage-Executions) runs it
 
 | Input | When stage-local | When session-scope (no SM attached) |
 |---|---|---|
-| System prompt | The stage's rendered body template (with `ctx` placeholders substituted). The bundled-default system prompt does **not** apply inside a stage. | Bundled default + any system-message Context Providers. |
+| System prompt | The stage's rendered body template (with `ctx` placeholders substituted against the populated [`StageContext`](../contracts/SM-Stage-Lifecycle#stagecontext)). The bundled-default system prompt does **not** apply inside a stage. | Bundled default + any system-message Context Providers. |
 | Conversation history | The stage's own `Act` messages so far for this execution. Session message history is **not** replayed into the stage transcript. | Session message history. |
 | Tool manifest | Orchestrator-session tool set narrowed by the stage's `allowedTools`, plus the injected completion channel (`completionTool`). | Registered, active Tools filtered for the current security mode. |
 | Context Provider contributions | Per their targeting, same as below. | Per their targeting. |
 
-Stage isolation is by construction. A stage that needs prior conversation or a prior stage's output reads it through `ctx`, which the SM explicitly populates. Implicit replay would defeat the stage's declared `completionSchema` and `allowedTools` bounds. See [Stage Executions — Stage-local transcript](../core/Stage-Executions#stage-local-transcript--what-the-llm-sees).
+Stage isolation is by construction. A stage that needs prior conversation or a prior stage's output reads it through [`ctx`](../contracts/SM-Stage-Lifecycle#stagecontext), which the SM explicitly populates in `Setup`. Implicit replay would defeat the stage's declared `completionSchema` and `allowedTools` bounds. See [SM Stage Lifecycle § StageContext](../contracts/SM-Stage-Lifecycle#stagecontext) for the `ctx` shape, mutation rules, and parallel-fan-out visibility, and [Stage Executions — Stage-local transcript](../core/Stage-Executions#stage-local-transcript--what-the-llm-sees) for how the transcript is assembled.
 
 The SM does not rewrite the orchestrator's assembled request. Stage-level composition is the mechanism.
 

@@ -36,9 +36,9 @@ Merge rule: **name-based override, later-layer wins.**
 
 ```mermaid
 flowchart LR
-    B[bundled: X, Y, Z] --> M
-    G[global: X', W] --> M
-    P[project: X'', V] --> M
+    B["bundled: X, Y, Z"] --> M
+    G["global: X', W"] --> M
+    P["project: X'', V"] --> M
     M[merged] --> Final[X'' from project<br/>Y from bundled<br/>Z from bundled<br/>W from global<br/>V from project]
 ```
 

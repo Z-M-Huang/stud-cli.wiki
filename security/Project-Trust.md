@@ -54,16 +54,46 @@ The prompt **does not** execute discovered code to summarize it. File-name and d
 
 ## The trust list
 
-A user-global file under `~/.stud/` records the decision for each path:
+A user-global file under `~/.stud/` records the decision for each path. It is **user-global only** — no bundled or project scope, no merge semantics across layers.
 
-| Field | Meaning |
-|---|---|
-| `path` | Absolute, canonicalized. |
-| `decision` | `trusted` or `declined`. |
-| `grantedAt` | Timestamp of the decision. |
-| `note` | Optional user comment. |
+### Shape
 
-The list is an append-only record with the newest decision wins semantics for a given path. Editing the list (to remove or flip a decision) takes effect on the next session start in that directory.
+```mermaid
+classDiagram
+    class TrustList {
+        entries : TrustEntry[]
+    }
+    class TrustEntry {
+        path : string
+        decision : "trusted" | "declined"
+        grantedAt : string
+        schemaVersion : int
+        note : string
+    }
+    TrustList --> TrustEntry
+```
+
+### Top-level
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `entries` | `TrustEntry[]` | Yes | `[]` | Append-only; newest entry for a given `path` wins. |
+
+### `TrustEntry`
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `path` | string | Yes | — | Absolute, canonicalized (symlinks resolved). See [Project Root § canonicalization](../runtime/Project-Root). |
+| `decision` | `"trusted" \| "declined"` | Yes | — | Trust-once decisions are **not** recorded. |
+| `grantedAt` | ISO 8601 timestamp string | Yes | — | Time of the decision. |
+| `schemaVersion` | int | Yes | `1` | Allows a future core version to invalidate older entries; see [Re-prompt triggers](#re-prompt-triggers). |
+| `note` | string | No | `""` | Optional free-text user comment. |
+
+### Resolution
+
+For a given launch path, core canonicalizes the cwd, looks for entries with the matching `path`, and takes the one with the newest `grantedAt`. If the newest entry's `decision` is `trusted` and `schemaVersion` is current, project scope loads silently. Otherwise the prompt fires.
+
+Editing the list to remove or flip a decision takes effect on the next session start in that directory. Core never modifies existing entries — it appends a new entry when the user re-decides.
 
 ---
 

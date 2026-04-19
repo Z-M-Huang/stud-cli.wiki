@@ -29,7 +29,7 @@ sequenceDiagram
     User->>TUI: 'rename foo to bar in src/'
     TUI->>Core: input
     Core->>Provider: request (stage SEND_REQUEST)
-    Provider-->>Core: tool_calls = [Edit(...)]
+    Provider-->>Core: "tool_calls = [Edit(...)]"
     Core->>Core: ToolInvocationProposed
     Core->>TUI: approval request
     TUI->>User: approve Edit in src/foo.ts?
@@ -38,7 +38,7 @@ sequenceDiagram
     Core->>Hooks: pre-TOOL_CALL (transform + guard)
     Hooks-->>Core: pass
     Core->>Tool: execute
-    Tool-->>Core: { pathEdited, replacementCount }
+    Tool-->>Core: "{ pathEdited, replacementCount }"
     Core->>Hooks: post-TOOL_CALL (observer + transform)
     Hooks-->>Core: pass
     Core->>Core: ToolInvocationSucceeded event

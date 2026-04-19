@@ -101,7 +101,7 @@ If you are unsure, [Extensibility Boundary](../overview/Extensibility-Boundary) 
 - **Pick the kind by purpose.** `flowchart` for control flow, `sequenceDiagram` for actor interactions, `stateDiagram-v2` for lifecycles, `classDiagram` for data shapes.
 - **Label every arrow.** Unlabeled arrows are bugs per CLAUDE.md rule 3.
 - **Prefer many small over one big.** If you hit ~15 nodes or ~20 arrows, split.
-- **Node IDs are short, labels are human.** `s1[SM state: PLAN]` not `SM_state_PLAN_node`.
+- **Node IDs are short, labels are human.** `s1["SM state: PLAN"]` not `SM_state_PLAN_node`.
 - **Quote labels with commas, colons, or parentheses.** Mermaid parses strictly.
 - **Do not add decorative diagrams.** If prose is clearer, use prose.
 

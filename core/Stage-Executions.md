@@ -153,7 +153,7 @@ The `InteractionRequest.kind = "grantStageTool"` payload shape, the full field l
 
 ```mermaid
 flowchart TD
-    Start((parent exit)) -->|fan-out| Schedule[scheduler: spawn siblings]
+    Start((parent exit)) -->|fan-out| Schedule["scheduler: spawn siblings"]
     Schedule -->|bounded by<br/>concurrency cap| A[sibling A]
     Schedule -->|spawn| B[sibling B]
     Schedule -->|spawn| C[sibling C]

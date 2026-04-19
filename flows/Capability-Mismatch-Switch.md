@@ -27,7 +27,7 @@ sequenceDiagram
     TUI->>Core: command
     Core->>Core: hold new turns
     Core->>Adapter: "get CapabilitySet for {new-model}"
-    Adapter-->>Core: { toolCalling: none, ... }
+    Adapter-->>Core: "{ toolCalling: none, ... }"
     Core->>Core: check against session contract
     Note over Core: hard dep toolCalling unsatisfied
     Core-->>TUI: fail with diagnostic

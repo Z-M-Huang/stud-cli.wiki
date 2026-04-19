@@ -17,12 +17,12 @@ One surface. Per-extension scoped. No bulk read. Never inline content into event
 ```mermaid
 flowchart LR
     Call[host.env.get name] --> Scoped{name declared<br/>by calling<br/>extension?}
-    Scoped -->|no| Deny[error: undeclared name]
+    Scoped -->|no| Deny["error: undeclared name"]
     Scoped -->|yes| OS{set in OS env?}
     OS -->|yes| Return1[return value]
     OS -->|no| Settings{set in<br/>settings.json env<br/>section?}
     Settings -->|yes| Return2[return value]
-    Settings -->|no| Missing[error: not set]
+    Settings -->|no| Missing["error: not set"]
 ```
 
 The resolution stages:

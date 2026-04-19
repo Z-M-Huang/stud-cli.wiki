@@ -52,7 +52,7 @@ sequenceDiagram
     TUI->>Core: command
     Core->>Provider: activate
     Provider->>Auth: start device-code
-    Auth-->>Provider: { code, verification_url, expires_in }
+    Auth-->>Provider: "{ code, verification_url, expires_in }"
     Provider->>Core: "request interaction { kind: 'deviceCode', code, url }"
     Core->>TUI: InteractionRequest
     TUI->>User: "display: visit {url} — enter {code}"
@@ -61,10 +61,10 @@ sequenceDiagram
         Auth-->>User: approve
     and provider polling
         Provider->>Auth: poll
-        Auth-->>Provider: { access_token } (when approved)
+        Auth-->>Provider: "{ access_token } (when approved)"
     end
     Provider-->>Core: "activated — credential stored by ref"
-    Core-->>TUI: InteractionResponse { ok: true }
+    Core-->>TUI: "InteractionResponse { ok: true }"
     Core-->>TUI: provider ready
 ```
 

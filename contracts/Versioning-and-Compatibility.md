@@ -57,9 +57,9 @@ An extension loads iff **both** axes agree.
 ```mermaid
 flowchart TD
     Start[load extension] --> CV{contractVersion<br/>compatible with<br/>core's contract for this<br/>category?}
-    CV -->|no| Fail1[reject: contract mismatch]
+    CV -->|no| Fail1["reject: contract mismatch"]
     CV -->|yes| RCV{core version in<br/>requiredCoreVersion<br/>range?}
-    RCV -->|no| Fail2[reject: core-version mismatch]
+    RCV -->|no| Fail2["reject: core-version mismatch"]
     RCV -->|yes| Load[proceed to config validation]
 ```
 

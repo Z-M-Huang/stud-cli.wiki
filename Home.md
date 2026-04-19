@@ -22,6 +22,7 @@ A minimalist coding-assistant CLI built on Vercel's `ai-sdk`. Core is a small pl
 
 | You are… | Start here |
 |---|---|
+| Running stud-cli for the first time | [First Run flow](flows/First-Run) → [Vision](overview/Vision) → [Default Chat flow](flows/Default-Chat) |
 | New to stud-cli | [Vision](overview/Vision) → [High-Level Architecture](overview/High-Level-Architecture) → [Default Chat flow](flows/Default-Chat) |
 | Writing an extension | [Contract Pattern](contracts/Contract-Pattern) → your category's contract under [contracts/](contracts/Contract-Pattern) |
 | Designing a state-machine workflow | [State Machines contract](contracts/State-Machines) → [State Machine Workflow flow](flows/State-Machine-Workflow) → [Ralph case study](case-studies/Ralph) |
