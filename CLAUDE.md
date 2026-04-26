@@ -16,8 +16,8 @@ When text and code disagree, the wiki is the spec and the code is the bug. Updat
 
 1. **Architecture and business stories only.** No source code, no implementation file paths, no function signatures.
 2. **No duplicate content.** Link across pages rather than restating. **Exception:** safety-critical invariants may be restated verbatim where a reader is likely to land without the canonical page in context. The invariants that may repeat are:
-   - SM precedence (SM runs first on gated tool calls; SM-approve via `allowedTools` or matching `grantStageTool` token → run in any mode, mode gate bypassed, guard hooks still run; SM-deny via out-of-envelope with `grantStageTool` returning `deny`/`defer` or headless auto-denied → block in any mode; no SM attached → mode gate applies).
-   - LLM context isolation (env / `settings.json` do not enter the LLM request except via user input or a capability-declaring Context Provider with user confirmation; no bulk-read-env API).
+   - SM precedence (SM runs first on gated tool calls; SM-approve via `allowedTools` or matching `grantStageTool` token → run in any mode, mode gate bypassed, guard hooks still run; SM-deny via out-of-envelope with `grantStageTool` returning `deny`/`defer` → block in any mode; no SM attached → mode gate applies. In headless mode every Interaction Protocol request — including `grantStageTool` — emits-and-halts; `--yolo` is the only escape.).
+   - LLM context isolation (env / `settings.json` / credentials / secrets do not enter the LLM request — hard ban; the only sanctioned path is user-typed input. No capability flag, no Context Provider escape, no consent-gated session opt-in. No bulk-read-env API.).
    - Mode is session-fixed (no runtime security-mode switch).
    - Single active Session Store per session; resume uses the same store that wrote the session.
    - Project trust required on first entry to a new project; no auto-load of untrusted `.stud/`.

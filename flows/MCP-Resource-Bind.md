@@ -80,15 +80,13 @@ Truncation is not a security control. A resource whose prefix contains a secret 
 
 ## Capability declaration
 
-The CP must declare:
+The CP must:
 
-| Capability | Required when | Covered by |
-|---|---|---|
-| `callsNetwork` | Binding resolution goes over MCP network transport. | User's `allowNetworkContributions` opt-in (mirrors `allowSurfacingEnv`). |
-| `surfacesEnvValues` | Resource content ever contains env references the CP splices. Usually **false** — the CP passes bytes through. | User's `allowSurfacingEnv`. |
-| `readsLocalFiles` | Usually false for MCP resources. True if the CP reads its own cache on disk. | No extra opt-in — local reads are routine. |
+- Treat MCP resource content as **untrusted input** (it may carry prompt injection); see [MCP § Untrusted content](../integrations/MCP#untrusted-content).
+- Pass bytes through unchanged — the CP cannot splice env values into the resource content (Context Providers do not have `host.env.get()`; see [LLM Context Isolation](../security/LLM-Context-Isolation)).
+- Surface MCP-trust posture appropriately: a binding whose server is no longer trusted must not resolve. See [MCP Trust](../security/MCP-Trust).
 
-A CP that declares `callsNetwork: false` but its binding requires the network is a validation error — the declaration is wrong. Runtime audits catch the discrepancy.
+A CP whose binding implementation reaches the network for resolution does so under MCP-client transport — not via a Context-Provider capability flag (those don't exist any more).
 
 ---
 

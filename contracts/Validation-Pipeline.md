@@ -10,69 +10,87 @@ The load-time checks every extension passes through before it becomes `Loaded`. 
 
 ```mermaid
 flowchart LR
-    Disc[Discovered] --> Shape[shape check] --> CV[contractVersion<br/>compat] --> RCV[core-version<br/>compat] --> Config[config-schema<br/>validation] --> Register[register]
-    Shape -. reject .-> Fail
-    CV -. reject .-> Fail
-    RCV -. reject .-> Fail
-    Config -. reject .-> Fail
-    Fail[validation failed]
+    Disc[Discovered] -->|next| Shape[shape check]
+    Shape -->|ok| CV[contractVersion<br/>compat]
+    CV -->|ok| RCV[core-version<br/>compat]
+    RCV -->|ok| Config[config-schema<br/>validation]
+    Config -->|ok| Register[register]
+    Shape -. fail .-> Fail
+    CV -. fail .-> Fail
+    RCV -. fail .-> Fail
+    Config -. fail .-> Fail
+    Fail[disabled]
 ```
+
+Validation runs in this exact order for each discovered extension:
+
+1. `shape`
+2. `contractVersion`
+3. `requiredCoreVersion`
+4. `configSchema`
+5. `register`
+
+A stage failure stops validation for that extension, records a structured diagnostic, and disables that extension. Validation failures do not abort session startup.
 
 ### 1. Shape check
 
-Does the extension declare a `kind`, `contractVersion`, `requiredCoreVersion`, lifecycle functions, and `configSchema`? Is the declaration itself well-formed?
+Core verifies that the discovered manifest is structurally well-formed for validation purposes: required manifest fields exist, string fields are non-empty, and contract-provided validation inputs are usable.
 
-Failures here mean the extension is structurally invalid. Severity: **always fatal for this extension** regardless of category.
+Failures here disable the extension with stage `shape` and a manifest field path when available.
 
 ### 2. `contractVersion` compatibility
 
-Does `contractVersion` fall inside the range of versions core accepts for this category? See [Versioning and Compatibility](Versioning-and-Compatibility).
+Core verifies that the extension's `contractVersion` is compatible with the current contract version.
 
-Failures: severity follows the category's `validationSeverity`.
+Failures disable the extension with stage `contractVersion` and path `/contractVersion`.
 
-### 3. Core version compatibility
+### 3. `requiredCoreVersion` compatibility
 
-Is the current core version inside the extension's `requiredCoreVersion` range? Failures: same as above.
+Core verifies that the running core version satisfies the extension's declared `requiredCoreVersion` range.
 
-### 4. Config-schema validation
+Failures disable the extension with stage `requiredCoreVersion` and path `/requiredCoreVersion`.
 
-Core validates the extension's config block against the contract's `configSchema`. Type mismatches, missing required fields, out-of-range values, unknown keys (in strict mode) — all surface here with field paths.
+### 4. `configSchema` validation
 
-Failures: same as above.
+Core compiles the contract's `configSchema` and validates the extension's config block against it. Failures report the failing JSON Pointer into the config block or schema-adjacent manifest field when available.
+
+If the pipeline itself cannot run — for example, the contract ships an invalid schema that cannot be compiled — core throws `Validation/InternalPipelineFailure`. Extension-caused validation failures never throw.
 
 ### 5. Register
 
-The extension becomes `Loaded`. It is known to core, queued for `init`, and appears in the [session manifest](../core/Session-Manifest) with its origin layer.
+A fully validated extension is registered into the loaded set, becomes eligible for downstream dependency resolution and lifecycle work, and is surfaced via [Extension Discovery](../runtime/Extension-Discovery), `/tools` / `/providers` / `/health`, and the event stream with its origin layer. The slim [session manifest](../core/Session-Manifest) does not persist the loaded set or origin layers.
 
 ---
 
-## Severity
+## Failure semantics (Q-3)
 
-Two levels:
+There is no per-extension severity. Any extension that fails any validation stage is **disabled** and omitted from the loaded set. The session continues. The session **never fails to start** because of a failing extension.
 
-| Severity | On validation failure | Default for |
-|---|---|---|
-| **critical** | Session does not start (hard-fail) | Providers, active Session Store, attached State Machine, MCP servers required by config, Context Providers feeding critical hooks |
-| **optional** | Extension skipped with a warning; session continues | Loggers, observer-only Hooks, non-critical Commands |
+The TUI startup surface is the pure projection consumed at session start. It exposes `{ loadedCount, disabledCount, warnings, disabled }`, where `loadedCount` is the number of successfully registered extensions and `disabledCount` is the number of disabled validation outcomes. The `warnings` list contains registered-but-warned entries and fallback-backed failures; the `disabled` list contains every disabled extension diagnostic for navigable detail.
 
-Each per-category contract documents its default severity and the per-config overrides allowed. Config can escalate an optional extension to critical (rare but useful for workflow-essential tools); config can never escalate a core-critical category's failure to optional.
+### TUI startup counter
 
-Reference:
+The TUI renders the counter at session start as: `N warnings, M errors`. Operators (and headless audit) navigate into a detail view that lists every failed extension with the failing stage and field path. The counter is read-only projection over the startup outcome registrar; no validation state is mutated by the surface.
 
-| Category | Default severity |
-|---|---|
-| Providers | critical (if referenced) |
-| Tools | critical only if the config declares them required |
-| Hooks | critical for guard hooks attached to critical stages; optional otherwise |
-| UI subscriber | optional |
-| UI interactor | critical if selected as the active interactor |
-| Loggers | optional |
-| State Machines | critical only for the attached SM; loaded-only SMs are optional |
-| Commands | optional by default |
-| Session Store | **always critical** for the active store |
-| Context Providers | critical if declared as feeding a critical stage |
+Severity is derived from outcome semantics:
 
-See each contract's page for the precise rule.
+- **error** — the extension is disabled and no already-valid lower-layer replacement remains active.
+- **warning** — a project-scope override failed validation, was disabled, and a matching global extension stayed active as fallback.
+
+Every discovered extension still yields exactly one validation outcome.
+
+### Project-scope override fallback
+
+Project-scope overrides are validated before they replace a global extension.
+
+When a project-scope extension fails validation:
+
+1. The project override is recorded as a disabled validation outcome.
+2. If a matching global extension has already validated successfully, the global extension remains in the loaded set.
+3. The failure is counted as a `warning`, not an `error`, because session behavior falls back to the previously valid global extension.
+4. If no matching global extension exists, the project extension is simply disabled and the failure counts as an `error`.
+
+This is override-then-fallback, not replace-then-fail.
 
 ---
 
@@ -80,52 +98,59 @@ See each contract's page for the precise rule.
 
 Every validation failure produces a structured diagnostic carrying:
 
-- Extension identifier (`kind` + name + origin layer).
-- Failing stage (shape / contract-version / core-version / config-schema).
-- Field path (for config failures).
-- Expected vs actual.
-- Severity actually applied.
+- extension identifier (`id` + origin layer)
+- extension kind/category
+- failing stage (`shape` / `contractVersion` / `requiredCoreVersion` / `configSchema` / `register`)
+- severity (`warning` or `error`)
+- field path as a JSON Pointer when available
+- message describing the failure
+- fallback metadata when a project-scope extension falls back to a global or bundled predecessor
 
-Diagnostics emit on the [event bus](../core/Event-Bus) as `ValidationDiagnostic` events (projection) and in the [audit trail](../operations/Audit-Trail) as `ExtensionValidationResult` records (durable). See [Health and Diagnostics](../operations/Health-and-Diagnostics) for how operators read them.
+These diagnostics are published to the process-local startup outcome registrar consumed by the TUI startup surface. Operators can inspect counts and per-extension details via diagnostics surfaces such as `/health`. A startup detail row renders as `<scope>/<id> (<kind>): <stage> — <message>`.
 
 ---
 
 ## Ordering
 
-Validation runs **per extension**, not as a bulk operation. Order within a category is the [Extension Discovery](../runtime/Extension-Discovery) order (bundled → global → project, with overrides resolved per [Configuration Scopes](../runtime/Configuration-Scopes)).
+Validation runs **per extension**, not as a bulk pass. Candidate order is the [Extension Discovery](../runtime/Extension-Discovery) order: bundled → global → project.
 
-Validation does **not** run [Dependency Resolution](Dependency-Resolution). Dependencies are resolved after validation passes, before `init`. A validated-but-unresolvable extension (depends on an unavailable extension) is reported as a dependency diagnostic, not a validation diagnostic.
+That ordering matters for override fallback: a project override can only fall back to a matching global extension that already validated earlier in discovery order.
+
+Validation does not resolve dependencies. Dependency resolution runs after validation against the loaded set only.
 
 ---
 
 ## Reload
 
-A reload re-runs validation for the affected extensions. See [Extension Reloading](../runtime/Extension-Reloading). A re-validation failure at reload has the same severity as the initial load — critical failures abort the reload and keep the previous extension set active; optional failures swap in the new set minus the failing extension.
+A reload re-runs validation for the affected extensions. The same disabled-with-fallback semantics apply: a newly failing candidate is disabled, and a still-valid lower-layer extension remains active when available.
 
 ---
 
 ## What validation does not do
 
-- **Does not run the extension.** `init` is after register. Runtime errors are not validation errors.
-- **Does not check capability compatibility** between providers and session expectations — that is [Capability Negotiation](Capability-Negotiation), and it runs at session start and on `/model` or `/provider` switches.
-- **Does not run secret-scanners.** Validation rejects config that embeds obvious credentials (a loud warning) but does not scan for all forms; [Secrets Hygiene](../security/Secrets-Hygiene) is the policy.
-- **Does not sandbox.** v1 is in-process; see [Extension Isolation](../security/Extension-Isolation).
-- **Does not warn on tool name shadowing.** Flat-name tools can shadow by design; `/tools` inspection is the post-hoc check. See [Tool Approvals](../security/Tool-Approvals).
+- **Does not run the extension.** `init` is after register.
+- **Does not perform dependency resolution.** That is a later pipeline step.
+- **Does not perform capability negotiation.** That is covered by [Capability Negotiation](Capability-Negotiation).
+- **Does not sandbox execution.** See the runtime security model.
 
 ---
 
 ## Relationship to other pages
 
-- [Contract Pattern](Contract-Pattern) — source of `configSchema`, `validationSeverity`, `contractVersion`, `requiredCoreVersion`.
-- [Versioning and Compatibility](Versioning-and-Compatibility) — version compat rules.
-- [Configuration Scopes](../runtime/Configuration-Scopes) — which config is read and from which layer.
-- [Extension Discovery](../runtime/Extension-Discovery) — ordering of candidates.
-- [Extension Lifecycle](../core/Extension-Lifecycle) — what happens after register.
-- [Audit Trail](../operations/Audit-Trail) — durable record of validation outcomes.
+- [Contract Pattern](Contract-Pattern)
+- [Versioning and Compatibility](Versioning-and-Compatibility)
+- [Configuration Scopes](../runtime/Configuration-Scopes)
+- [Extension Discovery](../runtime/Extension-Discovery)
+- [Extension Lifecycle](../core/Extension-Lifecycle)
+- [Health and Diagnostics](../operations/Health-and-Diagnostics)
 
 ---
 
 ## Changelog
 
 ### 1.0.0 — initial
-- Validation Pipeline spec as documented above. Five stages (shape → contractVersion → core-version → configSchema → register); validationSeverity outcomes; relationship to downstream lifecycle.
+
+- Five-stage pipeline: `shape` → `contractVersion` → `requiredCoreVersion` → `configSchema` → `register`.
+- No per-extension `validationSeverity` field. Required-by-shape categories (Providers, SessionStore) hard-fail at zero loaded; everything else continues. Failed extensions are disabled; the session **never fails to start** because of a failing extension.
+- Project-scope override fallback: validate project override first; if the override fails, retain the previously valid global extension and surface as `warning`, not `error`.
+- TUI startup outcome registrar with counter rendering `N warnings, M errors` and a navigable detail view; startup surface shape `{ loadedCount, disabledCount, warnings, disabled }` is a read-only projection over the registrar.

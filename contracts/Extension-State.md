@@ -1,8 +1,10 @@
 # Extension State
 
+**contractVersion: 1.0.0**
+
 Per-extension state persisted by the active [Session Store](../contracts/Session-Store) alongside the [session manifest](../core/Session-Manifest). The manifest records only slot metadata (see [Session Manifest § Shape](../core/Session-Manifest#shape)); the payload itself lives in a separate persistence surface owned by the store. Declared in the contract; serialized by core; scoped strictly to the declaring extension.
 
-> **Meta-contract guidance.** This page describes the state-slot mechanism shared by every category contract. It is not itself a per-category contract and carries no independent `contractVersion`. Breaking changes to the state-slot mechanism are recorded on the affected category contracts' changelogs (each category contract owns its own `slotVersion` for its specific payload shape).
+> **Meta-contract guidance.** This page describes the state-slot mechanism shared by every category contract. It is not itself a per-category contract and carries no independent `contractVersion` at the meta-shape level. The `contractVersion: 1.0.0` stamped here reflects the first stable version of the slot-payload shape and the verification surface specified below. Breaking changes to the state-slot mechanism are recorded in the [Changelog](#changelog) below; individual category contracts own their own `slotVersion` for their specific payload shapes.
 
 ---
 
@@ -10,7 +12,7 @@ Per-extension state persisted by the active [Session Store](../contracts/Session
 
 An extension's state slot is a blob of typed state identified by the extension's ID. Core owns:
 
-- Storage — the payload lives in a persistence surface owned by the active [Session Store](../contracts/Session-Store); the [session manifest](../core/Session-Manifest) records only slot metadata (`extId`, `slotVersion`, `reference`) pointing to it. The extension's `contractVersion` is recorded once per revision on the extension entry, not duplicated per slot.
+- Storage — the payload lives in a persistence surface owned by the active [Session Store](../contracts/Session-Store). The slim [session manifest](../core/Session-Manifest) does **not** carry per-extension slot metadata; the active store maintains its own slot-summary index out of band. The owning extension's `contractVersion` is captured at write time by the store, not by the manifest.
 - Serialization and deserialization.
 - Drift handling on resume.
 - Access control (only the owning extension reads or writes its slot).
@@ -74,7 +76,7 @@ A resume may find that the extension set has changed: an extension was removed, 
 ```mermaid
 flowchart TD
     Start[resume] --> Owner{owner<br/>extension loaded?}
-    Owner -->|no| Dropped[record "orphaned slot";<br/>keep in manifest;<br/>do not pass to any extension]
+    Owner -->|no| Dropped["record 'orphaned slot';<br/>keep in manifest;<br/>do not pass to any extension"]
     Owner -->|yes| Version{manifest.slotVersion<br/>== loaded.slotVersion?}
     Version -->|yes| Deliver[deliver payload to extension]
     Version -->|no| Migrate[call extension.migrate<br/>oldVersion, newVersion, payload]
@@ -137,7 +139,7 @@ A slot's payload must be deterministic in its own schema — i.e., two writes wi
 | Category | Typical slot contents |
 |---|---|
 | State Machines | Current state ID, per-state counters, workflow progress, last user decision |
-| Session Stores | Bookkeeping index (slot summaries, revisions) — self-referential, so the store writes this first |
+| Session Stores | Bookkeeping index (slot summaries, write log) — self-referential, so the store writes this first |
 | Loggers | Rotation counters (for file loggers) |
 | Providers | Auth refresh tokens by reference (the env provider holds the actual value) |
 | Context Providers | Cached summaries, last-computed signatures |
@@ -150,9 +152,60 @@ These are **typical**, not normative. Any specific extension's slot shape is def
 
 ---
 
+## Drift policies
+
+Every `StateSlotShape` declaration carries a `driftPolicy` field. Core consults this policy whenever the stored `slotVersion` differs from the loaded extension's declared `slotVersion`.
+
+| Policy    | What core does when versions differ                                                                                                                             |
+|-----------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `reject`  | Refuse to deliver the slot. Return `Session/SlotDriftRejected`. Resume continues; the extension receives no state and must start fresh (or fail, if critical). |
+| `warn`    | Deliver the stored payload unchanged. Core emits a `Deprecation`-style warning event on the event bus. The verifier does not emit the event — the caller does. |
+| `migrate` | Call `shape.migrate(storedPayload, storedVersion)` and deliver the returned payload. A throwing migrator surfaces `Session/SlotMigrationFailed`.                |
+
+### Unversioned slots
+
+A stored blob that carries no `slotVersion` field is treated as `Validation/SlotVersionMissing`. This is a hard failure regardless of drift policy — an unversioned blob cannot be safely compared or migrated.
+
+### Error codes
+
+| Code                   | Class        | When                                                              |
+|------------------------|--------------|-------------------------------------------------------------------|
+| `SlotVersionMissing`   | `Validation` | The stored blob has no `slotVersion` field.                       |
+| `SlotDriftRejected`    | `Session`    | Version mismatch under `driftPolicy: 'reject'`.                   |
+| `SlotMigrationFailed`  | `Session`    | The `migrate` function threw; `cause` carries the original error. |
+
+---
+
+## Slim-manifest scope (Q-2)
+
+The session manifest (written by the active Session Store) stores only:
+
+- Message history.
+- Attached State Machine state reference (`smExtId`, `smSlotVersion`, `smStateRef`).
+- Security mode and project root.
+
+**Non-SM extension state slots are not persisted in the slim manifest.** Extensions that wish to persist state independently of the SM must implement their own persistence via the Session Store adapter. Core resume must not fail due to non-SM extension drift — missing or drifting non-SM extensions are silently absent on resume.
+
+"Critical-severity drift fails resume" applies only to the **attached SM** and the **Session Store** itself. No other extension category can block resume.
+
+---
+
 ## Related pages
 
 - [Contract Pattern](Contract-Pattern) — where the state slot is declared.
 - [Session Manifest](../core/Session-Manifest) — how slots are recorded.
 - [Persistence and Recovery](../core/Persistence-and-Recovery) — the durability guarantees.
 - [Session Resume flow](../flows/Session-Resume) — drift handling in practice.
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- Declared `StateSlotShape` with `extId`, `slotVersion`, `schema`, `driftPolicy`, and optional `migrate`.
+- Defined three drift policies: `migrate`, `warn`, `reject`.
+- Defined `verifyStateSlot` function with verdict types `StateSlotVerdict` and `StateSlotFailure`.
+- Defined error codes `SlotVersionMissing`, `SlotDriftRejected`, `SlotMigrationFailed`.
+- Exported `stateSlotShapeSchema` (AJV-compilable JSON Schema for `StateSlotShape`).
+- Documented Q-2 slim-manifest scope: only SM state is in the manifest; non-SM drift never fails resume.

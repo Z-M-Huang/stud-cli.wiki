@@ -8,7 +8,7 @@ The operational rules for handling credentials and sensitive config values acros
 
 1. **Extensions read secrets by name, never by dump.** The [Env Provider](../core/Env-Provider) resolves a declared name to a value; there is no bulk-read API.
 2. **The session manifest never stores resolved secret values.** It stores declared names and reference markers only. See [Session Manifest](../core/Session-Manifest).
-3. **Secrets don't enter the LLM request by default.** Two sanctioned paths: user input, or a capability-declaring Context Provider with user confirmation. See [LLM Context Isolation](LLM-Context-Isolation).
+3. **Secrets don't enter the LLM request.** Hard ban; exactly one sanctioned path: user-typed input. No capability flag, no Context Provider escape, no consent-gated opt-in. See [LLM Context Isolation](LLM-Context-Isolation).
 4. **Log redaction is defense in depth, not the primary control.** Emitters are responsible for not producing secret content. Loggers redact as a backstop.
 
 ---
@@ -87,6 +87,8 @@ Loggers have a per-logger flag:
 | `redactSecrets: false` | Pass content through unredacted. |
 
 A logger with `redactSecrets: false` is dangerous and the user must have opted in deliberately (typically a debug logger writing to a session-scoped file). The manifest records this setting in the extension's origin entry so a reviewer sees it.
+
+**Sinks are responsible for their own redaction.** The Env Provider returns raw resolved values to the code that requested them; it does not strip values before they enter record payloads. Each logger sink must apply its own redaction pipeline — core does not guarantee that observability event payloads are secret-free before reaching sinks. `redactSecrets: true` is the default, and conforming sinks must honour it.
 
 Loggers do **not** make the system safe on their own. If a tool emits a secret in its output, the right fix is the tool, not the logger.
 

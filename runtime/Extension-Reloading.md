@@ -22,7 +22,8 @@ sequenceDiagram
     Val-->>Core: pass / diagnostics
     Core->>Active: deactivate removed / changed
     Core->>Core: activate new / changed
-    Core->>Core: append manifest revision
+    Core->>Core: bump session-internal revisionId
+    Core->>Audit: emit ExtensionsReloaded
     Core-->>User: reload completed
 ```
 
@@ -156,7 +157,7 @@ Prints:
 - Extensions added, removed, replaced.
 - Validation results.
 - Diagnostics (severity-sorted).
-- New manifest revision ID.
+- New session-internal `revisionId`.
 
 Scripted reloads go through the same path — `/reload` is UI-agnostic per the [Commands](../contracts/Commands) contract.
 

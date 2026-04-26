@@ -1,5 +1,7 @@
 # Extension Discovery
 
+> `contractVersion`: **1.0.0**
+
 How core finds extensions across layers, orders them, validates them, and registers them. Discovery is **core-owned** — extensions cannot replace the loader.
 
 ---
@@ -8,11 +10,11 @@ How core finds extensions across layers, orders them, validates them, and regist
 
 ```mermaid
 flowchart LR
-    Scan[scan bundled<br/>+ global<br/>+ project] --> Resolve[resolve deps &<br/>layer merge]
-    Resolve --> Order[order within<br/>categories]
-    Order --> Validate[validate shape,<br/>version, config]
-    Validate --> Register[register + activate]
-    Register --> Health[health report]
+    Scan[scan bundled<br/>+ global<br/>+ project] -->|discovered set| Resolve[resolve deps &<br/>layer merge]
+    Resolve -->|merged set| Order[order within<br/>categories]
+    Order -->|ordered set| Validate[validate shape,<br/>version, config]
+    Validate -->|valid set| Register[register + activate]
+    Register -->|summary| Health[health report]
 ```
 
 Each stage emits diagnostic events. See [Health and Diagnostics](../operations/Health-and-Diagnostics), [Validation Pipeline](../contracts/Validation-Pipeline).
@@ -36,9 +38,7 @@ Discovery is folder-based. Each layer has a conventional subfolder per extension
   context-providers/
 ```
 
-A category folder may also contain an **ordering manifest** (abstract term — the wiki does not name a specific file). The ordering manifest is consulted for ordered categories.
-
-The wiki does not specify the on-disk shape beyond this convention. Implementations choose the file format.
+A category folder may also contain an **ordering manifest**. For the `hooks/` category the ordering manifest is `.stud/ordering.json` at the relevant scope root (bundled, global, or project). The ordering manifest is consulted for ordered categories.
 
 ---
 
@@ -77,34 +77,37 @@ A project ordering-manifest rewrite is treated as a control-plane action because
 
 ### Ordering-manifest shape
 
-The wiki does not prescribe the on-disk file name. The manifest's **logical shape** is a list of slot-keyed orderings:
+The ordering manifest for hooks is named **`.stud/ordering.json`** at each scope root (Q-5 resolution).
 
-```mermaid
-classDiagram
-    class OrderingManifest {
-        category : "hooks"
-        slots : OrderingSlot[]
-    }
-    class OrderingSlot {
-        stage : TurnStageName
-        position : "pre" | "post"
-        subKind : "transform" | "observer" | "guard"
-        order : string[]
-    }
-    OrderingManifest --> OrderingSlot
+**On-disk shape:**
+
+```json
+{
+  "hooks": {
+    "<slot>": ["<extId>", ...]
+  }
+}
 ```
 
-| Field | Type | Required | Default | Notes |
-|---|---|---|---|---|
-| `category` | literal `"hooks"` | Yes | — | v1 supports only hooks as an ordered category. |
-| `slots` | `OrderingSlot[]` | Yes | — | One entry per turn stage × position × sub-kind being rewritten. |
+Where `<slot>` is a canonical hook-slot string (e.g. `"TOOL_CALL/pre"`) and the array value is the desired firing order of extension IDs for that slot.
 
-| `OrderingSlot` field | Type | Required | Default | Notes |
-|---|---|---|---|---|
-| `stage` | turn-stage name (e.g. `"TOOL_CALL"`) | Yes | — | See [Hook Taxonomy](../core/Hook-Taxonomy). |
-| `position` | `"pre" \| "post"` | Yes | — | Attachment point. |
-| `subKind` | `"transform" \| "observer" \| "guard"` | Yes | — | Hook sub-kind. |
-| `order` | `string[]` (hook names) | Yes | — | The full desired order for this slot. Names not listed are appended in their discovered order with a `HookOrderIncomplete` diagnostic. |
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `hooks` | `Record<string, string[]>` | Yes | Top-level key. v1 supports only `hooks` as an ordered subsystem. |
+| `hooks["<slot>"]` | `string[]` | — | One entry per slot being rewritten. Slots not listed retain their default order. |
+
+**Full example:**
+
+```json
+{
+  "hooks": {
+    "TOOL_CALL/pre": ["guard-hook", "transform-hook", "observer-hook"],
+    "COMPOSE_REQUEST/post": ["context-strip-hook"]
+  }
+}
+```
+
+The manifest is **sparse** — only slots with a configured order need an entry. Slots absent from the manifest retain the default discovery concatenation order.
 
 ### Merge semantics
 
@@ -132,7 +135,7 @@ Each extension passes through the [Validation Pipeline](../contracts/Validation-
 4. Config schema validation (extension-specific).
 5. Register.
 
-Severity is per-category. Critical categories hard-fail the session; optional categories warn-and-skip. See [Validation Pipeline](../contracts/Validation-Pipeline).
+Any failing extension is **disabled**; the session continues (Q-3 — `validationSeverity` removed). The TUI startup badge shows `N errors, M warnings` where errors is the count of disabled extensions. A navigable detail view lists each failed extension with its stage, field path, and error code. See [Validation Pipeline](../contracts/Validation-Pipeline) and [Health and Diagnostics](../operations/Health-and-Diagnostics).
 
 ---
 
@@ -200,3 +203,13 @@ A `/reload` command re-runs discovery against the current layers (without re-pro
 - [Extension Lifecycle](../core/Extension-Lifecycle)
 - [Session Manifest](../core/Session-Manifest)
 - [Health and Diagnostics](../operations/Health-and-Diagnostics)
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- Discovery flow: scan bundled / global / project, dependency-resolve and merge, order within categories, validate, register, activate.
+- Ordering manifest pinned to `.stud/ordering.json` at each scope root, with `{ "hooks": { "<slot>": [...] } }` shape and sparse merge semantics (only declared slots rewrite; non-declared follow default per-category merge). `OrderingRewrite` warning + `HookOrderDangling` diagnostic; lexicographic tie-break.
+- Failing extensions are disabled and the session continues; TUI startup badge counter is `N errors, M warnings`.

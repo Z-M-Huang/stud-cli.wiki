@@ -8,6 +8,8 @@ The explicit v1 decision about **how** trusted extensions run: in-process, witho
 
 **v1 runs every loaded extension in the host process with full runtime capabilities. There is no sandbox.**
 
+CI enforces this: a code-level no-sandbox-claim assertion scans the codebase for prose, comments, or messages implying v1 extensions are sandboxed and fails the build on any hit.
+
 An extension that passes [Validation](../contracts/Validation-Pipeline) and trust checks may:
 
 - Access any file the user can.
@@ -83,7 +85,7 @@ Per [CLAUDE.md](../CLAUDE) rule 2 and the "Never" list:
 - Do **not** assume a project-scope extension is less privileged at runtime than a bundled one.
 - Do **not** treat the [Host API](../core/Host-API) surface as a capability boundary — it is an ergonomic API, not a permission boundary in v1.
 
-Pages that cover trust, secrets, approvals, or sandboxing propagate the "v1 is in-process" invariant where a reader might land cold.
+Pages that cover trust, secrets, approvals, or sandboxing propagate the "v1 is in-process" invariant where a reader might land cold. The dedicated [Sandboxing](Sandboxing) page states explicitly that v1 has no sandbox, extensions run in the same Node process as core, and any sandbox design is post-v1 only.
 
 ---
 

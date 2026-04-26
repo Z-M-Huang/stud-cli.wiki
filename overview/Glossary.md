@@ -101,7 +101,7 @@ The declared shape of a stage: a markdown body (the system-prompt template) plus
 A single running instance of a [stage](#stage) — a fresh LLM transcript block inside the [orchestrator session](#orchestrator-session). Inherits the orchestrator's extension set, consent, interactor, and provider/model. Has no independent manifest. See [Stage Executions](../core/Stage-Executions).
 
 ### orchestrator session
-The outer [session](#session) that owns the manifest and runs the attached SM. Every stage execution runs **inside** this session — same manifest revision, same store, same interactor. The SM contract does not forbid an extension script from creating additional sessions via the [Host API](#host-api) for its own purposes; those are not stages and are not governed by the SM contract. See [Stage Executions](../core/Stage-Executions).
+The outer [session](#session) that owns the manifest and runs the attached SM. Every stage execution runs **inside** this session — same session manifest, same `revisionId`, same store, same interactor. The SM contract does not forbid an extension script from creating additional sessions via the [Host API](#host-api) for its own purposes; those are not stages and are not governed by the SM contract. See [Stage Executions](../core/Stage-Executions).
 
 ### NextResult
 The return value of a stage's `Next()` step: `{ stages, execution: "sequential" | "parallel", join? }`. The optional `join` stage runs once after all siblings reach `Exit` successfully and receives their aggregated outputs. See [SM Stage Lifecycle](../contracts/SM-Stage-Lifecycle).
@@ -131,7 +131,7 @@ Core's UI-agnostic dispatch path for [Commands](../contracts/Commands). Commands
 Typed request/response between core and the active UI interactor for ask-user, approval, and auth/device-code flows. Distinct from the event bus because control flow rides the protocol. See [Interaction Protocol](../core/Interaction-Protocol).
 
 ### interactor
-The UI role that answers [interaction protocol](../core/Interaction-Protocol) requests. **One active interactor per session.** Multiple UIs may subscribe to events; only one interactor responds to prompts. See [UI contract](../contracts/UI).
+The UI role that answers [interaction protocol](../core/Interaction-Protocol) requests. **Multiple interactors may be active concurrently** (race-to-answer; first response wins, late responses receive `Session/InteractionAlreadyAnswered`). Distinct from the **subscriber** role — both roles are expressed via the UI contract's `roles` array under one `UI` extension category. See [UI contract](../contracts/UI).
 
 ### host API
 The services core exposes to every extension: env reader, config reader, event publisher, audit logger, interaction requester, cancellation tokens, session accessor, workspace info. Not pluggable. See [Host API](../core/Host-API).
@@ -147,7 +147,7 @@ The sequence every extension passes through: init → activate → (active) → 
 Core subsystem that builds the LLM request: system prompt + history + tool definitions + Context Provider output. Not extensible. Context Providers are the sanctioned inputs. See [Context Assembly](../context/Context-Assembly).
 
 ### context provider
-An extension that contributes prompt fragments, context snippets, resource references, or system messages to [context assembly](../context/Context-Assembly). Declares target stage, budget, and capability flags (including whether it surfaces env/settings values). See [Context Providers contract](../contracts/Context-Providers).
+An extension that contributes prompt fragments, context snippets, resource references, or system messages to [context assembly](../context/Context-Assembly). Returns zero or more [context fragments](#prompt-fragment) from a `provide(host)` call; each fragment declares its own kind, token budget, and priority. **No capability flags exist** — env / `settings.json` / credential / secret material is hard-banned from any fragment (see [LLM context isolation](#llm-context-isolation)). See [Context Providers contract](../contracts/Context-Providers).
 
 ### prompt-fragment
 A [Context Provider contribution kind](../contracts/Context-Providers#contribution-kinds). A text chunk inlined into the message history or user-context section. Budget- and priority-bounded by the contract; see [Context Assembly](../context/Context-Assembly).
@@ -197,7 +197,7 @@ A runtime-discoverable feature of a model: streaming, tool-calling, structured o
 ## Persistence
 
 ### session manifest
-The record of what was loaded for a session: extensions and their origin layer, the active Session Store, models/providers, SM attachment, trust decisions, audit anchors, and per-extension state slots. **Never stores resolved secrets** — only references. Revised on reload. See [Session Manifest](../core/Session-Manifest).
+The slim persisted record of a session: `messages`, `smState`, `mode`, and `projectRoot`, plus Session Store framing metadata (`sessionId`, `storeId`, `createdAt`, `updatedAt`). **Never stores resolved secrets** — only references. Does **not** persist the extension set, config hashes, capability probes, per-revision history, or origin layers — those are reconstructed at session start, not replayed from the manifest. See [Session Manifest](../core/Session-Manifest).
 
 ### session store
 The extension category for session persistence. Owns both read and write. **Exactly one active per session.** Filesystem store ships bundled as default. Resume must use the same store that wrote the session; cross-store resume is not supported. See [Session Store contract](../contracts/Session-Store).
@@ -250,13 +250,13 @@ The core-level gate for tool calls: **ask** (per-call prompt), **yolo** (no prom
 The rule that the attached SM's decision runs before the security mode gate for a tool call. **SM runs first on gated tool calls.** SM-approve (in `allowedTools` or matching `grantStageTool` token) → tool runs in any mode (mode gate bypassed, guard hooks still run). SM-deny (out-of-envelope proposal whose `grantStageTool` returned `deny`/`defer` or was headless auto-denied) → tool blocked in any mode. No SM attached → mode gate applies. The SM has no per-call "defer" verdict; its only levers are `allowedTools` at definition time and the interactor's response to the core-auto-issued `grantStageTool`. See [Tool Approvals](../security/Tool-Approvals).
 
 ### allowlist
-Named tool-name list under security mode `allowlist`. Matched by **flat name**. Project scope can shadow bundled or global tool names — this is a documented tradeoff. See [Tool Approvals](../security/Tool-Approvals).
+Approval-key pattern list under security mode `allowlist`. Entries are **approval keys** (the `(toolName, approvalKey)` patterns produced by each tool's `deriveApprovalKey(args)`), not tool flat names. A pattern match approves the call without prompting; non-matching calls fall back to `ask`-style prompting. See [Tool Approvals](../security/Tool-Approvals).
 
 ### headless
 Running without an active interactor. Headless behavior is defined by SM-attachment and security mode. See [Headless and Interactor](../runtime/Headless-and-Interactor).
 
 ### LLM context isolation
-The invariant that env/settings values never enter the LLM request except via two sanctioned paths: (a) the user types them directly, or (b) a Context Provider that has declared the capability routes them with explicit user confirmation. No bulk-read-env API. Session manifest never stores resolved secrets. See [LLM Context Isolation](../security/LLM-Context-Isolation).
+The invariant that env / `settings.json` / credentials / secrets never enter the LLM request. **Hard ban with exactly one sanctioned path: the user types the value directly into the input.** No capability flag, no Context Provider escape, no consent-gated opt-in. No bulk-read-env API. Session manifest never stores resolved secrets — only references. See [LLM Context Isolation](../security/LLM-Context-Isolation).
 
 ### extension isolation (v1)
 v1 runs all extensions **in-process with no sandbox**. Trust is enforced by project-trust prompts and extension review, not by a sandbox. Documented explicitly with enumerated future models. See [Extension Isolation](../security/Extension-Isolation).

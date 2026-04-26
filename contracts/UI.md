@@ -22,32 +22,26 @@ classDiagram
         requiredCoreVersion : SemVerRange
         configSchema : JSONSchema
         loadedCardinality : unlimited
-        activeCardinality : "unlimited subscribers; one interactor"
+        activeCardinality : unlimited
         stateSlot : optional
-        validationSeverity : conditional
         discoveryRules : DiscoveryRules
         reloadBehavior : between-turns
-        role : subscriber | interactor | both
-        capabilities : UICapabilities
+        roles : ReadonlyArray~UIRole~
+        onEvent : SubscriberHandler?
+        onInteraction : InteractorHandler?
     }
-    class UICapabilities {
-        renderStreaming : bool
-        renderMarkdown : bool
-        renderDiff : bool
-        inputMultiline : bool
-    }
-    UIContract --> UICapabilities
 ```
 
-`role` declares what the UI participates in:
+`roles` is a non-empty array drawn from `{ 'subscriber', 'interactor' }`. Both values may appear in the same `roles` array (a UI is allowed to do both jobs).
 
-| Role | Reads events? | Answers Interaction Protocol? |
-|---|---|---|
-| `subscriber` | Yes | No |
-| `interactor` | No | Yes |
-| `both` | Yes | Yes |
+| Role | Reads events? | Answers Interaction Protocol? | Handler required |
+|---|---|---|---|
+| `subscriber` | Yes | No | `onEvent` |
+| `interactor` | No | Yes | `onInteraction` |
 
-An extension that wants only to answer prompts (e.g., a headless approval bridge) declares `interactor`. An extension that only renders (e.g., a dashboard) declares `subscriber`. The default TUI is `both`.
+An extension that wants only to answer prompts (e.g., a headless approval bridge) declares `roles: ['interactor']`. An extension that only renders (e.g., a dashboard) declares `roles: ['subscriber']`. The default TUI declares `roles: ['subscriber', 'interactor']`.
+
+Load-time validation emits `Validation/UIRoleHandlerMissing` when a declared role has no matching handler.
 
 ---
 
@@ -58,9 +52,8 @@ Every UI's `configSchema` must accept:
 | Field | Meaning |
 |---|---|
 | `enabled` | Whether this UI participates in the session. |
-| `priority` | Integer. When multiple `role: interactor` UIs are loaded, the highest priority is active. Ties are a config error. |
 
-Plus any UI-specific options (theme, pane layout, bindings).
+Plus any UI-specific options (theme, pane layout, bindings). There is no priority field — every loaded UI whose `roles` array includes `interactor` is concurrently active and participates in race-to-answer fan-out (see [Interaction Protocol § Multiple interactors](../core/Interaction-Protocol#multiple-interactors)).
 
 ---
 
@@ -81,16 +74,22 @@ A UI that cannot complete `init` fails validation with a clear diagnostic. Headl
 
 Loaded: **unlimited**.
 
-Active:
+Active: **unlimited** for both roles (Q-9 resolution).
 
-| Role | Active cardinality |
-|---|---|
-| `subscriber` | **unlimited** — every loaded subscriber receives events. |
-| `interactor` | **one** — only one interactor answers prompts at a time. |
+| Role | Active cardinality | Notes |
+|---|---|---|
+| `subscriber` | **unlimited** | Every loaded subscriber receives every event. |
+| `interactor` | **unlimited** | Core fans out to all active interactors; first-to-respond wins. |
 
-Switching the active interactor (`/interactor <name>`) is permitted between interaction requests. The switch cannot happen while an interaction request is in flight; the pending request completes on the previous interactor, then the switch lands.
+Multiple interactors may be simultaneously active. When core issues an Interaction Protocol request:
 
-See [Cardinality and Activation](Cardinality-and-Activation).
+1. Core fans out the request to every active interactor concurrently.
+2. The first `accepted` or `rejected` response wins.
+3. Core immediately emits `InteractionAnswered` on the event bus, carrying the `correlationId` and the winning response.
+4. Interactors that have not yet responded should subscribe to `InteractionAnswered` and dismiss their own in-flight dialogs.
+5. A response that arrives after the winner has already been recorded rejects with `Session/InteractionAlreadyAnswered`.
+
+See [Cardinality and Activation](Cardinality-and-Activation) and [Interaction Protocol](../core/Interaction-Protocol).
 
 ---
 
@@ -102,19 +101,6 @@ Optional. Typical uses:
 - Last-seen event watermark so a reattach doesn't re-render the full history.
 
 Some of this may also live in config. Config for defaults; state slot for runtime user choices that persist across resumes. See [Extension State](Extension-State).
-
----
-
-## Validation severity
-
-**Conditional.**
-
-| Situation | Severity |
-|---|---|
-| UI is selected as the active interactor | **critical** — session cannot start without it if an interactor is required. |
-| UI is a subscriber only | **optional** — failure skips with a warning. |
-
-Whether an interactor is **required** depends on the session's security mode and whether a State Machine is attached. See [Headless and Interactor](../runtime/Headless-and-Interactor) for the decision matrix.
 
 ---
 
@@ -186,4 +172,9 @@ Events are **projection only**. A UI that uses event timing to drive authoritati
 ## Changelog
 
 ### 1.0.0 — initial
-- UI contract as documented above. Subscriber / interactor / both roles; one active interactor; event projection-only rule.
+
+- UI contract as documented above. `roles: ReadonlyArray<UIRole>` declares which of `subscriber` / `interactor` the extension performs (one or both).
+- Both cardinality axes are `unlimited` — multiple subscribers and multiple interactors may be active concurrently.
+- First-interactor-wins fan-out for Interaction Protocol requests; `InteractionAnswered` broadcast; late responses reject with `Session/InteractionAlreadyAnswered`.
+- Load-time `Validation/UIRoleHandlerMissing` when a declared role has no matching handler.
+- No `validationSeverity` field — failed UIs are disabled. The "interactor required" check is enforced by the Headless / Interactor decision logic.

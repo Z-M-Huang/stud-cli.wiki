@@ -1,117 +1,110 @@
 # Gemini
 
-The bundled adapter for Google Gemini. `protocol: gemini`.
+> `contractVersion`: **1.0.0**
+
+The bundled Google Gemini provider reference extension. `protocol: gemini`.
 
 ---
 
-## Shape
+## Config shape
 
-`{ id, protocol: gemini, api_url, api_key, models[] }`.
+```json
+{
+  "apiKeyRef": { "kind": "env", "name": "GEMINI_API_KEY" },
+  "model": "gemini-2.0-flash",
+  "baseURL": "https://generativelanguage.googleapis.com/v1beta",
+  "timeoutMs": 30000,
+  "defaultParams": {}
+}
+```
 
-- `api_url` defaults to the Gemini API endpoint; overridable for Vertex AI-style deployments with the appropriate auth shape.
-- `api_key` via [Env Provider](../core/Env-Provider).
-- `models[]` enumerates Gemini model IDs.
+- `apiKeyRef` is required and is a secret reference, never a plaintext API key.
+- `model` is required and names the Gemini model id.
+- `baseURL` is optional and may point at a Google API or Vertex-compatible route.
+- `timeoutMs` and `defaultParams` are optional provider defaults.
+
+A working configuration example ships under the bundled Gemini reference extension.
 
 ---
 
-## Capabilities
+## Capability posture
 
-Per-model declared by the adapter:
+The Gemini reference provider declares `streaming`, `toolCalling`, and `multimodal` as `hard`; `structuredOutput` as `preferred`; `reasoning`, `promptCaching`, and `contextWindow` as `probed`. See [Model Capabilities](Model-Capabilities) for the seven-vector definition. The values are consumed by [Capability Negotiation](../contracts/Capability-Negotiation).
 
-| Capability | Posture |
-|---|---|
-| `streaming` | `true` for supported models. |
-| `toolCalling` | `true` or `strict` depending on model. |
-| `structuredOutput` | `true` where the model supports response-schema. |
-| `multimodalInputs` | `{text, image, audio, video, pdf}` for multimodal variants; `{text}` for text-only. |
-| `contextWindow` | Per-model; Gemini models often have large windows. |
-| `reasoning` | Declared per-model where Gemini exposes reasoning streams. |
-| `parallelToolCalls` | Per-model. |
+Per-vendor notes: `multimodal` is `hard` because inline image data parts are handled explicitly by the adapter (see [Content-parts handling](#content-parts-handling)). `reasoning` is exposed only where the selected model reports it.
 
 ---
 
 ## Auth
 
-Two common flows:
+`apiKeyRef` resolves at request time through the [Env Provider](../core/Env-Provider) (or keyring, when `apiKeyRef.kind` is `keyring`). The adapter does not resolve credentials during construction and does not write secrets to manifests, logs, or stream errors.
 
-- **API key** — bearer-style `?key=<resolved>` parameter or `x-goog-api-key` header, per the endpoint.
-- **OAuth / service account** (Vertex AI) — the adapter delegates to an OAuth token provider. The provider config references env names for the service-account credentials; actual token exchange happens in-process. Device-code flow (for interactive OAuth) goes through [Interaction Protocol](../core/Interaction-Protocol).
-
-Credentials resolve through [Env Provider](../core/Env-Provider) as references.
+Gemini API-key auth is sent as `x-goog-api-key`. Vertex-style deployments may override `baseURL`; the reference implementation still keeps the credential as a secret reference.
 
 ---
 
 ## Request translation
 
-Gemini's API uses `contents` (message history) + `tools` + `systemInstruction` + generation config. The adapter:
+Gemini uses `contents[]`, `parts[]`, optional `systemInstruction`, tool declarations, and generation config. The adapter:
 
-- Splits system messages into `systemInstruction`.
-- Translates alternating user/assistant turns into `contents[]` with `role` + `parts[]`.
-- Translates tool manifest into Gemini's tool-declaration shape.
-- Passes generation config (temperature, max output tokens, response schema where relevant).
-
-Multimodal inputs map to `parts` with MIME types.
+- maps non-system messages into `contents[]` with Gemini roles (`user` or `model`),
+- maps system messages into `systemInstruction.parts[]`,
+- forwards tools as Gemini function declarations,
+- passes `maxTokens` as `generationConfig.maxOutputTokens`,
+- passes `temperature` as `generationConfig.temperature`, and
+- keeps the abort `signal` on the streaming HTTP request.
 
 ---
 
-## Response translation
+## Gemini-specific wire-shape specialization
 
-- Streamed text chunks → `ProviderTokensStreamed`.
-- Function calls → `ToolInvocationProposed` on completion.
-- Safety ratings / finish reasons translated to core's typed result / error shape.
-- Safety blocks translate to `ProviderTerminal` / `SafetyBlocked` error code.
+Gemini's wire shape differs from Anthropic and OpenAI in two structural ways the adapter must reconcile:
+
+1. **`contents[]` + `parts[]` instead of `messages[]`.** Each conversation turn is a `Content` with a `role` (`user` or `model`) and an array of typed `Part` values. The adapter normalizes the loop's `messages` into this shape on the outbound path.
+2. **`candidates` array on the response.** Gemini returns a `candidates[]` array; v1 reads `candidates[0]` only. Multi-candidate sampling is not surfaced through the loop.
+
+### Content-parts handling
+
+The adapter's `normalizeGeminiParts(parts)` is the explicit bridge from Gemini's content parts to shared adapter `WireEvent` values. The reference handles four part shapes:
+
+| Part shape | Wire event | Notes |
+|---|---|---|
+| `text` | `text-delta` | Plain assistant token text. |
+| `functionCall.name` + `functionCall.args` | `tool-call` | Gemini supplies complete args (no streaming assembly needed). |
+| `functionResponse.name` + `functionResponse.response` | `source-citation` | Preserves provenance for tool/function-response material. |
+| `inlineData` (image MIME) | `source-citation` with `data:` URI | Inline multimodal image data. |
+
+Non-image `inlineData` parts are dropped at the reference adapter; downstream extensions that need them must subclass the adapter or write their own.
+
+### Candidates array
+
+The adapter consumes `candidates[0]` only. Future multi-candidate support would be an opt-in adapter feature, not a default. The loop's `STREAM_RESPONSE` is single-track per turn.
+
+## Content-parts response mapping
+
+Gemini streamed candidates contain `content.parts[]`. `normalizeGeminiParts(parts)` is the explicit bridge from those content parts to shared adapter `WireEvent` values; `mapStream()` then normalizes them to loop-facing `StreamEvent`s.
+
+| Gemini content part | Normalized wire event | Output event | Notes |
+| --- | --- | --- | --- |
+| `{ text }` | `{ kind: "text-delta", text }` | `text-delta` | Plain assistant token text. |
+| `{ functionCall: { name, args } }` | `{ kind: "tool-call", callId, name, args }` | `tool-call` | Gemini supplies complete args for the call. |
+| `{ functionResponse: { name, response } }` | `{ kind: "source-citation", uri, excerpt }` | `source-citation` | Kept explicit for provenance; it is not rethrown as a tool error. |
+| `{ inlineData: { mimeType: "image/*", data } }` | `{ kind: "source-citation", uri: "data:<mime>;base64,<data>" }` | `source-citation` | Multimodal inline image data is preserved at the adapter boundary. |
+| `{ inlineData }` with non-image MIME | dropped | none | Non-image inbound blobs are not emitted as citations by the reference provider. |
+
+Malformed function-call arguments are not thrown by the Gemini adapter. The shared assembler / stream mapper surfaces malformed tool-call data as stream errors where applicable.
 
 ---
 
 ## Error translation
 
-| Gemini wire | Core class / code |
-|---|---|
-| 429 | `ProviderTransient` / `RateLimited` |
+| Gemini condition | Core event |
+| --- | --- |
+| 429 / rate-limit | `ProviderTransient` / `RateLimited` |
 | 5xx | `ProviderTransient` / `Provider5xx` |
-| 401 / 403 | `ProviderTerminal` / `AuthFailure` or `Forbidden` |
-| 400 (invalid argument) | `ProviderTerminal` / `InputRejected` |
-| Safety-blocked | `ProviderTerminal` / `SafetyBlocked` |
+| 401 / 403 | `ProviderTransient` / `Unauthorized` |
 | Network timeout | `ProviderTransient` / `NetworkTimeout` |
-
-Safety-blocked is a terminal class because retry rarely helps — the content itself tripped the filter.
-
----
-
-## Tool calling
-
-Gemini's function calling is the baseline; tier is `true`. Some models support constrained JSON responses — those are tagged `strict`.
-
-Parallel function calls supported per-model.
-
----
-
-## Structured output
-
-Models that support `responseSchema` are declared `structuredOutput: true`. The adapter translates a requested schema into Gemini's response-schema format.
-
----
-
-## Multimodal
-
-PDFs and images are common; audio / video supported for capable models. MIME family declared in the capability set drives the session capability contract (see [Model Capabilities](Model-Capabilities)).
-
----
-
-## Observability
-
-- `ProviderRequestStarted` with model, `apiKeyRef`, estimate.
-- `ProviderTokensStreamed` per chunk.
-- `ProviderRequestCompleted` with usage (prompt, candidates, total; safety ratings attached).
-- `ProviderRequestFailed` with typed error; safety-block adds safety category metadata for audit.
-
----
-
-## Quirks
-
-- Google's tokenizer is proprietary; the adapter uses the vendor's API-reported token counts where possible and an estimator otherwise.
-- Vertex AI routes have per-region endpoints; `api_url` is the route discriminator.
-- Some models require explicit opt-in for multimodal inputs via config; the adapter passes the flag through.
+| Tool use requested for a model without function calling | `ProviderCapability` / `MissingToolCalling` |
 
 ---
 
@@ -124,3 +117,12 @@ PDFs and images are common; audio / video supported for capable models. MIME fam
 - [OpenAI-Compatible](OpenAI-Compatible)
 - [Error Model](../core/Error-Model)
 - [Env Provider](../core/Env-Provider)
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- Gemini reference provider: API-key auth via `x-goog-api-key`; `streaming`/`toolCalling`/`multimodal` `hard`; standard provider error taxonomy.
+- Gemini-specific wire-shape specialization on top of ai-sdk v6: `contents[]` + `parts[]` request shape, `candidates[]` response shape, content-parts handling for text / functionCall / functionResponse / inlineData.

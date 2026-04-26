@@ -1,5 +1,7 @@
 # Security Modes
 
+> `contractVersion`: **1.0.0**
+
 Core-level gate for tool calls. Three modes — `ask`, `yolo`, `allowlist`. Mode is **fixed for the session lifetime**; there is no runtime switch. Security modes gate the work plane (tool calls) only; they are not a general extension sandbox.
 
 ---
@@ -86,11 +88,51 @@ No interactor prompt. Tools run as proposed after any SM decision.
 
 ## `allowlist` mode
 
-A named list of tools runs freely; everything else behaves like `ask`.
+A list of **approval-key patterns** runs freely; everything else behaves like `ask`. Q-8 rescoped allowlist entries from tool IDs to approval-key patterns derived by each tool's `deriveApprovalKey(args)` (see [Tools — Approval model](../contracts/Tools#approval-model) and [Tool Approvals — Approval-key derivation](Tool-Approvals#approval-key-derivation)).
 
-- Entries match by **flat tool name** (no origin prefix). This is a deliberate tradeoff — see [Tools (contract)](../contracts/Tools).
-- Project-scope tool shadowing can change which tool a name refers to. The primary guard is [Project Trust](Project-Trust); `/tools` reveals the origin.
-- Allowlist lives in `settings.json` under `securityMode.allowlist`.
+### Pattern syntax
+
+Allowlist entries are strings. The matcher treats `*` as a glob wildcard; entries may also be exact strings or regular expressions (the matcher recognizes a leading `/` and trailing `/` to mark a regex literal). Examples:
+
+| Pattern | Matches |
+|---|---|
+| `bash:ls-*` | Any approval-key starting with `bash:ls-` (e.g., `bash:ls-la`, `bash:ls-R`). |
+| `read:docs/*` | `read:docs/index.md`, `read:docs/api/foo.md`. |
+| `web-fetch:api.github.com` | Exact match for that key. |
+| `/^bash:(ls|cat|grep)-/` | Regex literal: any bash invocation whose key starts with `ls-`, `cat-`, or `grep-`. |
+
+A tool call passes the allowlist gate when `deriveApprovalKey(args)` output matches any listed pattern. A miss prompts the interactor (same as `ask`).
+
+### Scope-additive merge
+
+Allowlists merge **additively** across configuration scopes: bundled ∪ global ∪ project. A pattern declared at any scope contributes to the effective allowlist; scopes do not shadow each other. The `unionedPatterns` set is the input to the matcher.
+
+This is intentional: `allowlist` is a list of patterns the user has consented to, and consent at any scope counts. To remove a pattern, the user removes it from the scope that declared it.
+
+### Worked example
+
+A project's `settings.json` declares:
+
+```json
+{
+  "securityMode": {
+    "mode": "allowlist",
+    "allowlist": ["bash:ls-*", "read:docs/*"]
+  }
+}
+```
+
+The user's global `settings.json` declares:
+
+```json
+{
+  "securityMode": {
+    "allowlist": ["web-fetch:api.github.com"]
+  }
+}
+```
+
+The effective allowlist is `["bash:ls-*", "read:docs/*", "web-fetch:api.github.com"]`. A tool call to `bash` with args `{ cmd: "ls -la" }` derives approval-key `bash:ls-la`, matches `bash:ls-*`, and runs without prompting. A tool call to `bash` with args `{ cmd: "rm -rf /tmp" }` derives approval-key `bash:rm-rf-*`, misses every pattern, and prompts the interactor (allowlist-miss path).
 
 ---
 
@@ -132,7 +174,7 @@ This is a direct consequence of [Extension Isolation](Extension-Isolation) — v
 ## Interaction with SMs and Context Providers
 
 - **SMs** — see the precedence diagram; SM is authoritative over mode. The attached SM's per-stage `allowedTools` defines the coarse policy; per-call argument-sensitive policy belongs in guard hooks (see below). The SM contract and hook contract are orthogonal surfaces, specified in [State Machines](../contracts/State-Machines#sm-authority-vs-hook-authority).
-- **Context Providers** — mode has no direct effect on context assembly. A Context Provider that wants to contribute a resource whose read is `network`-sensitive must handle that via its own capability flags; the mode gate doesn't stop a Context Provider from calling the network.
+- **Context Providers** — mode has no direct effect on context assembly. Context Providers carry no capability flags (env / settings / credentials / secrets are hard-banned from any fragment per [LLM Context Isolation](LLM-Context-Isolation)); a Context Provider whose `provide()` reaches the network does so under its own discipline, and the mode gate plays no role.
 - **Hooks** — `guard` sub-kind hooks can block a tool call independently of mode. A guard hook denying a tool call results in the same outcome as a mode-gate deny (blocked, audited, surfaced to the SM).
 
 ---
@@ -159,3 +201,14 @@ See [Audit Trail](../operations/Audit-Trail).
 - [Hooks (contract)](../contracts/Hooks)
 - [Session Manifest](../core/Session-Manifest)
 - [Audit Trail](../operations/Audit-Trail)
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- Three modes (`ask`, `yolo`, `allowlist`); session-fixed at start; SM precedence; serialized parallel approvals; audit on every decision.
+- `allowlist` entries are **approval-key patterns** (glob, regex, or exact-string), not tool IDs. A call passes the gate when `deriveApprovalKey(args)` matches any pattern. Pattern syntax: `*` glob, `/regex/` regex literal, exact-string.
+- Scope-additive merge: bundled ∪ global ∪ project; no shadowing.
+- Mode is session-fixed at session start (invariant #3); no `setMode()` API; no mid-turn flip.

@@ -129,7 +129,7 @@ See [State Machines](../contracts/State-Machines), [Stage Definitions](../contra
 
 | Constraint | Reference |
 |---|---|
-| Env / settings values cannot enter the request except via user input or a `surfacesEnvValues` Context Provider with confirmation. | [LLM Context Isolation](../security/LLM-Context-Isolation) |
+| Env / `settings.json` / credentials / secrets cannot enter the request. Hard ban; the only sanctioned path is user-typed input. | [LLM Context Isolation](../security/LLM-Context-Isolation) |
 | Resource content from MCP or Context Providers is **untrusted**. It may carry prompt injection. | [Resource Registry](../core/Resource-Registry), [LLM Context Isolation](../security/LLM-Context-Isolation) |
 | Tool manifest filtering respects the current security mode and allowlist. | [Security Modes](../security/Security-Modes), [Tool Approvals](../security/Tool-Approvals) |
 

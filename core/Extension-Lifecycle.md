@@ -139,7 +139,7 @@ Some categories cannot hot-reload:
 | UI interactor | Yes between interactions | The active interactor can be swapped when no request is in flight |
 | Hooks, Loggers, Context Providers, Commands, UI subscribers, Tools | Yes at stage boundary | No turn-critical state |
 
-See [Extension Reloading](../runtime/Extension-Reloading) for the full table and the manifest-revision rules.
+See [Extension Reloading](../runtime/Extension-Reloading) for the full table and the `revisionId` bump rules.
 
 ---
 

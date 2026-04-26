@@ -1,12 +1,12 @@
 # SM Stage Lifecycle
 
-A single [stage execution](../overview/Glossary#stage-execution) runs a fixed six-step sequence. After the stage exits, `Next()` runs and produces a [`NextResult`](../overview/Glossary#nextresult) that the pipeline uses to schedule successors. This page is the source of truth for the sequence, the return types, the retry semantics, and the gate-resolution policy.
+A single [stage execution](../overview/Glossary#stage-execution) runs a fixed seven-phase sequence. After the stage exits, `Next()` runs as the seventh phase and produces a [`NextResult`](../overview/Glossary#nextresult) that the pipeline uses to schedule successors. This page is the source of truth for the sequence, the return types, the retry semantics, the gate-resolution policy, and the parallel fan-out fail-fast rule.
 
-> Companion page to [State Machines contract](State-Machines) (`contractVersion: 1.0.0`). No independent version.
+> **contractVersion: 1.0.0** — companion page to [State Machines contract](State-Machines). Changes to the seven-phase lifecycle, StageContext mutation rules, or grantStageTool tuple semantics are recorded in the [Changelog](#changelog) below.
 
 ---
 
-## The six steps
+## The seven phases
 
 ```mermaid
 flowchart LR
@@ -22,7 +22,7 @@ flowchart LR
     Exit -->|result| Next[Next]
 ```
 
-| Step | Purpose | Input | Output |
+| Phase | Purpose | Input | Output |
 |---|---|---|---|
 | `Setup` | Prepare the `StageContext`. Resolve `allowedTools`, look up the [stage definition](Stage-Definitions), populate the `ctx.*` reserved fields, let the SM's preamble write its own `ctx.<name>` fields. | Orchestrator session state, inherited extension set, per-stage config. | `StageContext` |
 | `Init` | Interpolate the body template against the populated `StageContext` and deliver the composed system prompt to the stage's fresh LLM transcript. No tool calls yet. | `StageContext` | `Initialized` |
@@ -30,8 +30,9 @@ flowchart LR
 | `Act` | Run the LLM transcript until the declared `completionTool` fires or `turnCap` is reached. Tool calls are gated by `allowedTools` (narrowing the orchestrator's set) plus any one-shot `grantStageTool` grants. | `StageContext` | `StageOutcome { transcript, parsed?, parseError?, capHit }` |
 | `Assert` | Validate the outcome. Receives the `StageOutcome` plus the current attempt's `grants` and the full `attempts` history (derived from `StageContext`; see the [Assert](#assert) table for the fields it actually sees). Decides `ok`, `retry`, or `fail`. | `StageOutcome` + `StageContext` | `ok` \| `retry(reason)` \| `fail(reason)` |
 | `Exit` | Run teardown side effects (emit audit records, write to the SM's state slot, surface outputs to siblings). Never runs on a strict-cancel abort. | `StageOutcome`, `AssertVerdict` | `StageResult` |
+| `Next` | SM pipeline-control code inspects `stageResult` and SM state; returns a `NextResult` directing the pipeline to the successor stage(s). | `StageResult`, SM state slot | `NextResult` |
 
-After `Exit`, the pipeline calls `Next()` once. `Next()` is the SM's pipeline-control code, not a stage step; it returns a `NextResult`.
+`Next` is the seventh and final phase of every completed stage execution. It is the SM's pipeline-control code — core invokes it once after `Exit` succeeds.
 
 ---
 
@@ -59,16 +60,30 @@ These names are reserved. An SM that writes `ctx.attempts` (or any other core-pr
 |---|---|---|---|
 | `ctx.<name>` the SM writes | SM-owned, any shape | `Setup`'s preamble, or inherited from a prior stage's `Exit` output | Free naming outside the reserved set above. Read by body templates (see [Stage Definitions § Template placeholders](Stage-Definitions#template-placeholders)) and by `CheckGate`/`Assert` code. Core does not coerce, validate, or enumerate these; the SM owns the names it picks. |
 
-### Lifecycle and mutation
+### StageContext mutation rules
 
-`StageContext` has one writer window and then freezes for SM authors. Core continues to mutate reserved fields under a controlled set of rules.
+`StageContext` has one writer window (`Setup`) and then freezes for SM authors. Core continues to mutate reserved fields under a controlled set of rules.
 
-| Phase | Who may write `ctx` | What may change |
+#### Per-phase ctx access matrix
+
+Core enforces these rules at phase boundaries. An out-of-phase write (or any access in `Act`) returns `Validation/ContextMutationForbidden`.
+
+| Phase | SM access | Who may mutate reserved fields |
 |---|---|---|
-| `Setup` preamble | SM pipeline code | Any `ctx.<name>` outside the reserved set. Writing a reserved name fails `Setup` with `StageInitFailed`. Core is populating reserved fields in this phase. |
-| After `Setup` returns | Core only | SM-authored fields are frozen from the SM author's perspective — `CheckGate`, `Init`, `Act` body rendering, `Assert`, and `Exit` see the same SM-authored values. Core still appends to `ctx.attempts[]` on each `Assert → retry` re-entry. |
-| `Assert → retry` re-entry of `Act` | Core only | `ctx.attempts[]` grows by one slot; no other core-provided field is rewritten; SM-authored fields are unchanged. |
-| New stage execution (sequential successor, parallel sibling, `retry-later` re-entry) | SM pipeline code, then core | A fresh `StageContext` is built. `ctx.stageExecutionId` is new; `ctx.attempts[]` is a single empty slot; `ctx.upstream` is populated per [How successors receive `StageResult`](#how-successors-receive-stageresult); SM-authored fields are **not** inherited from the prior execution. The SM carries anything it needs across executions through its state slot. |
+| `Setup` | **read + write** — SM preamble populates `ctx.<name>` outside the reserved set. Writing a reserved name fails `Setup` with `StageInitFailed`. | Core populates reserved fields (`ctx.workflowRunId`, `ctx.stageExecutionId`, `ctx.attempts`, `ctx.upstream`, `ctx.host`) in this phase. |
+| `Init` | **read only** — body template interpolation reads SM-authored fields. | None (reserved fields are fixed after `Setup`). |
+| `CheckGate` | **read only** — gate predicate inspects `ctx`. | None. |
+| `Act` | **none** — SM-authored code does not run during `Act`; core manages the LLM turn. | Core appends to `ctx.attempts[]` on each `Assert → retry` re-entry. |
+| `Assert` | **read only** — outcome validation accesses `ctx.attempts`, SM-authored fields. | Core does not mutate ctx in this phase. |
+| `Exit` | **read only** — teardown reads ctx to produce `StageResult`. | None (Exit is the SM's last window before `Next`). |
+| `Next` | **read only** — pipeline controller may inspect ctx to choose successors. | None. |
+
+#### Across stage executions
+
+| Transition | ctx behaviour |
+|---|---|
+| `Assert → retry` re-entry of `Act` | `ctx.attempts[]` grows by one slot; no other core-provided field is rewritten; SM-authored fields are unchanged. |
+| New stage execution (sequential successor, parallel sibling, `retry-later` re-entry) | A fresh `StageContext` is built. `ctx.stageExecutionId` is new; `ctx.attempts[]` is a single empty slot; `ctx.upstream` is populated per [How successors receive `StageResult`](#how-successors-receive-stageresult); SM-authored fields are **not** inherited from the prior execution. The SM carries anything it needs across executions through its state slot. |
 
 There is no mid-`Act` mutation channel. An SM author who wants the stage's LLM turn to see a value it did not have at `Setup` must end the stage with `Assert → retry` and re-enter — the retry surface is an extra message in the existing transcript, not a re-render of `ctx`.
 
@@ -179,9 +194,21 @@ The policy is part of the stage definition; it is not runtime-switchable.
 
 Tool calls inside Act that target a registered tool (not the completion channel) are gated first by `allowedTools`, then by [SM precedence](State-Machines#precedence-invariants) and the security-mode gate per the normal path. A tool the LLM proposes that is not in `allowedTools` and has no matching one-shot grant is denied before the security-mode gate sees it. The completion channel is **not** a registered tool — it always reaches the model and always bypasses `allowedTools`, mode gate, and guard hooks.
 
-### One-shot tool grants
+### One-shot tool grants and grantStageTool tuple binding
 
 When the LLM proposes a tool call that is not in the stage's `allowedTools` and not covered by an already-minted grant token for the current attempt, **core auto-issues a `grantStageTool` interaction request** against the orchestrator's interactor. The stage author does not invoke this directly; it is not a Host-API surface available to SM code. A granted token is single-use, scoped to the proposal (bound to `{stageExecutionId, attempt, proposalId, tool, argsDigest}`), and does not outlive the current attempt. Consuming a matching token is an SM-approve decision — the security-mode gate is bypassed, guard hooks still run. There is no session-scoped or sibling-set variant in v1. See [Interaction Protocol § `grantStageTool`](../core/Interaction-Protocol#grantstagetool) and [Stage Executions § one-shot tool grants](../core/Stage-Executions#one-shot-tool-grants).
+
+#### Tuple binding
+
+Every grant token is bound to the five-field tuple `{stageExecutionId, attempt, proposalId, tool, argsDigest}`. Core derives a **deterministic, single-use token key** encoding all five fields. Changing any field — including the attempt number — produces a different key.
+
+Key properties:
+- **Deterministic**: equal tuples always produce the same key.
+- **Single-use**: once core records a key as consumed in the grant registry, no second consumption is allowed for the lifetime of the stage execution.
+- **Attempt-scoped**: keys from attempt `N` are not valid in attempt `N+1`. A `retry` starts with clean grant state; any out-of-envelope proposal in the new attempt triggers a fresh `grantStageTool` interaction request.
+- **Not session-persisted**: grant registries are in-memory. On crash resume, all grants from prior executions are discarded.
+
+Issuance and consumption of each token are recorded in the audit trail, referencing the full tuple. See [security/Tool-Approvals.md](../security/Tool-Approvals).
 
 ### Retry and attempts
 
@@ -292,9 +319,19 @@ classDiagram
 
 `Next()` is the natural home for workflow branching. It inspects the `StageResult` and any SM state to choose successors.
 
-### v1 parallel = barrier join, all-success only
+### v1 parallel = fail-fast all-success barrier (Q-4)
 
-Parallel fan-out in v1 is an **all-success barrier**. The join runs only if every sibling reaches `Exit` with verdict `ok`; any sibling's `fail` (including a retry-exhausted `fail`) aborts the rest via strict cancel and fails the workflow. There is no `failurePolicy`, no `joinPolicy`, and no way for the SM to opt into best-effort, any-of, quorum, or first-success aggregation inside a single `NextResult`.
+Parallel fan-out in v1 is **fail-fast and all-success**. Any sibling failure immediately aborts the compound turn with `ExtensionHost/ParallelSiblingFailure` — surviving siblings are strict-cancelled and their `Exit` phase does not run. The join stage runs only if every sibling reaches `Exit` with verdict `ok`. There is no `failurePolicy`, no `joinPolicy`, and no way for the SM to opt into best-effort, any-of, quorum, or first-success aggregation inside a single `NextResult`.
+
+The abort outcome surfaces with `ok: false` and a typed error:
+
+| Field | Value |
+|---|---|
+| `error.class` | `"ExtensionHost"` |
+| `error.code` | `"ParallelSiblingFailure"` |
+| `error.failedSibling` | `stageId` of the first sibling to fail |
+
+`join` receives a `ParallelJoinResult` keyed by stage ID only when all siblings succeed.
 
 Authors who need partial-success semantics in v1 must express it outside the parallel fan-out — for example, by having each branch's `Assert` coerce a recoverable failure into an `ok` verdict whose `StageResult` payload records the error, and letting the join's stage logic classify those payloads.
 
@@ -351,6 +388,24 @@ Downstream successors cannot distinguish a `skip`-synthesised result from an `ok
 
 ---
 
+## SM attach-after-slot-delivery
+
+The SM category adds an `attach` phase after the standard `init → activate` extension lifecycle sequence. The ordering guarantee is:
+
+```
+init → activate → [state-slot delivery] → attach
+```
+
+On a resumed session, the extension lifecycle manager delivers state slots before firing `attach`. This means `attach` always sees the fully populated slot — it is safe for SM code in `attach` to read the slot and resume workflow state from a prior session.
+
+On a fresh session (no prior slot), `attach` fires with the slot's initial-state shape (as declared in `stateSlot.schema`).
+
+The SM contract declares an optional `attach(host)` lifecycle hook (returning a promise) — see the contract shape diagram in [State Machines](State-Machines).
+
+See [Session-Lifecycle](../core/Session-Lifecycle) § Resumed and [Extension-Lifecycle](../core/Extension-Lifecycle).
+
+---
+
 ## Crash resume
 
 Stage execution state is in-memory. On crash resume, any incomplete stage executions re-run from `Setup`. `ctx.attempts[]` does not survive restart. This is why the SM's state slot must record enough per-stage progress that re-entry is safe and idempotent — not the transcript itself.
@@ -386,4 +441,10 @@ Stages that touch external state should use `ctx.workflowRunId` / `ctx.stageExec
 
 ## Changelog
 
-This page is a companion to the [State Machines contract](State-Machines) (`contractVersion: 1.0.0`). It carries no independent version. Breaking changes to the six-step lifecycle or to `NextResult`/resolution-policy semantics are recorded in the State Machines contract's changelog.
+### 1.0.0 — initial
+
+- Seven-phase stage-execution sequence (`Setup → Init → CheckGate → Act → Assert → Exit → Next`).
+- Per-phase `ctx` access matrix: write access is Setup-only; read access for Init, CheckGate, Assert, Exit, and Next; Act has no SM access. An out-of-phase write (or any access in `Act`) returns `Validation/ContextMutationForbidden`.
+- One-shot `grantStageTool` tokens bound to the five-field tuple `{stageExecutionId, attempt, proposalId, tool, argsDigest}`. Deterministic, single-use, attempt-scoped, not session-persisted.
+- SM attach-after-slot-delivery: extension lifecycle delivers state slots before firing `attach`, so `attach` always sees the populated slot.
+- Parallel fan-out is fail-fast all-success: any sibling failure aborts the rest with `ExtensionHost/ParallelSiblingFailure`; join only runs on total success. Siblings start from the frozen pre-spawn ctx snapshot; per-sibling session turn boundaries are suppressed inside the compound turn; the join reports `joinReady: false` on failure.

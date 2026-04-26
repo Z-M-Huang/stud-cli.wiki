@@ -1,6 +1,6 @@
 # Providers
 
-Provider extensions are **LLM backend adapters**. Each provider speaks one `protocol` (OpenAI-compatible, Anthropic, Gemini, or a third-party protocol) and exposes one or more models to the session.
+Provider extensions are the LLM-backend boundary. Each Provider speaks one `protocol` (OpenAI-compatible, Anthropic, Gemini, or a third-party protocol) via a [Protocol Adapter](../providers/Protocol-Adapters) sub-component, and exposes one or more models to the session. **Provider** is the user-facing extension category; **Protocol Adapter** is the wire-shape translation that lives inside it. The two are not interchangeable.
 
 > `contractVersion`: **1.0.0**
 
@@ -8,7 +8,7 @@ Provider extensions are **LLM backend adapters**. Each provider speaks one `prot
 
 ## Intent
 
-Every message the core sends to an LLM goes through a provider. Providers translate the core's internal request shape into the protocol the backend expects, stream the response back, and advertise the capabilities of each model they expose (see [Model Capabilities](../providers/Model-Capabilities)).
+Every message the core sends to an LLM goes through a Provider. Providers translate the core's internal request shape into the protocol the backend expects (via the Protocol Adapter), stream the response back as `ProviderStreamEvent`s, and advertise the capabilities of each model they expose (see [Model Capabilities](../providers/Model-Capabilities)).
 
 Providers are extensions because the set of protocols is open. Bundled providers cover common cases; third parties add their own. Core does not hard-code a list of vendors.
 
@@ -26,21 +26,38 @@ classDiagram
         loadedCardinality : unlimited
         activeCardinality : unlimited
         stateSlot : optional
-        validationSeverity : conditional
         discoveryRules : DiscoveryRules
         reloadBehavior : between-turns
-        capabilities : CapabilitySet
+        protocol : ProviderProtocol
+        capabilities : ProviderCapabilityClaims
+        surface : ProviderRequestSurface
     }
-    class CapabilitySet {
-        streaming : bool
-        toolCalling : bool
-        structuredOutput : bool
-        multimodal : bool
-        reasoning : bool
-        contextWindow : int
+    class ProviderCapabilityClaims {
+        streaming : CapabilityLevel
+        toolCalling : CapabilityLevel
+        structuredOutput : CapabilityLevel
+        multimodal : CapabilityLevel
+        reasoning : CapabilityLevel
+        contextWindow : int | "probed"
+        promptCaching : CapabilityLevel
     }
-    ProviderContract --> CapabilitySet
+    class ProviderRequestSurface {
+        request(args, host, signal) AsyncIterable~ProviderStreamEvent~
+    }
+    ProviderContract --> ProviderCapabilityClaims
+    ProviderContract --> ProviderRequestSurface
 ```
+
+`CapabilityLevel` is the four-state enum `"hard" | "preferred" | "probed" | "absent"`:
+
+| Level | Meaning |
+|---|---|
+| `hard` | Capability is always present; the provider guarantees it for this model. |
+| `preferred` | Available but may degrade gracefully if the backend opts out. |
+| `probed` | Existence established at first use; treat as absent until confirmed. |
+| `absent` | Not available for this model/protocol combination. |
+
+`ProviderRequestSurface.request()` returns an `AsyncIterable<ProviderStreamEvent>`. See [Protocol Adapters](../providers/Protocol-Adapters) for the ai-sdk v6 wire-shape → `STREAM_RESPONSE` mapping.
 
 See [Contract Pattern](Contract-Pattern) for the meta-shape common to every category.
 
@@ -160,6 +177,22 @@ A provider never reads another extension's state slot or env values not declared
 
 ---
 
+## Bringing a new vendor
+
+Two paths, picked by the vendor's wire shape:
+
+1. **The vendor speaks an existing bundled protocol** (most modern endpoints follow OpenAI's chat-completions or responses shape; some follow Anthropic's; some Gemini's). Configure the matching bundled Provider in `settings.json` — point its `baseURL` at the vendor's endpoint and list the vendor's model IDs. **No code, no custom extension** — the bundled `OpenAI-Compatible`, `Anthropic`, or `Gemini` Provider plus its built-in [Protocol Adapter](../providers/Protocol-Adapters) handles everything.
+
+2. **The vendor has a unique protocol that doesn't map cleanly to one of the three bundled families.** Write a custom Provider extension at the project or global scope:
+   - Implement this contract — declare `kind: "Provider"`, a unique `protocol` key, the capability claims, and the `request(args, host, signal)` surface.
+   - Bundle a [Protocol Adapter](../providers/Protocol-Adapters) that translates the vendor's wire format to core's `ProviderStreamEvent` types (`text-delta`, `tool-call-delta`, `tool-call`, `reasoning`, `source-citation`, `step-start`, `step-finish`, `finish`, `error`).
+   - Register through [Extension Discovery](../runtime/Extension-Discovery) — drop the extension under the appropriate scope's `providers/` folder.
+   - The bundled three are reference implementations of this same pattern; their pages document the per-vendor specialisations.
+
+Either way, capability claims feed [Capability Negotiation](Capability-Negotiation) at session start and on every `/model` / `/provider` switch, and credentials live as `apiKeyRef` (resolved at request time through the [Env Provider](../core/Env-Provider)) — never on the command line, never inlined.
+
+---
+
 ## Related pages
 
 - [Protocol Adapters](../providers/Protocol-Adapters)
@@ -176,3 +209,7 @@ A provider never reads another extension's state slot or env values not declared
 
 ### 1.0.0 — initial
 - Contract shape, config schema, cardinality, state-slot semantics, reload behavior as documented above.
+- Added `protocol: ProviderProtocol` field (opaque string key selecting the protocol adapter).
+- `capabilities: ProviderCapabilityClaims` — four-state `CapabilityLevel` enum replaces the earlier boolean sketch; adds `promptCaching` and `contextWindow: number | "probed"`.
+- `surface: ProviderRequestSurface` — ai-sdk v6 compatible `request()` method returning `AsyncIterable<ProviderStreamEvent>`; mapping documented in [Protocol Adapters](../providers/Protocol-Adapters).
+- `providerConfigSchema` exported as a compilable const — validates `apiKeyRef` (env-backed secret ref), `model`, optional `baseUrl`, optional `maxTokens`.

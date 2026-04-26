@@ -120,7 +120,7 @@ An extension publishing a custom event must declare the event's schema in its co
 
 ## `audit` — AuditLogger
 
-Records a durable audit event. Audit is distinct from logs: audit is a structured record of authoritative actions (approvals, forced prompts, compaction fires, model/provider switches, extension-set revisions, trust decisions, SM transitions). See [Audit Trail](../operations/Audit-Trail).
+Records a durable audit event. Audit is distinct from logs: audit is a structured record of authoritative actions (approvals, forced prompts, compaction fires, model/provider switches, extension-set reloads, trust decisions, SM transitions). See [Audit Trail](../operations/Audit-Trail).
 
 Audit records:
 - Never contain resolved secrets (see [Secrets Hygiene](../security/Secrets-Hygiene)).

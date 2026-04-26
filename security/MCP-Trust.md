@@ -1,5 +1,7 @@
 # MCP Trust
 
+> `contractVersion`: **1.0.0**
+
 MCP servers are executables (local spawns) or network endpoints (remote servers) declared in `mcp.json`. Trusting them is a security decision. The rule: **MCP server startup inherits project-scope trust.**
 
 ---
@@ -103,11 +105,11 @@ Network-based MCP servers reach an external endpoint:
 
 MCP routes into three distinct core destinations, not one:
 
-| MCP surface | Core destination |
-|---|---|
-| Tools | [Tools](../contracts/Tools) (with `executor: remote`) |
-| Prompts | [Prompt Registry](../core/Prompt-Registry) |
-| Resources | [Resource Registry](../core/Resource-Registry) |
+| MCP surface | Core destination                                      |
+| ----------- | ----------------------------------------------------- |
+| Tools       | [Tools](../contracts/Tools) (with `executor: remote`) |
+| Prompts     | [Prompt Registry](../core/Prompt-Registry)            |
+| Resources   | [Resource Registry](../core/Resource-Registry)        |
 
 Each destination applies its own trust and gating semantics. See [MCP](../integrations/MCP).
 
@@ -118,6 +120,8 @@ Each destination applies its own trust and gating semantics. See [MCP](../integr
 A secondary MCP trust prompt fires only when an **executable-launching** MCP server is added to `mcp.json` after the project was initially trusted. This mirrors [Project Trust](Project-Trust) — adding a remote (URL-based) server, changing a server's description, or surface-count drift from a re-handshake does not re-prompt. Executable-launching servers re-prompt because they widen the set of code that runs on the host.
 
 Global `mcp.json` is trusted once at install/setup time and is not re-prompted per session — the same executable-launching rule applies if global `mcp.json` is later edited to add one.
+
+Per-server MCP trust decisions are remembered separately from the project-trust grant. The lookup order is **bundled ⊆ global ⊆ project**: bundled servers are implicitly trusted by virtue of shipping with core, global/project grants persist per server, and project-scope `mcp.json` still inherits the enclosing project-trust grant. Clearing MCP trust for a server uses **forget semantics**: the stored entry is deleted rather than converted into a persistent deny state. On the next attempted contact, core sees the server as `unknown` and re-runs the same first-run trust flow before any handshake or tool/prompt/resource routing occurs. The user-facing path is `/trust --clear-mcp <server>`.
 
 ---
 
@@ -154,3 +158,14 @@ Every MCP lifecycle event is audited:
 - [Extension Integrity](Extension-Integrity)
 - [LLM Context Isolation](LLM-Context-Isolation)
 - [Audit Trail](../operations/Audit-Trail)
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- MCP-trust model: project-scope `mcp.json` inherits project-trust prompt; global-scope trusted at setup; per-surface routing (Tools, Prompts, Resources); audit on lifecycle events.
+- **Clearing = forget** semantics: `/trust --clear-mcp <server>` deletes the stored per-server trust entry rather than recording a persistent deny. The next attempted contact treats the server as `unknown` and re-runs the same first-run trust flow before any handshake or routing.
+- Scope inheritance (bundled ⊆ global ⊆ project): bundled servers are implicitly trusted; global / project per-server grants persist; project-scope `mcp.json` inherits the enclosing project-trust grant.
+- Re-prompt-on-next-use rule for executable-launching servers added after initial trust.

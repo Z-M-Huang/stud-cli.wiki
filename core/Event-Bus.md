@@ -6,7 +6,7 @@ Core's outbound event transport. A typed stream of records that describe what ha
 
 ## What the bus is for
 
-The bus lets extensions (mainly UI and Loggers) **observe** the session: turns starting and ending, tool calls proposed and completed, hooks firing, manifest revisions, capability negotiations, trust decisions, SM transitions. It is the runtime surface that makes the session visible.
+The bus lets extensions (mainly UI and Loggers) **observe** the session: turns starting and ending, tool calls proposed and completed, hooks firing, extension-set reloads (`revisionId` bumps), capability negotiations, trust decisions, SM transitions. It is the runtime surface that makes the session visible.
 
 What the bus is **not** for:
 
@@ -36,7 +36,7 @@ classDiagram
 |---|---|
 | `eventId` | Unique per event. |
 | `correlationId` | Threads events belonging to the same logical operation (turn, tool call, approval). |
-| `sessionId` / `revisionId` / `turnId` | Locators — see [Session Manifest](Session-Manifest). |
+| `sessionId` / `revisionId` / `turnId` | Locators. `sessionId` and `turnId` resolve against the [session manifest](Session-Manifest); `revisionId` is a session-internal monotonic counter — bumped on reload to thread events to the configuration in force, but **not persisted in the manifest**. See [Session Manifest](Session-Manifest). |
 | `kind` | Typed discriminator (e.g., `ToolInvocationStarted`, `HookFired`, `StageEntered`). |
 | `payload` | Kind-specific shape. |
 

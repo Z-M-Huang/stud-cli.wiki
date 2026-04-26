@@ -30,7 +30,8 @@ sequenceDiagram
     Core->>Core: check against session contract
     alt contract satisfied
         Core->>Adapter: swap active model
-        Core->>Manifest: append revision
+        Core->>Core: bump session-internal revisionId
+        Core->>Audit: emit ModelSwitch
         Core-->>TUI: "switched — next turn uses new-model"
     else contract unsatisfied
         Core-->>TUI: fail with diagnostic
@@ -49,16 +50,16 @@ If all `hard` dependencies are satisfied, the switch proceeds. `preferred` depen
 
 ---
 
-## Manifest revision
+## Revision and audit
 
-The new model and its CapabilitySet are recorded as a new revision on the [Session Manifest](../core/Session-Manifest). Prior revision preserved for audit.
+The new model and its CapabilitySet are **not persisted** to the [session manifest](../core/Session-Manifest) (the slim manifest does not carry capability probes — see [Session Manifest § What is intentionally absent](../core/Session-Manifest#what-is-intentionally-absent)). The runtime's session-internal `revisionId` counter is bumped so subsequent events thread to the new configuration. The change itself is captured by the `ModelSwitch` audit event.
 
 ---
 
 ## Audit
 
 - `ModelSwitch` audit record with from/to model IDs and the capability deltas.
-- Correlation ID threads the command, capability check, manifest revision, and first request on the new model.
+- Correlation ID threads the command, the capability check, the `revisionId` bump, and the first request on the new model.
 
 See [Audit Trail](../operations/Audit-Trail).
 

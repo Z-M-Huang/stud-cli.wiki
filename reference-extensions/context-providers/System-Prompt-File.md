@@ -20,16 +20,11 @@ It is the **simplest** Context Provider in the bundled set. It does one thing: r
 |---|---|
 | Kind | `ContextProvider`. |
 | `contribution.kind` | `system-message`. |
-| `targetStage` | `COMPOSE_REQUEST`. |
 | `loadedCardinality` | 1. |
 | `activeCardinality` | 1. |
 | `reloadBehavior` | `between-turns` (inherits from the contract). |
-| `capabilities.readsLocalFiles` | `true`. |
-| `capabilities.surfacesEnvValues` | `false`. |
-| `capabilities.surfacesSettingsValues` | `false`. |
-| `capabilities.callsNetwork` | `false`. |
 
-A minimal capability surface: it reads one file from the user's own scope. No env, no settings, no network.
+The provider reads one file from the user's own scope. It does not call `host.env.get()` (the API is not present on Context Providers — see [Env Provider § Per-category Host-API scoping](../../core/Env-Provider#per-category-host-api-scoping-the-actual-ban)) and does not call the network.
 
 ---
 
@@ -88,7 +83,7 @@ A user who wants to disable the global layer points `paths.global` at a non-exis
 
 ## What this CP does not do
 
-- **Not env-aware.** The file's content is passed through verbatim — if a user writes `$MY_SECRET` into `system.md`, that literal string reaches the LLM. There is no variable expansion. This is deliberate: a CP that secretly expanded env would violate [LLM Context Isolation](../../security/LLM-Context-Isolation) without declaring `surfacesEnvValues`.
+- **Not env-aware.** The file's content is passed through verbatim — if a user writes `$MY_SECRET` into `system.md`, that literal string reaches the LLM. There is no variable expansion. This is deliberate: a CP that secretly expanded env would violate [LLM Context Isolation](../../security/LLM-Context-Isolation), and the underlying Host API does not give Context Providers env access.
 - **Not a template engine.** No substitutions, no conditionals. A user who wants "if the session is about security, prepend X" writes a different CP.
 - **Not a multi-file aggregator.** Exactly `system.md` in each scope, nothing else. A folder of fragments is a different extension.
 - **Not a resource binding.** The content enters the system-message directly, not via the [Resource Registry](../../core/Resource-Registry).
@@ -123,7 +118,7 @@ This is the general extension replacement pattern — see [Extension Discovery](
 
 - **The file is a system-prompt surface.** Anything that reaches `system.md` reaches the model. A user sharing a project's `<cwd>/.stud/system.md` is sharing their model-facing instructions.
 - **Trust gates the project file.** An untrusted project's `system.md` is ignored. A malicious project can't inject system-prompt content without first passing [Project Trust](../../security/Project-Trust).
-- **No env surfacing.** The provider declared `surfacesEnvValues: false`; core validates that it does not call `host.env.get`. See [Context Providers § Capability flags](../../contracts/Context-Providers#capability-flags-load-bearing).
+- **No env surfacing.** Context Providers do not have `host.env.get()` access. See [LLM Context Isolation](../../security/LLM-Context-Isolation) and [Context Providers § Hard ban](../../contracts/Context-Providers#hard-ban-env--settings--credentials--secrets-q-6).
 - **Audit is light.** Every turn audits `ContextContributionMade` with the provider id and byte count. The file's **content** is not duplicated into the audit record — the audit signals "this provider contributed"; the content is in the turn's message history.
 
 ---

@@ -86,7 +86,11 @@ Missing `optionalCapabilities` never fail anything — they are informational. A
 
 ## Load order
 
-Topological sort produces the `init` order. Extensions without dependencies `init` in discovery order (bundled → global → project; see [Extension Discovery](../runtime/Extension-Discovery)).
+Topological sort (Kahn's algorithm) produces the `init` order. The sort is **deterministic**: when multiple extensions are eligible to init at the same step (zero unsatisfied dependencies), they are admitted in **lexicographic order by `extId`**. This guarantees that the same extension set always produces the same `initOrder` regardless of the order in which declarations are presented.
+
+`disposeOrder` is always the **exact reverse** of `initOrder`. Dependents shut down before their dependencies in every context — normal session teardown, graceful reload, and error recovery.
+
+Extensions without any `dependsOn` entries init in lexicographic `extId` order among the other zero-degree nodes at the front of the queue.
 
 Within a category, load order influences nothing except `init` timing. The **activation** order for ordered categories (Hooks) follows the ordering manifest, not the dependency graph. See [Hooks](Hooks).
 
@@ -96,7 +100,7 @@ Within a category, load order influences nothing except `init` timing. The **act
 
 A reload that changes the extension set re-runs dependency resolution. A reload that would introduce a conflict or break a dependency rejects the reload; the previous extension set stays active. See [Extension Reloading](../runtime/Extension-Reloading).
 
-A graceful reload re-orders `deactivate` in reverse of the current topological order so that dependents shut down before their dependencies.
+A graceful reload re-orders `deactivate` in reverse of the current topological order (i.e. `disposeOrder`) so that dependents shut down before their dependencies.
 
 ---
 

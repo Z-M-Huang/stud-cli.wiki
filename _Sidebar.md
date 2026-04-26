@@ -8,6 +8,7 @@
 ### Reading
 - [Reading Paths](meta/Reading-Paths)
 - [LLM Authoring Guide](meta/LLM-Authoring-Guide)
+- [Wiki-as-Spec](meta/Wiki-as-Spec)
 
 ### Core runtime
 - [Execution Model](core/Execution-Model)
@@ -129,7 +130,7 @@
 - [System Prompt File](reference-extensions/context-providers/System-Prompt-File)
 
 **Commands**
-- [Built-ins](reference-extensions/commands/Built-ins)
+- [Bundled](reference-extensions/commands/Bundled)
 
 ### Case studies
 - [Ralph](case-studies/Ralph)

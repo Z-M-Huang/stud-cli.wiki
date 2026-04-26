@@ -59,14 +59,14 @@ Either way, the content ends up in message history or the system-prompt layer pe
 
 ## Capability flags
 
-MCP prompts may declare capability flags via their MCP-side metadata:
+MCP prompts may declare metadata about what their content references:
 
-| Capability | Meaning for stud-cli |
+| Hint | Meaning for stud-cli |
 |---|---|
-| Surfaces env values | The prompt content may reference env; if it does, the Context Provider that consumes it must declare `surfacesEnvValues: true`. See [Context Providers § Capability flags](../contracts/Context-Providers#capability-flags-load-bearing). |
-| Surfaces resource content | The prompt may reference a resource by id; the CP resolves the binding through the [Resource Registry](../core/Resource-Registry). |
+| References env values | The prompt content references env names. The hard ban applies — env values cannot enter the LLM via any prompt path (see [LLM Context Isolation](../security/LLM-Context-Isolation)). The CP that consumes the prompt is responsible for ensuring no env material lands in a fragment; if it does, assembly rejects the fragment with `Validation/ContextContainsForbiddenSource`. |
+| References resource content | The prompt may reference a resource by id; the CP resolves the binding through the [Resource Registry](../core/Resource-Registry). |
 
-A prompt that arrives without declared capabilities is treated as **opaque content** — text that enters the LLM. Prompt-injection attacks are a known risk for any content sourced from an external server; see [MCP § Untrusted content](../integrations/MCP#untrusted-content).
+A prompt that arrives without declared hints is treated as **opaque content** — text that enters the LLM. Prompt-injection attacks are a known risk for any content sourced from an external server; see [MCP § Untrusted content](../integrations/MCP#untrusted-content).
 
 ---
 

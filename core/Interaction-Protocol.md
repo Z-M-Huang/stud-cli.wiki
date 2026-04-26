@@ -1,5 +1,7 @@
 # Interaction Protocol
 
+> `contractVersion`: **1.0.0**
+
 The typed request/response channel between core and the active UI **interactor**. Used for ask-user, approval, and auth/device-code flows. Sits next to the [event bus](Event-Bus) but is a different shape.
 
 ---
@@ -37,16 +39,30 @@ classDiagram
     }
     UI <|.. Subscriber
     UI <|.. Interactor
-    Core --> Interactor : requestInteraction
+    Core --> Interactor : fan-out requestInteraction
     Core --> Subscriber : publish events
 ```
 
 A UI extension may implement either role or both.
 
 - **Subscriber** — observes events. **Many** can coexist.
-- **Interactor** — answers interaction requests. **Exactly one active** per session.
+- **Interactor** — answers interaction requests. **Many** can be active concurrently (Q-9).
 
-The selection rule and headless behavior live in [Headless and Interactor](../runtime/Headless-and-Interactor).
+---
+
+## Multiple interactors (Q-9)
+
+Per Q-9, a session may have multiple active interactors concurrently. Each interactor receives the same prompt; the **first to respond wins** (race-to-answer). The remaining interactors dismiss their own dialogs on the broadcast `InteractionAnswered` event; late responses are rejected with a typed error.
+
+**Per-interactor FIFO.** Each interactor serializes its own dialog queue: a single interactor will not see prompt N+1 until prompt N has been answered or cancelled at that interactor. **Cross-interactor resolution is race-to-answer**, not serialized — the prompt fans out concurrently and the first-completed wins.
+
+**`InteractionAnswered` event.** Core emits this event on the event bus immediately after the winning response is accepted. Payload: `{ correlationId, status, value?, extId }` (the answering interactor's `extId` is included so observers can attribute the decision). It is a **core-emitted** event, not a subscriber-emitted one — interactors do not synthesize it themselves.
+
+**`Session/InteractionAlreadyAnswered`.** The typed error a late-arriving interactor's response receives. Interactors must handle this gracefully: release any held UI state, dismiss the dialog, and treat the error as a normal race outcome. It is not a bug. The expected handler shape is "submit response → on `InteractionAlreadyAnswered`, dismiss the dialog and return; on any other error, propagate."
+
+---
+
+The headless behavior (no active interactor) lives in [Headless and Interactor](../runtime/Headless-and-Interactor).
 
 ---
 
@@ -103,7 +119,7 @@ The retry-persistence rule and headless fallback are specified in [Stage Executi
 
 ---
 
-## Core blocks; the interactor answers
+## Core blocks; the first interactor to respond wins
 
 ```mermaid
 sequenceDiagram
@@ -111,17 +127,24 @@ sequenceDiagram
     participant Stage as Message loop stage
     participant Core
     participant Intx as Interaction protocol
-    participant UI as Active interactor
+    participant UI1 as Interactor A
+    participant UI2 as Interactor B
 
     Stage->>Core: need decision (e.g., tool approval)
     Core->>Intx: Request(kind, payload, correlationId)
-    Intx->>UI: handle(request)
-    UI-->>Intx: Response(payload)
+    Intx->>UI1: handle(request) [concurrent]
+    Intx->>UI2: handle(request) [concurrent]
+    UI1-->>Intx: Response(accepted, correlationId)
+    Note over Intx: UI1 wins — broadcast InteractionAnswered
     Intx-->>Core: Response
     Core-->>Stage: continue / deny / etc.
+    UI2-->>Intx: (late) Response
+    Note over Intx: Session/InteractionAlreadyAnswered
 ```
 
-Core does not time out by default. An [attached SM](../contracts/State-Machines) may impose a timeout through Host API cancellation. A cancelled interaction request completes with `cancelled`; the interactor should release UI state.
+Core does not time out by default. An [attached SM](../contracts/State-Machines) may impose a timeout through Host API cancellation. A cancelled interaction request completes with `cancelled`; each interactor should release its held UI state.
+
+For the `InteractionAnswered` event payload and the `Session/InteractionAlreadyAnswered` error, see [§ Multiple interactors](#multiple-interactors) above — the canonical definition lives there to avoid drift.
 
 ---
 
@@ -145,3 +168,14 @@ Secrets collected via `Auth.Password` or similar are **never** recorded in the a
 - **Not a general RPC.** Kinds are enumerated; extensions may not smuggle arbitrary request types.
 - **Not extensible by arbitrary extensions.** Only core originates interaction requests. An extension that wants to ask the user uses a known kind (e.g., a tool uses `Ask`). New kinds go through contract bumps.
 - **Not a sandbox.** Like everything else in v1, the active interactor runs in-process. See [Extension Isolation](../security/Extension-Isolation).
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- Typed request/response channel between core and one or more active interactors; seven request kinds (`Ask`, `Approve`, `Select`, `Auth.DeviceCode`, `Auth.Password`, `Confirm`, `grantStageTool`); per-request correlation ID.
+- **Multiple interactors may be active concurrently** (race-to-answer; first response wins; late responses receive `Session/InteractionAlreadyAnswered`).
+- `InteractionAnswered` core event with payload `{ correlationId, status, value?, extId }` — `extId` attributes the winning interactor for audit.
+- Per-interactor FIFO: each interactor serializes its own dialog queue; cross-interactor resolution is concurrent.

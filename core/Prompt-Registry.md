@@ -33,14 +33,8 @@ classDiagram
         description : string
         argsSchema : JSONSchema
         render : Renderer
-        capabilities : PromptCapabilities
     }
-    class PromptCapabilities {
-        surfacesEnvValues : bool
-        surfacesSettingsValues : bool
-    }
-    PromptRegistry --> PromptEntry
-    PromptEntry --> PromptCapabilities
+    PromptRegistry --> PromptEntry : "indexes"
 ```
 
 | Field | Meaning |
@@ -50,7 +44,6 @@ classDiagram
 | `ownerExtId` | For `mcp` or `contextProvider` sources, the extension that brought it. |
 | `argsSchema` | Inputs the renderer expects. |
 | `render` | Turns args + context into a rendered message list. |
-| `capabilities` | Whether the prompt may surface env / settings values (see [LLM Context Isolation](../security/LLM-Context-Isolation)). |
 
 ---
 
@@ -97,12 +90,9 @@ A rename of a prompt is a breaking change for its source and follows [Deprecatio
 
 ---
 
-## Capability flags
+## No env-surfacing capability
 
-The registry distinguishes prompts that may surface env/settings values. A command rendering such a prompt still needs user confirmation for the surfacing — the rendered text may contain secrets.
-
-- A prompt with `surfacesEnvValues: false` cannot be rendered with env-derived arguments.
-- A prompt with `surfacesEnvValues: true` requires session-scoped opt-in (the same `allowSurfacingEnv` consent documented in [Context Providers](../contracts/Context-Providers) and [LLM Context Isolation](../security/LLM-Context-Isolation)).
+The registry **does not** distinguish prompts that surface env or settings values — there is no such capability flag. Per [LLM Context Isolation](../security/LLM-Context-Isolation), env / `settings.json` / credentials / secrets cannot enter the LLM request via any prompt; the only sanctioned path is the user typing the value into the input. A prompt whose rendered output would contain forbidden material is rejected at assembly with `Validation/ContextContainsForbiddenSource`, the same way a Context Provider fragment would be.
 
 ---
 
@@ -114,7 +104,7 @@ host.prompt.render(id, args) -> RenderedMessages
 ```
 
 - `lookup` is safe for any reader permitted to use the registry.
-- `render` applies the renderer; core enforces capability flags before returning rendered text.
+- `render` applies the renderer; core checks the rendered output against the same forbidden-source rule that gates Context Provider fragments.
 
 See [Host API](Host-API).
 
@@ -122,10 +112,10 @@ See [Host API](Host-API).
 
 ## Audit
 
-Every render of a prompt that carries `surfacesEnvValues: true` is audited:
+Every render is audited:
 
 - `PromptRendered` audit record with `{ promptId, extId, argsReferences }`.
-- The rendered **content** is never audit-inlined; only references/arguments are.
+- The rendered **content** is never audit-inlined; only references / arguments are.
 
 See [Audit Trail](../operations/Audit-Trail).
 
@@ -143,7 +133,7 @@ A reload that introduces a conflicting prompt ID is rejected at registry registr
 
 - **Prompts are data, not code.** Registered prompts render deterministically and cannot execute arbitrary work.
 - **MCP-provided prompts are untrusted input.** Treat them the same as any MCP surface — gated by [Project Trust](../security/Project-Trust) for project-scope MCP servers and once-at-setup trust for global.
-- **Context Provider prompts inherit the capability discipline.** A Context Provider without `surfacesEnvValues` cannot register a prompt that declares `surfacesEnvValues: true`.
+- **Context Provider prompts inherit the env hard ban.** A Context Provider does not have `host.env.get()` access, so it cannot register a prompt whose rendered output contains env material — the failure mode is structurally impossible.
 
 ---
 

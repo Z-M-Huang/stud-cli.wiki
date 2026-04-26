@@ -1,6 +1,10 @@
 # Tool Approvals
 
+> `contractVersion`: **1.0.0**
+
 The end-to-end sequence that decides whether a proposed tool call runs: **SM → mode gate (which may prompt the interactor) → guard hooks → execute**, or a deny at any layer. Consolidates the precedence rules scattered across SM, mode, and hook pages into one reference sequence. Interactor approval is part of the approval/mode-gate step; guard hooks run **after** approval is obtained and **before** execute.
+
+> **Approval is scoped per `(tool, approval-key)` (Q-8).** The approval key is computed by the tool itself via `tool.deriveApprovalKey(args)`. First use of a new `(tool, approval-key)` pair prompts; approved keys cache for the session by default (project-scope caching is optional). The mode gate, allowlist matching, and the cache lookup all operate on the approval-key string — never on raw arguments.
 
 ---
 
@@ -167,11 +171,56 @@ Arguments are **referenced**, not inlined. Redaction is defense in depth — sen
 
 ---
 
-## Tool sensitivity and approval behavior
+## Approval-key derivation
 
-Tools declare sensitivity: `read`, `mutate`, `network`, `shell`. Mode gate and interactor prompts display sensitivity to help the user decide. A `shell` tool in `ask` mode shows a distinct prompt noting the sensitivity class.
+Each tool implements `deriveApprovalKey(args)`. The function maps the tool's runtime arguments to a stable, human-readable string used as the cache key and the matcher input.
 
-Sensitivity does not change the precedence rules — a `read` tool in `ask` still prompts. It informs the user, not the gate.
+Contract:
+
+- **Deterministic.** Equivalent `args` produce identical keys.
+- **No per-call noise.** No timestamps, random IDs, or request counters.
+- **No side effects.** Must not resolve secrets, read filesystem, or make network calls.
+- **Pure over args.** Depends only on the args passed to it.
+
+The compound approval identity used by the gate, the cache, and the audit trail is `(toolName, deriveApprovalKey(args))`. Examples:
+
+| Tool | Args | Approval-key |
+|---|---|---|
+| `bash` | `{ cmd: "ls -la" }` | `bash:ls-*` |
+| `bash` | `{ cmd: "rm -rf /tmp/cache" }` | `bash:rm-rf-*` |
+| `web-fetch` | `{ url: "https://api.github.com/..." }` | `web-fetch:api.github.com` |
+| `read` | `{ path: "docs/index.md" }` | `read:docs/*` |
+
+The exact pattern shape is per-tool — tools with destructive variants will derive distinct keys for the destructive form. Tools with simple read shapes may derive a single key over the entire tool surface. The wiki does not prescribe the pattern; the contract requires only the four properties above.
+
+---
+
+## Cache scope
+
+By default the approval cache is **session-scoped**: a key approved once during a session is not re-prompted within that session unless the session manifest is cleared. The cache lives alongside the session manifest's runtime decisions; it is not persisted in the slim manifest itself (the slim manifest carries only `messages`, `smState`, `mode`, `projectRoot`).
+
+Project-scope caching is **optional** and must be explicitly enabled per-tool or per-project. When enabled, an approved key persists across sessions in the project and prompts only once per project lifetime (until cleared via `/trust --clear-approvals`).
+
+| Cache scope | Default? | Lifetime |
+|---|---|---|
+| `session` | Yes | Until session ends or manifest is cleared. |
+| `project` | Opt-in | Persisted with the project's trust state; cleared via `/trust --clear-approvals`. |
+
+A cache hit on `(tool, approval-key)` bypasses the prompt in `ask` mode and the allowlist match in `allowlist` mode. SM precedence is unchanged: an SM-approve still bypasses the mode gate, an SM-deny still blocks, and a guard-deny still wins after approval.
+
+---
+
+## Mode-gate matrix (per approval-key)
+
+When no SM is attached (or for an SM proposal in envelope), the mode gate runs against the approval-key:
+
+| Mode | Behavior on a new `(tool, approval-key)` | Behavior on a cached approval |
+|---|---|---|
+| `ask` | Prompt the interactor; cache on approve. | No prompt; proceed. |
+| `yolo` | Skip the gate entirely. No prompt, no cache lookup. | Same. |
+| `allowlist` | Compare the approval-key against allowlist patterns; prompt on miss. | No prompt; proceed. |
+
+Allowlist entries are **approval-key string patterns**, not tool IDs. A pattern like `bash:ls-*` matches any bash invocation whose `deriveApprovalKey` returned a string starting with `bash:ls-`. See [Security Modes](Security-Modes) for pattern syntax and scope-merge rules.
 
 ---
 
@@ -179,7 +228,7 @@ Sensitivity does not change the precedence rules — a `read` tool in `ask` stil
 
 - Tool **outputs**. Approving a tool call does not approve its output; hooks on the post-tool stage may transform or redact.
 - Provider requests. Mode gates tool calls, not LLM calls.
-- Context assembly. A Context Provider surfacing env values goes through its own capability flag, not the approval path. See [LLM Context Isolation](LLM-Context-Isolation).
+- Context assembly. There is no Context-Provider capability surface for env values — Q-6 removed it entirely. See [LLM Context Isolation](LLM-Context-Isolation).
 
 ---
 
@@ -194,3 +243,15 @@ Sensitivity does not change the precedence rules — a `read` tool in `ask` stil
 - [Error Model](../core/Error-Model)
 - [Audit Trail](../operations/Audit-Trail)
 - [Parallel Tool Approvals](../flows/Parallel-Tool-Approvals)
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- Approval sequence: SM → mode gate → guard hooks → execute. Serialized parallel approvals through the interactor; `ToolCallApproved` / `ToolCallDenied` / `ToolCallModeInvoked` audit records.
+- Approval gate is per `(toolName, approvalKey)` where `approvalKey` comes from `tool.deriveApprovalKey(args)` (deterministic, no per-call noise, no side effects, pure over args).
+- Cache scope: session-default, project-optional; `/trust --clear-approvals` clears the project-scope cache.
+- Mode matrix operates on approval-keys; allowlist entries are approval-key string patterns, not tool IDs.
+- SM precedence (invariant #1): SM-approve runs in any mode, SM-deny blocks in any mode; the mode gate uses `deriveApprovalKey(args)` output to match allowlist patterns.

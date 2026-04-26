@@ -207,7 +207,7 @@ A literal-secret value under `env` is not a shape error — it is a known anti-p
 
 ## Origin tracking
 
-Every effective setting's origin layer is recorded in the [Session Manifest](../core/Session-Manifest). `/tools`, `/providers`, and `/health` surface origin for extensions; users can inspect which layer set each field.
+Every effective setting's origin layer is reported by [Extension Discovery](../runtime/Extension-Discovery) and surfaced via `/tools`, `/providers`, and `/health` — not persisted in the slim [session manifest](../core/Session-Manifest). Users can inspect which layer set each field.
 
 ---
 

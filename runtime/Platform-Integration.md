@@ -18,13 +18,28 @@ No BSD / Solaris / Plan 9. No "POSIX in general" claim — only the three above.
 
 ## Directory resolution
 
-The `~/.stud/` global layer and `<cwd>/.stud/` project layer each resolve per-platform:
+The platform path resolver for user-global storage is native per OS and is pure: callers inject `process.env` and `os.homedir()`, and the resolver returns joined paths without side effects.
 
-| Platform | Global scope resolution | Project scope resolution |
-|---|---|---|
-| Linux | `$XDG_CONFIG_HOME/stud/` if set, else `$HOME/.stud/`. | `<cwd>/.stud/` from the shell cwd. |
-| macOS | `$HOME/.stud/`. `~/Library/Application Support/stud/` is **not** used; the dotfile path is preferred for consistency with the project layer. | Same as Linux. |
-| Windows | `%USERPROFILE%\.stud\` (`$env:USERPROFILE` in PowerShell). | `%CD%\.stud\` from the current directory. |
+| Platform | Global config dir | Global data dir | Global cache dir |
+|---|---|---|---|
+| Linux | `$XDG_CONFIG_HOME/stud-cli` if set and non-empty, else `$HOME/.config/stud-cli` | `$XDG_DATA_HOME/stud-cli` if set and non-empty, else `$HOME/.local/share/stud-cli` | `$XDG_CACHE_HOME/stud-cli` if set and non-empty, else `$HOME/.cache/stud-cli` |
+| macOS | `$HOME/Library/Application Support/stud-cli` | `$HOME/Library/Application Support/stud-cli` | `$HOME/Library/Caches/stud-cli` |
+| Windows | `%APPDATA%\stud-cli` if set and non-empty, else `%USERPROFILE%\AppData\Roaming\stud-cli` | `%APPDATA%\stud-cli` if set and non-empty, else `%USERPROFILE%\AppData\Roaming\stud-cli` | `%LOCALAPPDATA%\stud-cli\Cache` if set and non-empty, else `%USERPROFILE%\AppData\Local\stud-cli\Cache` |
+
+### Path construction invariant
+
+All platform paths are constructed with the native path API (`path.join` with the platform-specific joiner). Core must not hard-code `/` or `\\` separators into returned paths. This is especially important for Windows, where the returned strings must use Win32 separators even when tests run on a non-Windows host.
+
+### Environment access invariant
+
+Native environment reads are intentionally narrow:
+
+- allowed surface: `get(name)` and `has(name)`
+- `has(name)` returns `false` for unset values and for explicitly empty-string values
+- no bulk-read API is exposed
+- banned shapes include `list`, `entries`, `all`, `keys`, `dump`, or any equivalent "return the whole env" helper
+
+This preserves invariant #2: core never offers a convenience API that can dump the process environment into model context.
 
 ### Canonicalization
 

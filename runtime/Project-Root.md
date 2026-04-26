@@ -42,7 +42,7 @@ The walk-up design is rejected for v1. Users who want shared extensions across s
 ```mermaid
 flowchart TD
     Start[session start] --> Cwd[read cwd]
-    Cwd --> Probe{cwd + ".stud"<br/>exists?}
+    Cwd --> Probe{".stud directory<br/>exists under cwd?"}
     Probe -->|no| NoProj[no project layer;<br/>continue with bundled + global]
     Probe -->|yes| Trust{project<br/>trusted?}
     Trust -->|no| Prompt[project trust prompt]

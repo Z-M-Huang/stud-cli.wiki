@@ -8,7 +8,7 @@ A **stage execution** is a single running instance of an SM [stage](../overview/
 
 **Every stage execution runs inside the orchestrator session.** That is a contract, not an implementation detail. Specifically:
 
-- Same [Session Manifest](Session-Manifest) revision. No separate manifest, no manifest tree.
+- Same [Session Manifest](Session-Manifest). No separate manifest, no manifest tree. The session-internal `revisionId` is unchanged across stages within the same session — stages do not bump it.
 - Same active [Session Store](../contracts/Session-Store). The stage's durable output lands in the SM's state slot; see [Turn boundary and persistence](#turn-boundary-and-persistence) below.
 - Same [interactor](../overview/Glossary#interactor). Every `ctx.host.interaction.request(...)` from inside a stage routes to the orchestrator's interactor (the CLI TUI or whatever UI is attached).
 - Same provider and model. A stage inherits the orchestrator's choices at the moment the stage starts.
@@ -177,7 +177,7 @@ A declared `join` stage's `Setup` receives each sibling's `StageResult` as `ctx.
 
 ### v1 join semantics
 
-The join is a barrier with **all-success** semantics — if any sibling fails, strict cancel aborts the rest and the workflow fails; the join does not run. `failurePolicy` / `joinPolicy` richer barriers (`bestEffort`, `anyOf`, `quorum`, `firstSuccess`) are reserved vocabulary for a future contract bump and are not in v1. See [SM Stage Lifecycle — v1 parallel = barrier join, all-success only](../contracts/SM-Stage-Lifecycle#v1-parallel--barrier-join-all-success-only).
+The join is a barrier with **fail-fast all-success** semantics per Q-4 — if any sibling fails, strict cancel aborts the rest and the workflow fails with `ExtensionHost/ParallelSiblingFailure`; the join does not run. `failurePolicy` / `joinPolicy` richer barriers (`bestEffort`, `anyOf`, `quorum`, `firstSuccess`) are reserved vocabulary for a future contract bump and are not in v1. See [SM Stage Lifecycle — v1 parallel = fail-fast all-success barrier (Q-4)](../contracts/SM-Stage-Lifecycle#v1-parallel--fail-fast-all-success-barrier-q-4).
 
 ---
 

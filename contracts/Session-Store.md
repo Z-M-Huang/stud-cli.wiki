@@ -189,4 +189,9 @@ A store never:
 ## Changelog
 
 ### 1.0.0 — initial
-- Session Store contract as documented above. Read+write in one contract; exactly one active; `reloadBehavior: never`; critical-when-active severity.
+
+- Session Store contract as documented above. Read + write in one contract; exactly one active; `reloadBehavior: never`.
+- **Slim manifest shape:** stores only message history, attached-SM state reference, security mode, and project root. No extension set, config hashes, or capability probes.
+- Resume launched via `stud --continue`. On resume, missing or failing extensions are silently absent; core resume (messages + conversation continuation) must never fail due to extension drift. SM backward compatibility is the SM author's responsibility.
+- `storeId` is stamped on each manifest so resume can verify the originating store before hydration begins. Cross-store resume yields `Session/ResumeMismatch`.
+- No `validationSeverity` field. A failed Session Store is disabled and surfaced at startup; resume with no available store ends with `Session/StoreUnavailable`.

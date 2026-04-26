@@ -1,6 +1,8 @@
-# Built-in Commands
+# Bundled Commands
 
 The set of commands that ship bundled with stud-cli. These are **reference implementations** of the [Commands](../../contracts/Commands) contract — illustrative, not normative.
+
+> Renamed from `Built-ins.md` per Q-10 vocabulary cleanup. Use `Bundled` going forward.
 
 ---
 

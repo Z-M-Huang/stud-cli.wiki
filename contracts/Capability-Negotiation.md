@@ -16,6 +16,8 @@ Capability Negotiation is the check that prevents that: every switch is a fail-f
 
 ## Declared capabilities
 
+Per-model claims are registered against the bundled provider extensions and resolved per `(providerId, modelId)`. The negotiator uses that registry as the source of truth for the selected pair; when the pair is unknown it falls back to a default capability vector whose `promptCaching` is `probed` (detect-on-use).
+
 A provider's `contracts/Providers` shape carries a `capabilities` set. The common v1 capabilities:
 
 ```mermaid
@@ -45,12 +47,12 @@ See [Model Capabilities](../providers/Model-Capabilities) for per-capability sem
 
 A session's required set is computed from:
 
-| Source | Contribution |
-|---|---|
-| Attached State Machine | **`toolCalling: hard`** is always contributed — the stage pipeline's completion channel depends on strict tool calling (structured calls core can parse; malformed payloads returnable as tool-call results, not plain text). See [Stage Definitions — Provider capability requirements](Stage-Definitions#completion-channel-semantics). An SM may additionally contribute capabilities its stages rely on (e.g., `streaming` for token-stream hooks). |
-| Active Context Providers | Providers declaring they produce `tool-hint` or `resource-binding` content require tool-calling; ones with large contributions require a minimum context window. |
-| Active Hooks | Guard or transform hooks that operate on streaming token events require `streaming`. |
-| Security mode | `allowlist` with tool-oriented workflows requires tool-calling. |
+| Source                   | Contribution                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Attached State Machine   | **`toolCalling: hard`** is always contributed — the stage pipeline's completion channel depends on strict tool calling (structured calls core can parse; malformed payloads returnable as tool-call results, not plain text). See [Stage Definitions — Provider capability requirements](Stage-Definitions#completion-channel-semantics). An SM may additionally contribute capabilities its stages rely on (e.g., `streaming` for token-stream hooks). |
+| Active Context Providers | Providers declaring they produce `tool-hint` or `resource-binding` content require tool-calling; ones with large contributions require a minimum context window.                                                                                                                                                                                                                                                                                        |
+| Active Hooks             | Guard or transform hooks that operate on streaming token events require `streaming`.                                                                                                                                                                                                                                                                                                                                                                    |
+| Security mode            | `allowlist` with tool-oriented workflows requires tool-calling.                                                                                                                                                                                                                                                                                                                                                                                         |
 
 The session's required set is fixed at session start for the **initial** provider/model choice and re-evaluated on each switch. A provider/model that cannot satisfy `toolCalling: hard` fails the capability check on `/sm attach` and on `/model` or `/provider` switch while an SM is attached.
 
@@ -83,25 +85,41 @@ A rejected switch leaves the session on the previous choice. The user sees the s
 
 A capability may be required in one of three senses:
 
-| Level | Meaning |
-|---|---|
-| `hard` | Without it, the session cannot run correctly. Failure is fatal. |
-| `preferred` | Without it, the session runs in a degraded mode but runs. Failure is a warning. |
-| `probed` | Only relevant if a specific feature is invoked. Failure surfaces at the point of invocation. |
+| Level       | Meaning                                                                                      |
+| ----------- | -------------------------------------------------------------------------------------------- |
+| `hard`      | Without it, the session cannot run correctly. Failure is fatal.                              |
+| `preferred` | Without it, the session runs in a degraded mode but runs. Failure is a warning.              |
+| `probed`    | Only relevant if a specific feature is invoked. Failure surfaces at the point of invocation. |
 
 A State Machine that advertises `streaming` as `hard` will reject a non-streaming model. A Context Provider that marks `promptCaching` as `preferred` will accept any model; it just won't get cache hits on the provider that lacks it.
+
+### Three levels × seven capabilities matrix
+
+The table below shows every v1 capability against every requirement level and the negotiation outcome:
+
+| Capability         | `hard` miss result                                          | `preferred` miss result                | `probed` result                        |
+| ------------------ | ----------------------------------------------------------- | -------------------------------------- | -------------------------------------- |
+| `streaming`        | `ProviderCapability/MissingCapability` — switch rejected    | `preferred-unmet` warning              | `probe-pending` warning                |
+| `toolCalling`      | `ProviderCapability/MissingCapability` — switch rejected    | `preferred-unmet` warning              | `probe-pending` warning                |
+| `structuredOutput` | `ProviderCapability/MissingCapability` — switch rejected    | `preferred-unmet` warning              | `probe-pending` warning                |
+| `multimodal`       | `ProviderCapability/MissingCapability` — switch rejected    | `preferred-unmet` warning              | `probe-pending` warning                |
+| `reasoning`        | `ProviderCapability/MissingCapability` — switch rejected    | `preferred-unmet` warning              | `probe-pending` warning                |
+| `contextWindow`    | `ProviderCapability/MissingCapability` if claim < `minimum` | `preferred-unmet` if claim < `minimum` | `probe-pending` if claim is `'probed'` |
+| `promptCaching`    | `ProviderCapability/MissingCapability` — switch rejected    | `preferred-unmet` warning              | `probe-pending` warning                |
+
+`contextWindow` differs from the other six: the provider claim is `number | 'probed'` (not a discrete level). A requirement may carry a `minimum` token count; the negotiator compares the numeric claim against it. A `'probed'` claim is always deferred regardless of the requirement level.
 
 ---
 
 ## Re-negotiation triggers
 
-| Trigger | Behavior |
-|---|---|
-| `/model` switch | Full re-negotiation against the target model. |
-| `/provider` switch | Full re-negotiation against the target provider's current choice model. |
-| State Machine attach | Recompute required set; re-negotiate against current provider/model. |
-| Reload adding a new active Context Provider | Recompute required set; re-negotiate. |
-| Context window exhaustion mid-turn | Not a negotiation trigger — that is a [Compaction](../context/Compaction-and-Memory) trigger. |
+| Trigger                                     | Behavior                                                                                      |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `/model` switch                             | Full re-negotiation against the target model.                                                 |
+| `/provider` switch                          | Full re-negotiation against the target provider's current choice model.                       |
+| State Machine attach                        | Recompute required set; re-negotiate against current provider/model.                          |
+| Reload adding a new active Context Provider | Recompute required set; re-negotiate.                                                         |
+| Context window exhaustion mid-turn          | Not a negotiation trigger — that is a [Compaction](../context/Compaction-and-Memory) trigger. |
 
 ---
 
@@ -118,12 +136,12 @@ Capability negotiation is runtime. Contract versioning (see [Versioning and Comp
 
 A failed negotiation produces a diagnostic carrying:
 
-| Field | Meaning |
-|---|---|
-| Target | Provider + model the user asked to switch to. |
-| Missing | List of `{ capability, requiredBy }` pairs. |
-| Previous | The session's pre-switch provider + model (still in force). |
-| Suggestion | Optional — a target that would satisfy the session. |
+| Field      | Meaning                                                     |
+| ---------- | ----------------------------------------------------------- |
+| Target     | Provider + model the user asked to switch to.               |
+| Missing    | List of `{ capability, requiredBy }` pairs.                 |
+| Previous   | The session's pre-switch provider + model (still in force). |
+| Suggestion | Optional — a target that would satisfy the session.         |
 
 The diagnostic emits on the event bus and into the [Audit Trail](../operations/Audit-Trail).
 
@@ -151,4 +169,5 @@ The diagnostic emits on the event bus and into the [Audit Trail](../operations/A
 ## Changelog
 
 ### 1.0.0 — initial
+
 - Capability Negotiation spec as documented above. Declared v1 capability set; fail-fast on mid-session switch incompatibility; consumer-declared needs from SM, Context Providers, Hooks.

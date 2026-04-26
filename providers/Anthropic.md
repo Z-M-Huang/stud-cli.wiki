@@ -1,142 +1,110 @@
 # Anthropic
 
-The bundled adapter for Anthropic's Messages API. `protocol: anthropic`.
+> `contractVersion`: **1.0.0**
+
+The bundled Anthropic reference provider. `protocol: anthropic`.
 
 ---
 
-## Shape
+## Config shape
 
-`{ id, protocol: anthropic, api_url, api_key, models[] }`.
-
-- `api_url` defaults to Anthropic's API endpoint; overridable for on-prem / proxy setups that speak the same protocol.
-- `api_key` resolved through [Env Provider](../core/Env-Provider).
-- `models[]` lists the Claude model IDs the session may use (e.g., `claude-opus-4-7`).
-
----
-
-## Capabilities
-
-Anthropic models declared in the adapter:
-
-| Capability | Posture |
-|---|---|
-| `streaming` | `true` for all supported models. |
-| `toolCalling` | `strict` — Anthropic's tool-use supports constrained tool calls. |
-| `structuredOutput` | `true` via tool-use-as-return (or explicit structured output where advertised). |
-| `multimodalInputs` | `{text, image, pdf}` for multimodal-capable models. |
-| `contextWindow` | Per-model; adapter has declared values. |
-| `reasoning` | `true` for models with extended thinking. |
-| `parallelToolCalls` | `true`. |
-
-The declared set is kept current per [Deprecation Policy](../contracts/Deprecation-Policy). Adapter updates ride contract version bumps.
-
----
-
-## Request translation
-
-```mermaid
-flowchart LR
-    Core[core request] --> Adapter[adapter]
-    Adapter --> Msg[messages []]
-    Adapter --> Sys[system []]
-    Adapter --> Tools[tools []]
-    Adapter --> Params[max_tokens,<br/>temperature, etc.]
-    Msg --> Wire[Messages API call]
-    Sys --> Wire
-    Tools --> Wire
-    Params --> Wire
+```json
+{
+  "apiKeyRef": { "kind": "env", "name": "ANTHROPIC_API_KEY" },
+  "model": "claude-opus-4-7",
+  "baseURL": "https://api.anthropic.com",
+  "timeoutMs": 30000,
+  "defaultParams": {}
+}
 ```
 
-- System messages split from history per Anthropic's API shape.
-- Tool manifest translated to `tools: [{ name, description, input_schema }]`.
-- Extended-thinking budget configured if the model advertises `reasoning` and the session's capability contract includes it.
+Notes:
+
+- `apiKeyRef` is a reference, never a plaintext secret.
+- `apiKeyRef.kind` may be `env` or `keyring`.
+- `apiKeyRef` is resolved at request time.
+- The manifest stores only the reference.
 
 ---
 
-## Response translation
+## Capability posture
 
-Streamed events translate to core's internal events:
-
-- `content_block_delta` (text) → `ProviderTokensStreamed`.
-- `content_block_start` (tool_use) → `ToolInvocationProposed` (on completion of the tool-use block).
-- `message_stop` → `ProviderRequestCompleted`.
-- `thinking` blocks → `ProviderReasoningStreamed` (separate from text tokens; consumed per the session's reasoning policy).
+The Anthropic reference provider declares `streaming` and `toolCalling` as `hard`; `structuredOutput`, `multimodal`, and `reasoning` as `preferred`; `promptCaching` and `contextWindow` as `probed`. See [Model Capabilities](Model-Capabilities) for the seven-vector definition and the meaning of each level. The values are consumed by [Capability Negotiation](../contracts/Capability-Negotiation) at session start and on every `/model` / `/provider` switch.
 
 ---
 
-## Auth
+## Request-time secret resolution
 
-`x-api-key: <resolved key>` header. Resolution through the env provider; literal values in config are loudly warned.
+The provider resolves `apiKeyRef` lazily when a request is made:
 
-Organization / account scoping is passed through if the config declares it.
+- construction/load time does not resolve secrets
+- request time resolves the credential through the [Env Provider](../core/Env-Provider) (or keyring, when `apiKeyRef.kind` is `keyring`)
+- resolved secret material must not be written into the manifest or surfaced in error strings
 
 ---
 
-## Error translation
+## Error surface
 
-| Anthropic wire | Core class / code |
+Anthropic responses normalize into the shared provider error taxonomy:
+
+| Condition | Class | Code |
+| --- | --- | --- |
+| 429 / rate limit | `ProviderTransient` | `RateLimited` |
+| 5xx / overloaded | `ProviderTransient` | `Provider5xx` |
+| network timeout | `ProviderTransient` | `NetworkTimeout` |
+| unauthorized / bad API key | `ProviderTransient` | `Unauthorized` |
+| missing tool calling capability | `ProviderCapability` | `MissingToolCalling` |
+
+---
+
+## Stream behavior
+
+The adapter maps Anthropic wire events through the shared protocol adapter surface and stream mapper:
+
+- text deltas stream as `text-delta`
+- completed tool-use blocks surface as `tool-call`
+- reasoning token streams are mapped as reasoning events
+- terminal stop emits exactly one `finish`
+- 429 maps to `ProviderTransient/RateLimited`
+
+See [Protocol Adapters](Protocol-Adapters) for the comprehensive ai-sdk v6 mapping.
+
+---
+
+## Anthropic-specific wire-shape specialization
+
+The Anthropic adapter recognizes Anthropic's Messages stream events and normalizes them before `mapStream()` produces the loop-facing `StreamEvent` union. The specialization sits between the raw vendor stream and the shared mapper.
+
+### `content_block_start` / `content_block_stop`
+
+Anthropic streams content as a sequence of typed blocks (`text`, `tool_use`, `thinking`). Each block is bracketed by `content_block_start` and `content_block_stop`:
+
+| Anthropic event | Adapter behavior |
 |---|---|
-| 429 `rate_limit_error` | `ProviderTransient` / `RateLimited` |
-| 529 `overloaded_error` | `ProviderTransient` / `Provider5xx` |
-| 5xx | `ProviderTransient` / `Provider5xx` |
-| 401 `authentication_error` | `ProviderTerminal` / `AuthFailure` |
-| 403 `permission_error` | `ProviderTerminal` / `Forbidden` |
-| 400 `invalid_request_error` | `ProviderTerminal` / `InputRejected` |
-| `overloaded_error` with retry-after | `ProviderTransient` / `RateLimited` with adapter-honored backoff |
-| Network timeout | `ProviderTransient` / `NetworkTimeout` |
+| `content_block_start` with `type: "tool_use"` | Begin buffering a tool call keyed by Anthropic's block id. No event emitted yet. |
+| `content_block_stop` with prior `tool_use` block | Emit the assembled `tool-call` (complete `name` + parsed `args`). |
+| `content_block_start` with `type: "text"` | No event; subsequent `content_block_delta` events stream text. |
+| `content_block_start` with `type: "thinking"` | If `passReasoningToLoop: true`, subsequent thinking deltas emit `reasoning` events; otherwise dropped. |
 
-Retry policy: same shape as [OpenAI-Compatible](OpenAI-Compatible); defaults tuned for Anthropic's observed response patterns. Both adapters override the [core default retry schedule](../core/Error-Model#core-default-on-ratelimited); the core default applies only when no adapter override is declared.
+### `input_json_delta`
 
----
+Anthropic streams tool-call arguments as incremental `input_json_delta` events on the `tool_use` block's `content_block_delta`. The adapter:
 
-## Tool calling
+1. Concatenates `input_json_delta.partial_json` strings keyed by block id.
+2. Holds emission until `content_block_stop` arrives for the block.
+3. Parses the concatenated JSON at stop. If parsing fails, emits an `error` `StreamEvent` rather than throwing from the stream loop.
+4. Emits exactly one `tool-call` per completed block.
 
-Anthropic's tool-use is the `strict` tier:
+This preserves the loop's invariant that `TOOL_CALL` only sees complete invocations.
 
-- Tool inputs validated against `input_schema`.
-- Tool result returned via a tool-result content block in the follow-up message.
-- Parallel tool calls supported for multi-tool models.
+### Thinking-delta handling
 
-The adapter passes `strict` through unconditionally for named Anthropic models.
+Extended-thinking models (e.g., claude-opus-4 / 4.7 with thinking enabled) emit a `thinking` content block with `thinking_delta` events. The adapter:
 
----
+- When `passReasoningToLoop: true`: maps each `thinking_delta` to `{ kind: "reasoning", text }`.
+- When `passReasoningToLoop: false` (default): drops thinking deltas.
 
-## Context window and token counting
-
-- Anthropic's tokenizer is published; the adapter uses it for token counts.
-- Reasoning tokens (for extended-thinking models) count separately; the adapter tracks them for usage reporting but does not count them against the user's input budget.
-
-See [Context Assembly](../context/Context-Assembly).
-
----
-
-## Extended thinking
-
-For models with `reasoning: true`:
-
-- The adapter exposes the reasoning stream as `ProviderReasoningStreamed` events.
-- Context assembly can include prior reasoning blocks per the user's privacy preference (default: excluded from LLM-facing history, included in UI rendering).
-- Reasoning content is **not** automatically redacted; loggers apply default redaction.
-
----
-
-## Observability
-
-- `ProviderRequestStarted` with model, `apiKeyRef`, request token estimate.
-- `ProviderTokensStreamed` for text tokens.
-- `ProviderReasoningStreamed` for reasoning (if declared).
-- `ProviderRequestCompleted` with usage (input, output, cache-read, cache-write tokens).
-- `ProviderRequestFailed` with typed error.
-
----
-
-## Prompt caching
-
-Anthropic's prompt caching is an adapter-level optimization:
-
-- The adapter marks stable system / long-context blocks as cacheable.
-- Cache hits / misses reported in usage.
-- User-facing behavior is unchanged.
+Thinking blocks have their own `content_block_start` / `content_block_stop` bracketing; the adapter does not interleave them with text or tool-call blocks.
 
 ---
 
@@ -145,7 +113,13 @@ Anthropic's prompt caching is an adapter-level optimization:
 - [Protocol Adapters](Protocol-Adapters)
 - [Model Capabilities](Model-Capabilities)
 - [Providers (contract)](../contracts/Providers)
-- [OpenAI-Compatible](OpenAI-Compatible)
-- [Gemini](Gemini)
-- [Error Model](../core/Error-Model)
-- [Env Provider](../core/Env-Provider)
+- [Capability Negotiation](../contracts/Capability-Negotiation)
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- Anthropic reference provider: `apiKeyRef` resolved at request time; `streaming`/`toolCalling` `hard`; standard provider error taxonomy.
+- Anthropic-specific wire-shape specialization on top of ai-sdk v6: `content_block_start` / `content_block_stop` bracketing, `input_json_delta` argument assembly, and thinking-delta handling for extended-thinking models.

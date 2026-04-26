@@ -10,7 +10,7 @@ Context Provider extensions **contribute content** to the LLM request: prompt fr
 
 Every turn assembles a prompt from several sources: system prompt, message history, tool schemas, user-contributed context (open file, repo tree, selected text), cached summaries. The set is open — different projects want different things in the request — but assembly is a core concern. Fanning that out to arbitrary extensions would destabilize prompt shape.
 
-Context Providers are the reconciliation: structured, capability-declared contributors that core composes into the final request. Extensions that want to shape the prompt **must** go through this contract, not through a generic request-mutation hook.
+Context Providers are the reconciliation: structured contributors that core composes into the final request. Extensions that want to shape the prompt **must** go through this contract, not through a generic request-mutation hook.
 
 ---
 
@@ -18,18 +18,26 @@ Context Providers are the reconciliation: structured, capability-declared contri
 
 Both Context Providers and [Hooks](Hooks) can land content in the LLM request. They are complementary surfaces, not alternatives — the distinction is the **guarantee** each carries.
 
-A `COMPOSE_REQUEST` transform hook **may** introduce new request content: that is what a transform hook does ([Message Loop § COMPOSE_REQUEST](../core/Message-Loop#compose_request), [Hooks contract](Hooks)). A Context Provider contributes through the core [context assembly](../context/Context-Assembly) pipeline, which enforces token budget, priority, contribution-kind typing, and capability flags (including whether the contribution may surface env or settings values).
+A `COMPOSE_REQUEST` transform hook **may** introduce new request content: that is what a transform hook does ([Message Loop § COMPOSE_REQUEST](../core/Message-Loop#compose_request), [Hooks contract](Hooks)). A Context Provider contributes through the core [context assembly](../context/Context-Assembly) pipeline, which enforces token budget, priority, and contribution-kind typing.
 
 | If the extension wants to… | Use… | Why |
 |---|---|---|
-| Contribute content that must be budget-bounded, priority-ranked, capability-declared, and audited as a named source (prompt fragments, context snippets, system messages, resource bindings, tool hints) | **Context Provider** | The contract's `budget`, `priority`, `contribution`, and `capabilities` fields are what core reads during assembly. Env/settings surfacing is gated here; the user's `allowSurfacingEnv` session opt-in applies only to Context Providers. |
+| Contribute content that must be budget-bounded, priority-ranked, and audited as a named source (prompt fragments, context snippets, system messages, resource bindings, tool hints) | **Context Provider** | The contract's `provide()` function and the four fragment kinds are what core reads during assembly. |
 | Observe, audit, or enforce policy around the request without changing its content | **Hook** (observer or guard) | Hooks at `COMPOSE_REQUEST` see the composed request without having to author content. |
 | Transform stage data that is not the LLM request (e.g., normalize an input payload in `RECEIVE_INPUT`, mask a render payload in `RENDER`) | **Hook** (transform, on a non-request stage) | The transform surface is category-general, not Context-Provider-shaped. |
-| Rewrite the composed request imperatively — reshape, append, or remove — **without** budget, priority, contribution-kind, or capability accounting | **Hook** (transform, on `COMPOSE_REQUEST`) | Hooks run on the already-assembled request. They bypass Context Provider budget and capability audits. |
+| Rewrite the composed request imperatively — reshape, append, or remove — **without** budget, priority, or contribution-kind accounting | **Hook** (transform, on `COMPOSE_REQUEST`) | Hooks run on the already-assembled request. They bypass Context Provider budget audits. |
 
-Transform hooks on `COMPOSE_REQUEST` are powerful and explicitly permitted: they see the final composed request and may rewrite any part of it, including adding new content. They are **not** subject to the Context Provider budget/priority/capability pipeline — and that is the load-bearing trade-off. A hook that injects env values into the request is **not** audited as a `surfacesEnvValues` provider; a reviewer sees only that a transform hook ran.
+---
 
-Prefer a Context Provider whenever the content is structured (fits one of the four [contribution kinds](#contribution-kinds)), budget-bounded, or sourced from a surface the user should be able to see declared (env, settings, network, filesystem). Reach for a `COMPOSE_REQUEST` transform hook only for imperative, request-shape-level rewrites where the Context Provider guarantees are not needed or do not fit.
+## Hard ban: env / settings / credentials / secrets (Q-6)
+
+**Env values, `settings.json` content, provider credentials, and secrets must not enter the LLM prompt under any condition.** This is a hard ban enforced at Context Assembly, not an opt-in capability flag.
+
+There is no env-surfacing flag on this contract. There is no `capabilities` array. There is no session-consent path for env surfacing via Context Providers. Any fragment whose content contains env values, `settings.json` internals, provider credentials, or secret material is rejected at assembly time with a `Validation/ContextContainsForbiddenSource` typed error.
+
+MCP resource content flows via MCP trust (see [LLM Context Isolation](../security/LLM-Context-Isolation)); it does not bypass this ban.
+
+See [LLM Context Isolation](../security/LLM-Context-Isolation) for the full invariant and enforcement detail.
 
 ---
 
@@ -39,41 +47,31 @@ Prefer a Context Provider whenever the content is structured (fits one of the fo
 classDiagram
     class ContextProviderContract {
         kind : "ContextProvider"
-        contractVersion : SemVer
-        requiredCoreVersion : SemVerRange
-        configSchema : JSONSchema
-        loadedCardinality : unlimited
-        activeCardinality : unlimited
-        stateSlot : optional
-        validationSeverity : conditional
-        discoveryRules : DiscoveryRules
-        reloadBehavior : between-turns
-        targetStage : StageTarget
-        contribution : ContributionKind
-        budget : Budget
-        capabilities : ContextCapabilities
+        loadedCardinality : "unlimited"
+        activeCardinality : "unlimited"
+        provide(host) : ContextFragment[]
     }
-    class ContributionKind {
-        kind : prompt-fragment | system-message | resource-binding | tool-hint
-    }
-    class Budget {
-        maxTokens : int
+    class ContextFragment {
+        kind : FragmentKind
+        content : string
+        tokenBudget : int
         priority : int
     }
-    class ContextCapabilities {
-        surfacesEnvValues : bool
-        surfacesSettingsValues : bool
-        readsLocalFiles : bool
-        callsNetwork : bool
+    class FragmentKind {
+        one of: system-message
+        prompt-fragment
+        resource-binding
+        tool-hint
     }
-    ContextProviderContract --> ContributionKind
-    ContextProviderContract --> Budget
-    ContextProviderContract --> ContextCapabilities
+    ContextProviderContract --> ContextFragment : "provide() returns"
+    ContextFragment --> FragmentKind : "kind is"
 ```
+
+The contract specialises the meta-shape (see [Contract Pattern](Contract-Pattern)) with a `provide(host)` function that returns zero or more `ContextFragment`s. Both cardinality axes are `unlimited`. There is no `capabilities` array (see § [Hard ban](#hard-ban-env--settings--credentials--secrets-q-6)).
 
 ---
 
-## Contribution kinds
+## Fragment kinds
 
 | Kind | Meaning |
 |---|---|
@@ -82,63 +80,49 @@ classDiagram
 | `resource-binding` | A pointer to an entry in the [Resource Registry](../core/Resource-Registry); core assembles its content. |
 | `tool-hint` | A structured hint about tool availability or expected usage. |
 
-A single Context Provider may declare one kind. An extension that wants to contribute multiple kinds declares multiple Context Providers.
+A single `provide()` call may return fragments of mixed kinds. The frozen `FRAGMENT_KINDS` array enumerates all four values for runtime validation.
 
 ---
 
-## Budget
+## Budget and priority
 
-Every contribution declares a **token budget** and a **priority**:
+Every fragment declares a **token budget** and a **priority**:
 
-- `maxTokens` — upper bound on the contribution's size after assembly. Core truncates contributions that exceed their declared budget.
-- `priority` — tiebreaker when the overall context window is tight. Higher priority wins; ties drop in provider-id order.
+- `tokenBudget` — non-negative upper bound on the fragment's token cost. Core clips to this budget during assembly. Must be ≥ 0; a negative value is rejected with `Validation/FragmentBudgetNegative`.
+- `priority` — integer priority; higher wins when the overall context window is tight. Ties break in provider-registration order.
 
 Core does not give any provider an unbounded share of the context window. See [Context Assembly](../context/Context-Assembly) and [Compaction and Memory](../context/Compaction-and-Memory).
 
 ---
 
-## Capability flags (load-bearing)
-
-The `capabilities` flags are load-bearing for security:
-
-| Flag | Meaning |
-|---|---|
-| `surfacesEnvValues` | The provider resolves environment values and may include them in its contribution. |
-| `surfacesSettingsValues` | The provider may include values from `settings.json`. |
-| `readsLocalFiles` | The provider reads project or global files. |
-| `callsNetwork` | The provider reaches the network. |
-
-A provider that did not declare `surfacesEnvValues` is **forbidden** from calling `host.env.get(name)` during contribution assembly. Validation rejects a declared capability the provider does not use; runtime audits any actual use against the declaration.
-
-**If `surfacesEnvValues` or `surfacesSettingsValues` is true**, the contribution is subject to additional user confirmation at the session boundary — the user must explicitly allow this provider to surface those values to the LLM. See [LLM Context Isolation](../security/LLM-Context-Isolation).
-
----
-
 ## Configuration schema
 
-Every Context Provider's `configSchema` must accept:
+Every Context Provider's `configSchema` must accept at minimum `enabled`. Individual providers extend this base with provider-specific fields.
 
 | Field | Meaning |
 |---|---|
-| `enabled` | Whether the provider participates. |
-| `maxTokens` | Override the contract's declared budget (within the contract's ceiling). |
-| `priority` | Override the contract's declared priority. |
-| `allowSurfacingEnv` | User-side opt-in for providers that declare `surfacesEnvValues`. Required true at the session level to permit surfacing. |
+| `enabled` | Whether the provider participates in context assembly. |
 
-Plus provider-specific options.
+Core ships a base config schema that validates this minimum shape; provider-specific extensions add their own fields on top.
 
 ---
 
-## Target stage
+## provide() contract
 
-A Context Provider declares the **stage** at which it contributes. v1 supports:
+`provide(host)` is called during Context Assembly at the `COMPOSE_REQUEST` stage. It:
 
-| Stage | What the provider contributes into |
-|---|---|
-| `COMPOSE_REQUEST` | System prompt and message history sections. |
-| `RENDER` | User-visible context panels (not sent to the LLM). |
+- Returns zero or more `ContextFragment` values.
+- Must not return fragments containing env values, `settings.json` internals, provider credentials, or secret material — see § [Hard ban](#hard-ban-env--settings--credentials--secrets-q-6).
+- Must not produce side effects visible outside the current turn.
+- Is on the synchronous assembly path; heavy work belongs in a state slot (pre-computed summaries).
 
-`RENDER` contributions are displayed to the user but do not enter the LLM request. They are the right place for "here is what stud-cli thinks the repo tree looks like" without spending tokens.
+Validation errors raised by core at assembly time:
+
+| Error | Code | When |
+|---|---|---|
+| `Validation` | `FragmentKindInvalid` | `kind` is not one of the four permitted values. |
+| `Validation` | `FragmentBudgetNegative` | `tokenBudget` is negative. |
+| `Validation` | `ContextContainsForbiddenSource` | Fragment contains env, settings, credential, or secret material. |
 
 ---
 
@@ -150,8 +134,6 @@ A Context Provider declares the **stage** at which it contributes. v1 supports:
 | `activate` | Register with the context assembly surface. |
 | `deactivate` | Finish in-flight contribution preparations; refuse new calls. |
 | `dispose` | Release resources. Idempotent. |
-
-Contribution assembly is synchronous with the stage it targets. A slow provider blocks assembly. Heavy work belongs in a state slot (pre-computed summaries) rather than in the synchronous path.
 
 ---
 
@@ -174,19 +156,6 @@ See [Extension State](Extension-State). A Context Provider's state slot is subje
 
 ---
 
-## Validation severity
-
-**Conditional:**
-
-| Situation | Severity |
-|---|---|
-| Provider declared as feeding a critical stage | **critical** |
-| Provider feeds a non-critical stage | **optional** |
-
-A "critical stage" is declared at the session level (e.g., a workflow that requires the repo-tree provider to function). Config escalates as needed.
-
----
-
 ## Discovery path
 
 Context Providers live in a `context-providers/` folder under each [configuration scope](../runtime/Configuration-Scopes) layer:
@@ -196,12 +165,6 @@ Context Providers live in a `context-providers/` folder under each [configuratio
 | Bundled | Ships with the package. |
 | Global | `~/.stud/context-providers/…` |
 | Project | `<cwd>/.stud/context-providers/…` |
-
----
-
-## Ordering
-
-Context Providers are **unordered** at the contract level. Budget and priority determine which contributions survive when the window is tight; order within a contribution section is assembly-time (see [Context Assembly](../context/Context-Assembly)).
 
 ---
 
@@ -215,26 +178,24 @@ Context Providers are **unordered** at the contract level. Budget and priority d
 
 A Context Provider reads and writes only through the [Host API](../core/Host-API):
 
-- `host.context.contribute(…)` — the contribution surface on the assembly path.
-- `host.env.get(name)` — only when the contract declares `surfacesEnvValues`.
-- `host.resource.read(id)` — fetch resource surfaces from the [Resource Registry](../core/Resource-Registry).
+- `host.resource.read(id)` — fetch resource entries from the [Resource Registry](../core/Resource-Registry).
 - `host.prompt.lookup(id)` — fetch prompt surfaces from the [Prompt Registry](../core/Prompt-Registry).
-- `host.audit` — every env-surfacing contribution is audited with the value's **reference**, not its content.
+- `host.audit` — contribution activity is audited with fragment metadata.
 
-A Context Provider does not:
+A Context Provider does **not**:
 
+- Call `host.env.get(name)` — Context Providers do not have env access (see § [Hard ban](#hard-ban-env--settings--credentials--secrets-q-6)).
 - Execute tools.
-- Drive the Interaction Protocol directly (user confirmation for env surfacing is handled by core at session start, not per-turn).
-- Mutate the request shape outside its declared contribution kind.
+- Drive the Interaction Protocol directly.
+- Mutate the request shape outside its declared fragment kind.
 
 ---
 
 ## Security notes
 
-- **Capability flags are the boundary, not redaction.** An extension that secretly surfaces env values is violating the contract; runtime audits catch it, but the first line of defense is that the provider's contract made its intent visible.
-- **`RENDER` contributions never enter the LLM request.** Providers that want to display sensitive-adjacent information to the user without sending it to the model target `RENDER`.
-- **Budget exhaustion is not a security control.** Truncation is an assembly detail; trimming at the tail of a contribution that contained a secret does not make it safe.
-- **User confirmation for env surfacing is session-scoped.** An `allowSurfacingEnv: true` at session start applies to every turn of that session. It is not per-turn; users are informed of that at the prompt.
+- **The hard ban is unconditional.** There is no opt-in, no session consent, no capability flag. Env / settings / credential / secret material must not appear in any fragment under any circumstance.
+- **Budget exhaustion is not a security control.** Truncation is an assembly detail; trimming the tail of a fragment that contained a secret does not make it safe.
+- **No `capabilities` array.** The Q-6 resolution removed the capability enum entirely. Any prior reference to env-surfacing flags or session-consent fields on this contract is superseded.
 
 See [LLM Context Isolation](../security/LLM-Context-Isolation).
 
@@ -254,4 +215,9 @@ See [LLM Context Isolation](../security/LLM-Context-Isolation).
 ## Changelog
 
 ### 1.0.0 — initial
-- Context Provider contract as documented above. Four contribution kinds; budget + priority; capability flags for env/settings/file/network; two stage targets (`COMPOSE_REQUEST`, `RENDER`).
+
+- Context Provider contract as documented above. Four fragment kinds; per-fragment `tokenBudget` + `priority`; `provide(host)` function.
+- No `capabilities` array. Hard ban on env / `settings.json` / credentials / secrets in any fragment — see § [Hard ban](#hard-ban-env--settings--credentials--secrets-q-6).
+- MCP resource content flows via [MCP trust](../security/MCP-Trust), not a Context Provider capability.
+- No `targetStage` field — Context Providers always contribute to `COMPOSE_REQUEST`.
+- No `validationSeverity` field — failed Context Providers are disabled per the categorical fail-disabled model.

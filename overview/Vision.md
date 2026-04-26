@@ -8,7 +8,7 @@ This page is the **why**. Concrete boundaries and shapes live in [Extensibility 
 
 ## Problem
 
-Existing coding assistants are heavy. The well-known ones bundle a chat UI, a preferred model, an approval UX, a session format, a set of built-in tools, a context-compaction strategy, a logging scheme, and a hook model — all in the same runtime. Replacing any one piece means fighting the others.
+Existing coding assistants are heavy. The well-known ones bundle a chat UI, a preferred model, an approval UX, a session format, a set of bundled tools, a context-compaction strategy, a logging scheme, and a hook model — all in the same runtime. Replacing any one piece means fighting the others.
 
 That weight has two costs.
 

@@ -31,7 +31,7 @@ sequenceDiagram
     Orchestrator->>Core: start SM pipeline entry stage
     Core->>StageExec: begin Plan Setup
     StageExec->>StageExec: resolve allowedTools, populate StageContext
-    StageExec->>LLM: Init interpolates body against StageContext; sends system prompt
+    StageExec->>LLM: Init interpolates body against StageContext, sends system prompt
     LLM-->>StageExec: propose Edit tool call (out of allowedTools)
     Core->>Orchestrator: grantStageTool request (auto-issued)
     Orchestrator->>User: approve Edit for this proposal?

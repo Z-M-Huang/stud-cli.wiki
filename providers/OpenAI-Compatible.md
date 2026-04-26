@@ -1,140 +1,120 @@
 # OpenAI-Compatible
 
-The bundled adapter for OpenAI's ChatCompletion-shaped APIs and for any proxy / gateway that speaks the same wire protocol (OpenAI itself, Azure OpenAI, open-source proxies that mimic OpenAI, local gateways, etc.).
+> `contractVersion`: **1.0.0**
+
+The bundled OpenAI-compatible provider is the reference extension for any backend that speaks an OpenAI-schema API. It supports OpenAI direct, self-hosted gateways, corporate proxies, and local runtimes through one `baseURL` configuration value.
 
 `protocol: openai-compatible`
 
 ---
 
-## Why one adapter for many vendors
+## Configuration
 
-The OpenAI ChatCompletion wire shape has become a de facto compatibility layer. Many providers expose an OpenAI-compatible endpoint. One adapter, many configurations.
+| Field | Required | Type | Meaning |
+|---|---|---|---|
+| `apiKeyRef` | yes | reference (`{ kind: "env" \| "keyring", name }`) | Credential reference. Resolved at request time; never persisted in the manifest. |
+| `baseURL` | yes | absolute http/https URL | Forwarded without mutation. |
+| `model` | yes | string | Provider model or deployment name. |
+| `apiShape` | no | `"chat-completions"` (default) \| `"responses"` | Selects the wire contract. |
+| `timeoutMs` | no | integer ms | Request timeout budget. |
+| `defaultParams` | no | object | Provider-specific request defaults. |
 
-A `{ id, protocol: openai-compatible, api_url, api_key, models[] }` entry in `settings.json` is enough to talk to any of them. The wiki does not list every proxy; the pattern is the point.
+Required fields:
 
----
+- `apiKeyRef` stores only a credential reference. The provider resolves it at request time.
+- `baseURL` is an absolute `http` or `https` URL and is forwarded without mutation.
+- `model` is the provider model or deployment name.
 
-## Typical configurations
+Optional fields:
 
-- OpenAI direct: `api_url: https://api.openai.com/v1`.
-- Azure OpenAI: per-region endpoint with deployment-name models.
-- Open-source proxy: local URL.
-- A corporate gateway that fronts multiple vendors: per-gateway URL.
+- `apiShape` selects the wire contract. It defaults to `chat-completions`.
+- `timeoutMs` sets the request timeout budget.
+- `defaultParams` supplies provider-specific request defaults.
 
-Each is the same adapter with different `api_url` and `models[]`.
+Example:
 
----
-
-## Capability declaration
-
-The adapter declares capabilities per-model where known (e.g., for OpenAI's named models). For user-configured models backed by unknown engines, capabilities default to conservative values and may be overridden in the provider config.
-
-```mermaid
-flowchart LR
-    Model[model from models[]] --> Known{named model<br/>adapter knows?}
-    Known -->|yes| Decl[use declared CapabilitySet]
-    Known -->|no| Conservative[start with conservative defaults]
-    Conservative --> Override[apply any config overrides]
-    Decl --> Use[capability set used by session]
-    Override --> Use
+```json
+{
+  "apiKeyRef": { "kind": "env", "name": "OPENAI_API_KEY" },
+  "baseURL": "https://api.openai.com/v1",
+  "model": "gpt-4o",
+  "apiShape": "chat-completions"
+}
 ```
 
-Conservative defaults:
+---
 
-- `streaming: true` (assumed).
-- `toolCalling: true` (assumed, not `strict`).
-- `structuredOutput: false`.
-- `multimodalInputs: {text}`.
-- `contextWindow: 8_000`.
-- `reasoning: false`.
-- `parallelToolCalls: false`.
+## API shapes
 
-Workflows depending on non-default capabilities for an unnamed model must declare them in the provider config. This is the user's responsibility — the adapter cannot know.
+| `apiShape`         | Endpoint family                          | Use when                                              |
+| ------------------ | ---------------------------------------- | ----------------------------------------------------- |
+| `chat-completions` | Chat Completions compatible stream shape | The backend exposes `/chat/completions`-style chunks. |
+| `responses`        | Responses compatible stream shape        | The backend exposes the newer Responses stream shape. |
+
+Both shapes normalize through the shared protocol adapter and emit the same internal `StreamEvent` union. See [Protocol Adapters](Protocol-Adapters) for the wire-shape mapping rows.
 
 ---
 
-## Auth
+## OpenAI-compatible wire-shape specialization
 
-`api_key` is resolved by the [Env Provider](../core/Env-Provider):
+A single `baseURL` configuration value covers any backend that speaks one of the two OpenAI schemas. The `apiShape` toggle selects which wire contract the adapter assembles and parses.
 
-- Resolved name references preferred (`env.OPENAI_API_KEY`).
-- Literal values tolerated, loudly warned. See [Secrets Hygiene](../security/Secrets-Hygiene).
+### `chat-completions` shape
 
-Send as `Authorization: Bearer <key>` by default. Azure variants use `api-key` header; the adapter sets this based on `api_url` shape.
+The Chat Completions stream emits `choices[].delta` chunks. The adapter handles three delta classes:
+
+| Delta class | Adapter behavior |
+|---|---|
+| `choices[].delta.content` | Emit `text-delta`. |
+| `choices[].delta.tool_calls[]` | Buffer `tool-call-delta` keyed by index; emit assembled `tool-call` once `name` is complete and `arguments` parses as JSON. |
+| `choices[].finish_reason` | Emit exactly one `finish` event with the normalized reason. |
+
+The Chat Completions shape is the historical default and the most widely supported across OSS proxies, corporate gateways, and local runtimes.
+
+### `responses` shape
+
+The Responses stream emits typed events on a single event channel. The adapter handles four event classes:
+
+| Event class | Adapter behavior |
+|---|---|
+| `response.output_text.delta` | Emit `text-delta`. |
+| `response.function_call_arguments.delta` | Buffer `tool-call-delta`; emit assembled `tool-call` once arguments parse. |
+| `response.reasoning_text.delta` | When `passReasoningToLoop: true`, emit `reasoning`; otherwise drop. |
+| `response.completed` | Emit `finish` with the normalized reason. |
+
+The Responses shape is the newer schema; backends that opt in expose richer event taxonomy (reasoning, structured output, citations) on the same channel.
+
+### `baseURL` routing
+
+`baseURL` is forwarded **without mutation** to the underlying ai-sdk client. The adapter does not normalize trailing slashes, append paths, or rewrite the URL. The configuration is the URL the backend serves; if the backend wants `/v1/chat/completions`, the user provides a `baseURL` that resolves correctly under the chosen `apiShape`.
+
+## Capability posture
+
+The OpenAI-compatible reference provider declares `streaming` and `toolCalling` as `hard`; `structuredOutput` as `preferred`; everything else (`multimodal`, `reasoning`, `contextWindow`, `promptCaching`) as `probed`. See [Model Capabilities](Model-Capabilities) for the seven-vector definition.
+
+Per-vendor notes: the `probed` defaults exist because OpenAI-compatible backends vary widely. Capability Negotiation verifies the actual posture at session start before any dependent flow relies on it.
 
 ---
 
-## Tool calling
+## Auth and secrets hygiene
 
-Tool calls use OpenAI's function-call / tools syntax:
+The provider never stores plaintext keys in manifests and never resolves `apiKeyRef` during construction. Request execution resolves the reference through the host secrets surface when present, falling back to `host.env.get` for environment references.
 
-- Core's tool manifest translates to `tools: [{ type: "function", function: { name, parameters } }]`.
-- Responses with `tool_calls` translate into core's `ToolInvocationProposed` events.
-- Parallel tool calls are passed through if the model supports them.
-
-Strict mode (`toolCalling: strict`) maps to OpenAI's strict JSON mode where available. The adapter marks it in the declared capability set for models that support it.
-
----
-
-## Structured output
-
-Where the model supports constrained JSON output, the adapter uses it to enforce schema-valid responses. Otherwise, `structuredOutput: false` is declared and the session refuses if the contract requires it.
-
----
-
-## Streaming
-
-Streaming uses OpenAI's `stream: true` + server-sent events. The adapter translates chunks into `ProviderTokensStreamed` events with a `deltaText` payload and final `ProviderRequestCompleted`.
+401 responses and credential-resolution failures surface as `ProviderTransient / Unauthorized` without including the resolved credential in errors or logs.
 
 ---
 
 ## Error translation
 
-| OpenAI wire status | Core class + code |
-|---|---|
-| 429 | `ProviderTransient` / `RateLimited` |
-| 408, 5xx | `ProviderTransient` / `Provider5xx` |
-| 401 | `ProviderTerminal` / `AuthFailure` (non-retryable) |
-| 400 (schema / content) | `ProviderTerminal` / `InputRejected` |
-| Network timeout | `ProviderTransient` / `NetworkTimeout` |
+| Wire condition           | Core class + code                           |
+| ------------------------ | ------------------------------------------- |
+| 429 / rate limit         | `ProviderTransient` / `RateLimited`         |
+| 5xx                      | `ProviderTransient` / `Provider5xx`         |
+| 401                      | `ProviderTransient` / `Unauthorized`        |
+| Network timeout          | `ProviderTransient` / `NetworkTimeout`      |
+| Tool capability mismatch | `ProviderCapability` / `MissingToolCalling` |
 
-Retry policy (default):
-
-- `RateLimited` → exponential backoff + jitter, max 3 attempts.
-- `Provider5xx` → linear backoff, max 2 attempts.
-- `NetworkTimeout` → linear backoff, max 2 attempts.
-- Others → no retry.
-
-This adapter's `RateLimited` schedule **overrides** the [core default](../core/Error-Model#core-default-on-ratelimited) because OpenAI-compatible providers typically recover faster than the core default anticipates. User-configurable per provider.
-
----
-
-## Context windows and tokens
-
-Tokenization uses the vendor's published tokenizer where known. For unknown models, the adapter falls back to a cl100k-style estimator with a published overhead factor. Context budgeting pessimism is enabled by default to avoid edge-case overflows.
-
----
-
-## Observability
-
-The adapter emits:
-
-- `ProviderRequestStarted` with model, `apiKeyRef`, request token estimate.
-- `ProviderTokensStreamed` with per-chunk deltas.
-- `ProviderRequestCompleted` with final usage counts (prompt, completion, total).
-- `ProviderRequestFailed` with typed error on failure.
-
-See [Observability](../operations/Observability).
-
----
-
-## Quirks
-
-- Azure OpenAI uses deployment names, not model names. The adapter accepts either `"gpt-4o"` or `"deployments/my-gpt4"` style IDs.
-- Some proxies do not stream; the adapter falls back to non-streaming if `streaming: false` is declared.
-- Some proxies advertise tool calling but mis-parse complex schemas; this is what `toolCalling: true` vs `strict` captures.
-
-Quirks are the adapter's problem, not core's.
+The adapter honors `signal` and has no filesystem side effects.
 
 ---
 
@@ -143,6 +123,13 @@ Quirks are the adapter's problem, not core's.
 - [Protocol Adapters](Protocol-Adapters)
 - [Model Capabilities](Model-Capabilities)
 - [Providers (contract)](../contracts/Providers)
-- [Anthropic](Anthropic)
-- [Gemini](Gemini)
-- [Error Model](../core/Error-Model)
+- [Secrets Hygiene](../security/Secrets-Hygiene)
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- OpenAI-compatible reference provider: `apiShape` defaults to `chat-completions`; standard provider error taxonomy; `apiKeyRef` resolved at request time.
+- OpenAI-compatible wire-shape specialization on top of ai-sdk v6: both `chat-completions` and `responses` stream shapes with a `baseURL` toggle. `baseURL` URL-routing semantics are forwarded without mutation.

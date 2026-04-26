@@ -76,7 +76,7 @@ The out-of-band browser step is the user's responsibility. Core and the provider
 
 - **Request shape is typed.** Every `kind` has a schema; an interactor that does not recognize a kind replies `{ ok: false, code: "UnsupportedInteraction" }` and core handles it uniformly.
 - **Response is bounded in time.** A request may carry a timeout; if the interactor does not respond, core treats the request as `Timeout` and the caller decides what to do (a tool-approval timeout denies the call; a device-code timeout fails auth).
-- **Only one active interactor.** Requests serialize through it. Parallel tool approvals queue. See [Parallel-Tool-Approvals](Parallel-Tool-Approvals).
+- **Multiple interactors may be active concurrently.** A request fans out to every active interactor; the first to respond wins (`InteractionAnswered` is broadcast; late responses receive `Session/InteractionAlreadyAnswered`). Per-interactor FIFO is preserved; cross-interactor resolution is race-to-answer. Parallel tool approvals are serialized inside core, not at the interactor. See [Parallel-Tool-Approvals](Parallel-Tool-Approvals).
 
 See [UI (contract)](../contracts/UI).
 

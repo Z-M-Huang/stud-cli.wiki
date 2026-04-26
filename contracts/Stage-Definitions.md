@@ -2,7 +2,7 @@
 
 A **stage definition** declares a single [stage](../overview/Glossary#stage) in the SM's pipeline. It is a markdown file with a YAML frontmatter header. The frontmatter is the stage's contract with the runtime; the body is the system-prompt template sent to the LLM at `Init`.
 
-> Companion page to [State Machines contract](State-Machines) and [SM Stage Lifecycle](SM-Stage-Lifecycle) (`contractVersion: 1.0.0`). No independent version.
+> Companion page to [State Machines contract](State-Machines) and [SM Stage Lifecycle](SM-Stage-Lifecycle). This page carries `contractVersion: 1.0.0` (see [Changelog](#changelog)) and has no independent semver; breaking changes are recorded in the State Machines contract's changelog.
 
 ---
 
@@ -197,6 +197,40 @@ See [LLM Authoring Guide](../meta/LLM-Authoring-Guide) for a walk-through of com
 
 ---
 
+## Parallel-sibling fail-fast semantics (Q-4)
+
+When `NextResult.execution` is `'parallel'` and a `join` stage is declared,
+the `join` stage runs **only when all parallel siblings succeed**. Any sibling
+failure (non-successful `Assert` verdict or an unhandled `ExtensionHost` error
+from a stage execution) aborts the compound turn immediately with
+`ExtensionHost/ParallelSiblingFailure`. Core does not invoke the join stage for
+a partially-completed fan-out; the SM receives the failure event and may inspect
+which sibling failed via the event payload.
+
+This is a deterministic safety property: a half-committed fan-out is never
+silently patched over by the join stage. SMs that need partial-result handling
+must model it explicitly (e.g., a `recover` stage listed as the sibling's own
+terminal branch, not as the `join`).
+
+`NextResult.join` naming a stage ID not present in `nextStages` is rejected at
+load time with `Validation/StageJoinDangling`.
+
+---
+
 ## Changelog
 
-This page is a companion to the [State Machines contract](State-Machines) (`contractVersion: 1.0.0`). It carries no independent version. Breaking changes to the stage-definition frontmatter shape, body interpolation rules, or completion-channel semantics are recorded in the State Machines contract's changelog.
+### contractVersion: 1.0.0
+
+Initial definition. Five normative stage-level fields:
+
+| Field | Description |
+|---|---|
+| `body` | Markdown system-prompt template with `${ctx.*}` placeholders; rendered once at `Init`. |
+| `allowedTools` | Optional allow-list narrowing the session tool set for this stage. |
+| `turnCap` | Hard upper bound on LLM continuation iterations (must be ≥ 1). |
+| `completionTool` / `completionSchema` | Stage-local completion channel; not in the Tool registry; bypasses approval gates. |
+| `next(ctx)` | Returns `NextResult` with `execution: 'sequential' | 'parallel'` and optional `join` stage ID. |
+
+Q-4 fail-fast semantics added: parallel siblings must all succeed before `join`
+runs; any sibling failure aborts the compound turn with
+`ExtensionHost/ParallelSiblingFailure`.

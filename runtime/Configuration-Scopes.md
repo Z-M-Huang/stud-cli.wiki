@@ -1,5 +1,7 @@
 # Configuration Scopes
 
+> `contractVersion`: **1.0.0**
+
 The three-layer system that resolves which extensions, MCP servers, and settings are active in a session. Layers are **fixed by core** — extensions do not introduce new scopes.
 
 ---
@@ -93,11 +95,24 @@ See [Project Root](Project-Root).
 
 ## Origin tracking
 
-Every loaded extension's origin layer is recorded in the [Session Manifest](../core/Session-Manifest). Readers (user, audit, `/tools`, `/health`) can see:
+Every loaded extension's origin layer is reported by [Extension Discovery](Extension-Discovery) and surfaced via `/tools`, `/health`, and the audit/event stream — not persisted in the slim [session manifest](../core/Session-Manifest). Readers (user, audit, `/tools`, `/health`) can see:
 
 - Where an extension came from (bundled / global / project).
 - Which layer's configuration is active for it.
 - Whether it shadows an inherited extension.
+
+---
+
+## Project-scope override validation fallback (Q-3)
+
+When a project-scope extension override fails validation, core validates the override before replacement and retains the global version of the plugin rather than leaving the slot empty:
+
+1. The [Validation Pipeline](../contracts/Validation-Pipeline) validates the project-scope contract.
+2. On failure, the override is disabled and its structured outcome is recorded for the TUI startup diagnostics surface.
+3. If a matching global extension was already valid, that global extension remains in the registered set. The project override never replaces it.
+4. If no matching global extension exists, the project extension is simply disabled.
+
+This override-then-fallback rule ensures that a misconfigured project override does not break tools or providers that were working before the override was added.
 
 ---
 
@@ -158,3 +173,13 @@ See [Scope Layering flow](../flows/Scope-Layering).
 - [MCP](../integrations/MCP)
 - [Dependency Resolution](../contracts/Dependency-Resolution)
 - [Cardinality and Activation](../contracts/Cardinality-and-Activation)
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- Three-layer scopes (bundled, global, project); per-category merge rules; unordered name-based override; ordered-category concatenation with optional rewrite; `mcp.json` layering.
+- Project-scope override validation fallback: a failed project override leaves the previously valid global extension active and counts as a `warning`, not an `error`. The override is validated **before** it replaces the global; if it fails, the global stays.
+- Origin tracking on every loaded extension (surfaced via Extension Discovery and `/tools` / `/providers` / `/health`, not persisted in the session manifest).

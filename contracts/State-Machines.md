@@ -73,7 +73,7 @@ flowchart LR
 
 Each stage runs the lifecycle `Setup → Init → CheckGate → Act → Assert → Exit`, then `Next()` produces a [`NextResult`](../overview/Glossary#nextresult) that names successor stages and their execution mode (`sequential` or `parallel`) plus an optional `join` stage. The lifecycle is specified once in [SM Stage Lifecycle](SM-Stage-Lifecycle).
 
-A stage execution runs **inside the orchestrator session** — same manifest revision, same store, same interactor, same provider. Stages are **not** sessions; they are fresh-LLM-transcript blocks within the orchestrator session. This invariant is owned by [Stage Executions](../core/Stage-Executions), which also specifies extension-set inheritance, consent inheritance, and the `grantStageTool` one-shot grant flow.
+A stage execution runs **inside the orchestrator session** — same session manifest, same `revisionId`, same store, same interactor, same provider. Stages are **not** sessions; they are fresh-LLM-transcript blocks within the orchestrator session. This invariant is owned by [Stage Executions](../core/Stage-Executions), which also specifies extension-set inheritance, consent inheritance, and the `grantStageTool` one-shot grant flow.
 
 The SM contract is silent on any additional sessions an extension's script may create through the [Host API](../core/Host-API) for its own purposes. Those are not stages and are not governed by this contract.
 
@@ -219,7 +219,7 @@ SMs are **unordered**. There is no hook-like concept of "multiple SMs fire in or
 
 `reloadBehavior: between-turns`. An SM cannot reload mid-turn; the pipeline controller must be stable for a stage execution's lifetime.
 
-On reload between turns, the attached SM drains its state slot, the replacement's `attach` lifecycle runs, and the session records a manifest revision.
+On reload between turns, the attached SM drains its state slot, the replacement's `attach` lifecycle runs, and core bumps the session-internal `revisionId` so subsequent events thread to the new SM identity. The reload itself surfaces via an `ExtensionsReloaded` audit event; the slim manifest does not record the reload.
 
 ---
 
@@ -287,7 +287,33 @@ Headless (no-interactor) behavior for the orchestrator session, including how `a
 
 ## Changelog
 
-### 1.0.0 — initial (pre-release)
-- SM contract as a stage pipeline. One-attached cardinality; stages run inside the orchestrator session; required state slot; between-turns reload; strict cancellation.
-- Precedence invariants over the security-mode gate; orthogonality to commands and hooks preserved.
-- No implementation exists yet; breaking edits may land in place under `1.0.0` until first code.
+### 1.0.0 — initial
+
+**Stage engine surface declared.**
+
+TypeScript contract exports: `SMContract`, `StageDefinition`, `NextResult`, `StageContext`, `StageExecutionMode`, `StageId`, `GrantStageTool`, `GrantStageToolTuple`, `GrantStageToolVerdict`, `smConfigSchema`, `validateSMStages`.
+
+Stage definition fields:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | `StageId` (string) | Unique identifier within the SM's stage registry. |
+| `body` | string | Markdown system-prompt template injected during Init. |
+| `allowedTools?` | `ReadonlyArray<string>` | Narrows the tool manifest for this stage; absent means full tool set. |
+| `turnCap` | number (>= 1) | Maximum continuation iterations before the stage ends with `capHit: true`. |
+| `completionTool` | string | Tool name the LLM must call to signal stage completion. |
+| `completionSchema` | JSONSchema | Validates the completion tool's arguments before handing off to Assert. |
+| `next(ctx)` | `(ctx) => Promise<NextResult>` | Produces successor stages and execution mode after Exit. |
+
+`NextResult` fields: `nextStages: ReadonlyArray<StageId>`, `execution: 'sequential' | 'parallel'`, `join?: StageId`.
+
+Stage lifecycle sequence: **Setup → Init → CheckGate → Act → Assert → Exit → Next**.
+Specified once in [SM Stage Lifecycle](SM-Stage-Lifecycle); sequential/parallel execution semantics in [Stage Executions](../core/Stage-Executions).
+
+SM contract cardinality: `loadedCardinality: 'unlimited'`; `activeCardinality: 'one-attached'`. State slot required (non-null). Reload: `between-turns`.
+
+Load-time invariants (enforced by `validateSMStages`): stages non-empty; stage IDs unique; `entryStage` resolves; every `turnCap >= 1`. Violation → `Validation/StageDefinitionInvalid`.
+
+Config schema (`smConfigSchema`): `entry` (required, string — entry stage name or override), `enabled` (optional boolean), `autoAttach` (optional boolean).
+
+Precedence invariants over the security-mode gate; orthogonality to commands and hooks preserved. First implementation.

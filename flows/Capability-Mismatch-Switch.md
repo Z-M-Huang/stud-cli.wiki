@@ -31,11 +31,10 @@ sequenceDiagram
     Core->>Core: check against session contract
     Note over Core: hard dep toolCalling unsatisfied
     Core-->>TUI: fail with diagnostic
-    Core->>Manifest: no change
     Core->>Core: release turns
 ```
 
-No adapter swap. No manifest revision. The current model remains active.
+No adapter swap. No `revisionId` bump. The current model remains active.
 
 ---
 

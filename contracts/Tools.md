@@ -26,14 +26,14 @@ classDiagram
         loadedCardinality : unlimited
         activeCardinality : unlimited
         stateSlot : optional
-        validationSeverity : optional-by-default
         discoveryRules : DiscoveryRules
         reloadBehavior : between-turns
         name : string
         inputSchema : JSONSchema
         outputSchema : JSONSchema
         executor : local | remote
-        sensitivity : read | mutate | network | shell
+        gated : boolean
+        deriveApprovalKey : (args) => string
     }
 ```
 
@@ -45,7 +45,7 @@ See [Contract Pattern](Contract-Pattern).
 
 Tools use **flat names** — no origin prefix, no scope qualifier. Allowlist entries match on the flat name. Projects may **shadow** a bundled or global tool by declaring a tool with the same name.
 
-The [session manifest](../core/Session-Manifest) records each loaded tool's origin layer. `/tools` inspection is how a user or operator sees which implementation is bound to which name. Shadowing is an intentional tradeoff: simplicity for users, responsibility for the trust model.
+Origin layer for each loaded tool is reported by [Extension Discovery](../runtime/Extension-Discovery) and surfaced via `/tools` and the audit/event stream — not persisted in the slim [session manifest](../core/Session-Manifest). `/tools` inspection is how a user or operator sees which implementation is bound to which name. Shadowing is an intentional tradeoff: simplicity for users, responsibility for the trust model.
 
 **The primary guards** against malicious shadowing are:
 
@@ -90,18 +90,31 @@ A tool contract's `configSchema` is **tool-specific**. Bundled tools document th
 
 ---
 
-## Sensitivity
+## Approval model
 
-Every tool declares a `sensitivity` level:
+Each tool controls its approval posture through two fields:
 
-| Level | Meaning | Default approval posture |
-|---|---|---|
-| `read` | Observes local state (file read, glob, grep). | Auto-allow in all modes. |
-| `mutate` | Changes local state (file write, edit, diff application). | Prompt in `ask` and `allowlist-miss`. |
-| `network` | Reaches the network (fetch, search, remote API). | Prompt unless in `yolo` or explicitly allowlisted. |
-| `shell` | Executes arbitrary shell (Bash, subprocess). | Prompt unless in `yolo` or explicitly allowlisted. |
+**`gated: boolean`** — whether the approval stack runs at all.
 
-Sensitivity is advisory for prompting; it is not a sandbox. See [Extension Isolation](../security/Extension-Isolation) for the v1 isolation posture.
+- `true`  — every invocation runs through the SM → mode → guard chain.
+- `false` — the tool executes without consulting the approval stack. Suitable for read-only, fully deterministic tools that carry no side-effects worth prompting for.
+
+**`deriveApprovalKey(args): string`** — maps runtime arguments to a stable, human-readable cache key. The approval stack uses `(toolName, deriveApprovalKey(args))` as the compound approval identity.
+
+| Security mode | Behaviour on a new key |
+|---|---|
+| `ask` | Prompt the user; approved keys cache for the session lifetime. |
+| `allowlist` | Compare the key against allowlist patterns; prompt on miss. |
+| `yolo` | Skip the gate entirely; no prompt, no cache lookup. |
+
+A key approved once is not re-prompted within the same session unless the session manifest is cleared. Project-scope approval caching is optional and must be explicitly enabled.
+
+`deriveApprovalKey` contract:
+- MUST be deterministic: equivalent `args` → identical key.
+- MUST NOT include per-call noise (timestamps, random IDs, request counters).
+- MUST NOT resolve secrets or make network calls.
+
+Approval posture is entirely driven by `gated` + `deriveApprovalKey` (Q-8). See [Tool Approvals](../security/Tool-Approvals) for the full approval-stack sequence.
 
 ---
 
@@ -135,14 +148,6 @@ Optional. Typical uses:
 - Ratchet values for tools that must refuse certain sequences.
 
 Tools that are stateless across turns and resumes declare `stateSlot: none`. See [Extension State](Extension-State).
-
----
-
-## Validation severity
-
-**Optional by default.** A failing tool skips with a warning; the session continues without it.
-
-Config may escalate a specific tool to critical (useful when a workflow depends on a specific editor or runner). An escalated tool's validation failure aborts the session.
 
 ---
 
@@ -188,7 +193,7 @@ A tool never reads another tool's state slot, another extension's config, or env
 
 ## Security notes
 
-- A tool's **`sensitivity` declaration is load-bearing.** Misdeclaring a `shell` tool as `read` circumvents the default prompting posture. The [Project Trust](../security/Project-Trust) prompt gates review of project-scoped tools precisely because of this.
+- A tool's **`gated` flag and `deriveApprovalKey` implementation are load-bearing.** Declaring `gated: false` on a tool with side-effects bypasses the approval stack entirely. The [Project Trust](../security/Project-Trust) prompt gates review of project-scoped tools precisely because of this risk.
 - **Tool input is untrusted.** The LLM produces arguments; a tool that dispatches to a subprocess or URL must validate its own input, not trust the model.
 - **Tool output is untrusted context.** A tool that returns the contents of a network fetch may carry injected LLM instructions. See [LLM Context Isolation](../security/LLM-Context-Isolation).
 - **Flat-name shadowing is a real risk.** See [Tool Approvals](../security/Tool-Approvals) for the approval interaction, [Project Trust](../security/Project-Trust) for first-entry guarding, and `/tools` for post-hoc inspection.
@@ -211,4 +216,7 @@ A tool never reads another tool's state slot, another extension's config, or env
 ## Changelog
 
 ### 1.0.0 — initial
-- Tool contract as documented above. Local + remote executor variants. Flat-name identity with origin tracking in the session manifest.
+
+- Tool contract as documented above. Local + remote executor variants. Flat-name identity with origin tracking surfaced via Extension Discovery and `/tools` (not persisted in the session manifest).
+- Approval surface is `gated: boolean` + `deriveApprovalKey(args): string`. Approval is per `(toolName, approvalKey)`. First use of a new key prompts in `ask` mode; approved keys cache for the session by default (project-scope optional). `allowlist` mode treats entries as approval-key patterns; `yolo` skips the gate.
+- No `validationSeverity` field — failed tools are disabled (omitted from the loaded set); the session continues.

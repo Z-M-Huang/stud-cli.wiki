@@ -1,6 +1,10 @@
 # Env Provider
 
+> `contractVersion`: **1.0.0**
+
 The single core surface through which extensions resolve **named credentials and environment values**. There is no alternate credential mechanism.
+
+> **Env values never enter the LLM prompt.** This is invariant #2 — the hard ban on env / `settings.json` / credential / secret material reaching the model. The Env Provider returns resolved values to the **declaring extension only**; nothing in the resolution path composes them into a request body, system prompt, tool manifest, or any other LLM-facing surface. See [LLM Context Isolation](../security/LLM-Context-Isolation) for the full enforcement detail.
 
 ---
 
@@ -51,7 +55,7 @@ flowchart TD
     B1 -. denied .-> A[Extension A cannot get GITHUB_TOKEN]
 ```
 
-Declaration discipline is load-bearing for [LLM Context Isolation](../security/LLM-Context-Isolation). A Context Provider that wants to surface env values to the LLM also declares the `surfacesEnvValues` capability (see [Context Providers](../contracts/Context-Providers)); mere declaration in the config schema does not authorize surfacing to the LLM.
+Declaration discipline is load-bearing for [LLM Context Isolation](../security/LLM-Context-Isolation). There is **no Context Provider escape hatch**: env values cannot reach the LLM via any capability flag, opt-in, or Context-Provider-mediated path. Q-6 removed that escape entirely. The only sanctioned path for env-derived material in the LLM prompt is **explicit user input** (the user types it themselves).
 
 ---
 
@@ -84,6 +88,23 @@ Project-scope `settings.json` values are particularly dangerous because they are
 
 ---
 
+## Per-category Host-API scoping (the actual ban)
+
+The hard ban on env material reaching the LLM (invariant #2) is enforced by which extension categories *have* `host.env.get()` in their Host API at all. Context Providers don't — they physically cannot fetch env values, so they cannot accidentally or maliciously include them in a fragment. That is the primary ban. Categories that *do* have access use it for non-LLM-bound purposes (HTTP headers, subprocess env, sink credentials).
+
+| Extension category | Has `host.env.get()`? | Allowed use of the value | Forbidden |
+|---|---|---|---|
+| Provider | yes | HTTP `Authorization` / `x-api-key` headers to the LLM backend. | Including the value in any emitted `ProviderStreamEvent`, error string, or audit payload. |
+| Tool | yes | Talking to a sub-system (DB, cloud API, subprocess env) on the LLM's behalf. | Returning raw env values as part of `result`, `stdout`, error messages, or any field the assembler can reach. |
+| MCP | yes | Passing credentials to the MCP server out of band. | Same as Tool. |
+| Logger | yes | Webhook secrets for the logger's own sink. | Writing env values into the audit / event sink. |
+| Context Provider | **no** | — (no env access at all) | — (the failure mode is structurally impossible). |
+| Hook | no on `COMPOSE_REQUEST` transform; yes for guards / observers that don't author content | Observe / guard on requests. | Inject env values into the composed request body. |
+
+**Result: exactly one sanctioned env-in-prompt path — the user types the value into the input box.** No automated channel exists. A Tool that surfaces env values into its output (so the LLM sees them in a tool-result message) is a non-conformant emission per [LLM Context Isolation § Worked examples](../security/LLM-Context-Isolation#worked-examples), regardless of approval state. Tool approval is permission to *invoke* the tool; it is not permission to leak env into output.
+
+---
+
 ## Interaction with the session manifest
 
 The [session manifest](Session-Manifest) **never** stores resolved env values. Provider config that references `api_key` by `${ENV}` is stored as the reference. Slot metadata stores references to env-provider entries, never content. See [Secrets Hygiene](../security/Secrets-Hygiene).
@@ -109,7 +130,7 @@ Every env resolution is observable:
 - `EnvResolved` event on the bus (projection; not normally logged) — `{ extId, name, source: os | settings, scopeLayer }`.
 - **Content is never emitted.** The event carries metadata, not the value.
 
-Capability-declared surfacing by a Context Provider (per [LLM Context Isolation](../security/LLM-Context-Isolation)) produces an additional audit record via `host.audit` with the value's reference.
+There is no capability-declared surfacing path. The Q-6 hard ban means there is no audit event recording "env value reached the LLM" because no path exists for it to do so.
 
 ---
 
@@ -127,3 +148,14 @@ Per the [Extensibility Boundary](../overview/Extensibility-Boundary), the Env Pr
 - [Context Providers](../contracts/Context-Providers)
 - [Providers](../contracts/Providers)
 - [Session Manifest](Session-Manifest)
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- Single core surface for resolving named credentials and environment values. OS env first, then `settings.json` `env` section; per-extension declaration discipline; typed errors `EnvNameUndeclared` and `EnvNameNotSet`.
+- **Env values never enter the LLM prompt.** No Context Provider escape hatch, no capability flag — the only sanctioned env-in-prompt path is user-typed input.
+- Per-extension-scoped `host.env.get(name)`. No bulk-read API (`host.env.list()` / `host.env.all()` do not exist).
+- `EnvResolved` audit event with shape `{ extId, name, source, scopeLayer }` — never the value.

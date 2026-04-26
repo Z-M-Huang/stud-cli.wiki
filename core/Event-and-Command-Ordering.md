@@ -1,104 +1,47 @@
 # Event and Command Ordering
 
-How the event bus and the command dispatcher guarantee — and do not guarantee — ordering, and why the two surfaces are strictly distinct.
+How the event bus and command dispatcher preserve deterministic ordering inside a single session.
 
 ---
 
 ## Two surfaces, distinct jobs
 
-```mermaid
-flowchart LR
-    Producer[producer] --> Bus[event bus]
-    Bus --> S1[subscriber 1]
-    Bus --> S2[subscriber 2]
-    Producer2[producer] --> Disp[command dispatcher]
-    Disp --> Handler[command handler]
-```
+| Surface                        | Direction                       | Job                                            |
+| ------------------------------ | ------------------------------- | ---------------------------------------------- |
+| [Event Bus](Event-Bus)         | Core → subscribers              | Projection: subscribers observe what happened. |
+| [Command Model](Command-Model) | UI / script / interactor → core | Control: commands request stateful action.     |
 
-| Surface | Direction | Job |
-|---|---|---|
-| [Event Bus](Event-Bus) | Core → subscribers | Projection. Lossy. Asynchronous. |
-| [Command Model](Command-Model) | UI / script → core | Control. Durable. Synchronous. |
-
-Events describe; commands decide. Mixing them is a source of confusing contradictions, so the wiki treats them as separate subjects.
+Events describe; commands decide. Event subscribers are not an authority path for control decisions.
 
 ---
 
-## Event ordering guarantees
+## Event delivery guarantees
 
-**Total order per session.** Every event carries a monotonically increasing per-session sequence number. Subscribers observe events in that order.
+**Single-threaded per session.** One `emit` delivers synchronously on the session's event bus. The bus does not start the next subscriber until the current subscriber returns.
 
-**Causality preserved.** For the same `correlationId`, a `Started` event precedes its `Succeeded` / `Failed` / `Cancelled`.
+**Registration order.** Named subscribers receive an event in the order they were registered. `onAny` subscribers are delivered after named subscribers, also in registration order.
 
-**Stage ordering.** Events within a stage fire before events of the subsequent stage for the same turn.
+**Snapshot before delivery.** The subscriber arrays are snapshotted at the start of an emit. Unsubscribing during delivery does not skip a later subscriber for the in-flight event.
 
-**Hook ordering.** Hooks on the same stage × position fire in the [ordering manifest](../runtime/Extension-Discovery#the-ordering-manifest) order; their `HookFired` events reflect that order.
+**Suppressed handler failures.** A throwing subscriber produces a `SuppressedError` observation and delivery continues to the remaining subscribers. Subscriber failure does not reorder the event stream.
 
-**What the bus does not guarantee:**
-
-- No cross-subscriber synchronization. Subscriber A may still be on event 5 while subscriber B has processed event 10.
-- No reliable delivery per subscriber. Overflow drops with a `SubscriberOverflow` event.
-- No reverse-direction flow. A subscriber cannot cause an event to be reordered or replayed by reacting to it.
+**Monotonic turn anchor.** Cross-stream observations are anchored to monotonic turn timestamps. Wall-clock time can be recorded for diagnostics but is not an ordering input.
 
 ---
 
 ## Command ordering guarantees
 
-Commands are dispatched **serially per session**. Two commands submitted at the same instant line up in arrival order; the second waits for the first to complete.
+Commands dispatched via the interactor are serialized FIFO per session. If `/a` and `/b` arrive in that order, `/b` does not start until `/a` completes, even when they are submitted in overlapping windows.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User
-    participant Disp as Dispatcher
-    participant Hnd as Handler
-    User->>Disp: /provider openai
-    Disp->>Hnd: execute
-    Hnd-->>Disp: done
-    Disp-->>User: ack
-    User->>Disp: /model gpt-5.4
-    Disp->>Hnd: execute
-    Hnd-->>Disp: done
-    Disp-->>User: ack
-```
-
-Within a command handler, events may fire (e.g., `CapabilityNegotiated`), and those events interleave with events from any concurrent turn — but commands themselves do not interleave with other commands in the same session.
-
-**Concurrency with turns.** Commands are orthogonal to the main turn (see [Command Model](Command-Model)). A command that mutates state the turn depends on — e.g., `/model`, `/reload`, `/provider`, `/sm attach` — defers its effect until the current turn completes. Read-only commands — e.g., `/tools`, `/save`, `/status` — execute immediately. The command contract does not expose a tunable "turn-safe" flag; this classification is a property of each bundled command.
+Within a command handler, events may be emitted. Those event observations keep their monotonic turn timestamp and are delivered through the same single-threaded event bus. Commands themselves do not interleave with other commands in the same session.
 
 ---
 
-## The authoritative rule
+## Non-guarantees
 
-Authority flows through three synchronous, durable surfaces:
-
-- [Interaction Protocol](Interaction-Protocol) — user answers a typed request; core blocks on the answer.
-- [Command Model](Command-Model) — user invokes a named action; core blocks on completion.
-- [State Machines](../contracts/State-Machines) — the attached SM's stage pipeline steps (`Act`, `Assert`, `Next`) are evaluated synchronously at their stage anchor.
-
-Any other path — especially event-arrival timing — is **non-authoritative**. An extension that derives control from event timing is non-conformant. See [Event Bus](Event-Bus).
-
----
-
-## Cross-session ordering
-
-No guarantee. Two sessions running concurrently in the same core have independent event sequences and independent command dispatchers. Cross-session ordering is the caller's responsibility (typically by design — sessions are meant to be independent).
-
----
-
-## Resume and ordering
-
-On resume, the event bus starts **fresh**. Past events are not replayed. Subscribers that need the session's historical record read the [Audit Trail](../operations/Audit-Trail), not the bus.
-
-A resumed session's first turn emits new events — `SessionResumed` lands on the bus once, at resume time.
-
----
-
-## Diagnostics and ordering
-
-Validation diagnostics, deprecation warnings, and dependency diagnostics emit as events **during** the relevant phase (load, reload). Their order matches the validation or dependency-resolution order for the session.
-
-Observability backfill — diagnostics for events that happened before a subscriber started — is not provided by the bus. Subscribers that need a full history read the audit trail.
+- No ordering guarantee exists across different sessions; sessions have independent buses and dispatchers.
+- Event timing is not authoritative control flow. Extensions must use commands, the interaction protocol, state-machine steps, or guard hooks for decisions.
+- Wall-clock timestamps are not deterministic ordering anchors.
 
 ---
 
@@ -107,6 +50,5 @@ Observability backfill — diagnostics for events that happened before a subscri
 - [Event Bus](Event-Bus)
 - [Command Model](Command-Model)
 - [Interaction Protocol](Interaction-Protocol)
-- [State Machines](../contracts/State-Machines)
-- [Audit Trail](../operations/Audit-Trail)
 - [Execution Model](Execution-Model)
+- [Determinism and Ordering](../runtime/Determinism-and-Ordering)

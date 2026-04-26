@@ -49,6 +49,7 @@ classDiagram
 | `subject` | What was decided about (tool, server, extension, path, ...). |
 | `outcome` | `approved`, `denied`, `executed`, `failed`, `registered`, `revoked`, etc. |
 | `data` | **References**, never resolved secrets. Argument references, env name references, prompt IDs. |
+| `revisionId` | Session-internal monotonic counter — bumped on reload to thread audit records to the configuration in force. **Not persisted in the [session manifest](../core/Session-Manifest)** (the slim manifest does not carry per-revision history); preserved only on emitted records and event-stream reconstructions. |
 
 ---
 
@@ -60,7 +61,7 @@ classDiagram
 | `Compaction` | Context compaction events (threshold hit, summary generated, reassembly). |
 | `StageExecution` | SM stage lifecycle — `StageEntered`, `StageInitFailed` (authoring diagnostic), `StageCheckGateResult`, `StageAssertOutcome`, `StageExited`, `StageCancelled` (strict cancel), `StageGranted` (one-shot tool grant resolved), `WorkflowExit`. |
 | `ModelSwitch` / `ProviderSwitch` | `/model`, `/provider` commands succeeded or failed with capability mismatch. |
-| `ExtensionSetRevision` | Reload added / removed / replaced extensions; manifest revision. |
+| `ExtensionsReloaded` | Reload added / removed / replaced extensions; session-internal `revisionId` bumped. |
 | `TrustDecision` | Project trust granted / declined / revoked; MCP server trust changes. |
 | `SMTransition` | State machine transitions, attachments, detachments. |
 | `Integrity` | Integrity check results (checksum, signature, pin). |

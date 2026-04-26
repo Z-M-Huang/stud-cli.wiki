@@ -4,6 +4,8 @@ What a conforming extension looks like and how extension authors verify they hav
 
 > **Meta-contract guidance.** This page describes conformance rules shared by every category contract. It is not itself a per-category contract and carries no independent `contractVersion`. Breaking changes to the conformance rules are recorded on the affected category contracts' changelogs.
 
+**Harness version:** `contractVersion: 1.0.0` (initial release — see [Changelog](#changelog) below).
+
 ---
 
 ## Conformance checklist
@@ -81,7 +83,7 @@ Assert, per the category's security notes:
 
 - Secrets are never persisted in a state slot.
 - Secret-shaped fields never appear in emitted events.
-- Declared `capabilities` / `sensitivity` match actual behavior. A tool declared `read` must not write; a Context Provider declared without `surfacesEnvValues` must not call `host.env.get(name)`.
+- Declared behavior matches actual behavior: a tool declared `read` must not write; a Context Provider must not call `host.env.get(name)` (the API is not present in its Host API surface — see [Env Provider § Per-category Host-API scoping](../core/Env-Provider#per-category-host-api-scoping-the-actual-ban)).
 - Audit records fire where the contract requires.
 
 ---
@@ -134,6 +136,44 @@ Before releasing a contract-version bump or an extension version that changes de
 - If the state-slot shape changed, slot-version bumped and drift test passes.
 - The contract's changelog is updated.
 - The [Deprecation Policy](Deprecation-Policy) is followed for any removed or renamed surface.
+
+---
+
+---
+
+## Conformance check matrix
+
+The following table is normative. Every check listed as **required** must pass before a conformance run is considered green. Category-specific checks run only when the extension's `kind` matches the listed categories.
+
+| Check | Required | Applies to |
+|---|---|---|
+| `shape` | yes | all |
+| `cardinality` | yes | all |
+| `config-fixtures-valid` | yes | all |
+| `config-fixtures-invalid` | yes | all |
+| `config-fixtures-worst-plausible` | yes | all |
+| `lifecycle-order` | yes | all |
+| `idempotent-dispose` | yes | all |
+| `capability-declarations` | no | Provider |
+| `typed-error-semantics` | no | Tool |
+
+### Idempotent dispose
+
+Every contract's conformance test **must** call `dispose` twice consecutively and assert:
+
+1. The second invocation completes without throwing.
+2. No disposal event fires a second time.
+3. The extension is not left in a partially disposed state.
+
+This is the `idempotent-dispose` check. It applies to every extension category, is always required, and cannot be waived.
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- Initial conformance harness: nine checks (the matrix above) and the idempotent-dispose assertion. Every contract's conformance test must run the required checks before a session is considered green.
 
 ---
 

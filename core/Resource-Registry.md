@@ -151,7 +151,7 @@ A reload that introduces a conflicting ID is rejected at registry registration t
 
 - **Resource content is untrusted.** Content from MCP or Context Providers may include LLM prompt injection. Callers must treat it like any other external input; [LLM Context Isolation](../security/LLM-Context-Isolation) documents the defenses.
 - **The registry does not cache content.** Stale content is the resource's problem; callers that want a cache do so locally.
-- **Secret leakage via registration is forbidden.** A resource whose content depends on env values may only register if its owner declares `surfacesEnvValues` in its Context Provider contract (see [Context Providers](../contracts/Context-Providers)).
+- **Secret leakage via registration is forbidden.** A resource registered by a Context Provider must not contain env values, `settings.json` content, credentials, or secrets — see [Context Providers § Hard ban](../contracts/Context-Providers#hard-ban-env--settings--credentials--secrets-q-6) and [LLM Context Isolation](../security/LLM-Context-Isolation). Context Providers do not have `host.env.get()` access at all, so the failure mode is structurally impossible.
 
 ---
 

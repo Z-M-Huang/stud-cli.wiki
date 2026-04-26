@@ -1,50 +1,82 @@
 # LLM Context Isolation
 
-The core rule that keeps credentials, environment values, and `settings.json` internals out of the LLM request by default. This is the single most load-bearing security invariant for a coding-assistant CLI — the model has no business seeing your API keys.
+> `contractVersion`: **1.0.0**
+
+The core rule that keeps credentials, environment values, and `settings.json` internals out of the LLM request. This is the single most load-bearing security invariant for a coding-assistant CLI — the model has no business seeing your API keys.
 
 ---
 
-## The invariant
+## The invariant (Q-6 hard ban)
 
-**Env values, credentials, and `settings.json` internals do not enter the LLM request by default. Two sanctioned paths in:**
+**Env values, `settings.json` content, provider credentials, and secrets must not enter the LLM request under any condition.** This is a hard ban enforced at Context Assembly — not a configurable default, not an opt-in, and not a capability flag.
 
-1. **The user types them directly** into the input box or an approved prompt.
-2. **A Context Provider that has declared the `surfacesEnvValues` or `surfacesSettingsValues` capability** routes them through an explicit, user-visible mechanism with user confirmation.
+**One sanctioned path for user-typed values:**
+
+1. **The user types a value directly** into the input box or an approved prompt. The input is audited like any other user message.
+
+There is **no** Context Provider capability path for env surfacing. The legacy capability flags described in earlier versions of this page and the [Context Providers contract](../contracts/Context-Providers) have been removed by Q-6 resolution. Any extension that attempts to include env, settings, credential, or secret material in a context fragment receives a `Validation/ContextContainsForbiddenSource` error at assembly time.
 
 There is **no bulk-read-env API** that would let an extension dump the environment into context. The [Env Provider](../core/Env-Provider) is name-scoped per extension.
 
 ---
 
-## The two sanctioned paths
+## The one sanctioned path
 
 ```mermaid
 flowchart LR
-    Env[env values<br/>settings.json]
+    Env[env values<br/>settings.json<br/>credentials<br/>secrets]
     Ext[extensions]
     User[user input]
     LLM[LLM request]
 
-    Env -.->|read by name| Ext
-    Ext -.->|never, by default| LLM
-    User -->|typed, visible| LLM
-    Ext -->|only via capability-declaring<br/>Context Provider with confirmation| LLM
+    Env -.->|read by name only| Ext
+    Ext -.->|NEVER — hard ban| LLM
+    User -->|typed, visible, audited| LLM
 ```
 
-- **Path A — user input.** The user types a secret into the prompt. They have done so deliberately. The input is audited like any other user message.
-- **Path B — Context Provider with capability.** A Context Provider declares `surfacesEnvValues: true` or `surfacesSettingsValues: true` in its contract. Its contributions that include env/settings values are subject to session-scoped user consent (`allowSurfacingEnv`) and emit `PromptRendered` / context-surfacing audit events.
+- **Path A — user input.** The user types a value into the prompt deliberately. The input is audited like any other user message. This is the only sanctioned path. Extensions do not have a second path.
 
-No other path is valid. A hook, tool, provider, UI, logger, session store, SM, or command that tries to inline env/settings values into the LLM request is non-conformant.
+No other path is valid. A hook, tool, provider, UI, logger, session store, SM, command, or Context Provider that inlines env/settings/credential/secret values into the LLM request is non-conformant.
 
 ---
 
-## Why the defaults are strict
+## Why the ban is unconditional
 
-The coding-assistant CLI is a sensitive position: it holds the user's OS env, their `settings.json` (which may include `api_key`s for providers), and whatever the shell happened to have in scope. An assistant-shaped process casually sending that to an LLM is a leak. The defaults must err on the side of not leaking.
+The coding-assistant CLI is a sensitive position: it holds the user's OS env, their `settings.json` (which may include `api_key`s for providers), and whatever the shell happened to have in scope. An assistant-shaped process sending that to an LLM is a leak.
 
-The decision to carve out **two** sanctioned paths rather than one is pragmatic:
+Earlier designs explored a capability-declared Context Provider path with session-scoped user consent (`allowSurfacingEnv`). That path was removed (Q-6) because:
 
-- **User input** — because users will often paste a specific token deliberately, and blocking that would break the product.
-- **Capability-declared Context Provider** — because structured project workflows (e.g., a CI-integration provider that wants to mention the account it is targeting) sometimes legitimately need to surface a value. The capability flag makes this auditable.
+1. The consent UX is easily overlooked; users consent once and forget.
+2. A capability flag on the extension contract is self-reported; it does not prevent an extension from including secret material without declaring the flag.
+3. The audit surface for "what values actually reached the model" is weaker with a consent-gated path than with an unconditional ban.
+
+The result: if structured project workflows need to reference an account name or environment, they must do so through user-typed input (Path A) or through a resource reference that does not resolve to secret bytes.
+
+---
+
+## Worked examples
+
+Three concrete traces that illustrate where the ban applies and where it does not.
+
+### Example 1 — A tool that reads env never passes the resolved value into a follow-up LLM request
+
+A `db-query` tool declares `DB_PASSWORD` in its config schema. Its executor calls `host.env.get("DB_PASSWORD")`, opens a connection, runs the query, and returns the result rows.
+
+What the LLM sees in the next turn's tool result: the **rows** (or a summary of them). What the LLM never sees: the resolved password, the connection string with the password substituted, or any string containing the resolved value. The tool's executor must not include the resolved env value in the tool's output payload, in error messages, or in any field the assembler can reach. A test that asserts non-leakage greps the assembled request body for the value and fails on a hit.
+
+### Example 2 — A Context Provider that reads `settings.json` for its own config emits zero env-derived text
+
+A `repo-tree` Context Provider reads its own config from `settings.json` (e.g., `excludePatterns`, `maxDepth`). Its `provide(host)` returns a `prompt-fragment` describing the directory tree.
+
+What is allowed: the provider reads its own config to **decide what to do**. What is forbidden: the provider including env values, `settings.json` content, credentials, or secrets in the returned fragment's `content` field. Context Assembly enforces this — a fragment whose content matches an env-resolved value or a `settings.json` reachable string is rejected with `Validation/ContextContainsForbiddenSource`.
+
+### Example 3 — A bash tool's stdout must never include env substitutions
+
+A `bash` tool runs `echo "key is $API_KEY"`. The shell substitutes `$API_KEY` server-side. The tool's output payload is now a string containing the resolved key.
+
+This is a non-conformant emission: the tool returned a payload containing a known env-resolved value. The defense-in-depth backstop is logger redaction (the logger sees a `SuspectedSecretInLogStream` diagnostic and redacts the value), but the **primary fix** is on the bash tool: it must not let user-typed argv shape into a substituted env read whose result is then surfaced as tool output. A bash tool that needs to be safe scrubs known env names from its output stream before returning to the loop.
+
+The general rule: **a source-to-sink trace from `process.env` or `settings.json` to the assembled LLM request is a conformance-test failure.** No path is sanctioned. The only allowed env-in-prompt path is **explicit user input typed into the interactor**.
 
 ---
 
@@ -52,11 +84,31 @@ The decision to carve out **two** sanctioned paths rather than one is pragmatic:
 
 | Would-be path | v1 posture |
 |---|---|
+| Context Provider fragment includes an env value | Rejected at assembly: `Validation/ContextContainsForbiddenSource`. |
 | Hook inlines `process.env.API_KEY` into a transformed request | Non-conformant; hook contract does not grant this. |
-| Tool returns `{secret: envValue}` in its output | Non-conformant; tools must not blend env reads into outputs unless the tool explicitly advertises that behavior and the user has consented. |
+| Tool returns `{secret: envValue}` in its output | Non-conformant; tools must not blend env reads into outputs. |
 | Session manifest stores resolved secret values | Forbidden; the manifest stores **references**, never values. See [Session Manifest](../core/Session-Manifest). |
 | A "bulk read all env" Host API call | Does not exist. The [Env Provider](../core/Env-Provider) is name-scoped per extension. |
-| Logger writes the full environment to disk | Permitted only if the logger advertises un-redacted writes **and** is not the session's audit sink. Redaction is defense in depth — see below. |
+| Logger writes the full environment to disk | Permitted only if the logger advertises un-redacted writes **and** is not the session's audit sink. |
+| Capability-flagged env surfacing on a Context Provider contract | Field does not exist. The Q-6 resolution removed any such opt-in entirely. |
+| `allowSurfacingEnv` session config | Config field does not exist. The consent path was removed with the capability enum. |
+
+---
+
+## How env material can (and cannot) reach the LLM
+
+The hard ban is enforced by per-category Host-API scoping. Context Providers do not have `host.env.get()` at all; categories that do have it use the value for non-LLM-bound purposes.
+
+| Extension category | Has `host.env.get()`? | Allowed use of the value | Forbidden |
+|---|---|---|---|
+| Provider | yes | HTTP `Authorization` / `x-api-key` headers to the LLM backend. | Including the value in any emitted `ProviderStreamEvent`, error string, or audit payload. |
+| Tool | yes | Talking to a sub-system (DB, cloud API, subprocess env) on the LLM's behalf. | Returning raw env values as part of `result`, `stdout`, error messages, or any field the assembler can reach. |
+| MCP | yes | Passing credentials to the MCP server out of band. | Same as Tool. |
+| Logger | yes | Webhook secrets for the logger's own sink. | Writing env values into the audit / event sink. |
+| Context Provider | **no** | — (no env access at all) | — (the failure mode is structurally impossible). |
+| Hook | no on `COMPOSE_REQUEST` transform; yes for guards / observers that don't author content | Observe / guard. | Inject env values into the composed request body. |
+
+**Exactly one sanctioned env-in-prompt path: the user types the value into the input box.** Tool approval (Q-8) is permission to *invoke* a tool, not permission for that tool to leak env into its output. Examples 1 and 3 above are the conformance traces — a tool whose output contains a known env value fails the conformance test.
 
 ---
 
@@ -65,20 +117,8 @@ The decision to carve out **two** sanctioned paths rather than one is pragmatic:
 Log redaction is **not** the primary control. It is a backstop for the case where an extension unexpectedly emits secret-shaped content:
 
 - Loggers with `redactSecrets: true` apply default redaction (env names known to the env provider, obvious token shapes).
-- The primary duty is on the emitter: tools, hooks, and Context Providers must not produce secret content unless they advertise it.
+- The primary duty is on the emitter: extensions must not produce secret content.
 - A logger detecting what looks like a secret emits a `SuspectedSecretInLogStream` diagnostic so the emitter can be found.
-
----
-
-## The `allowSurfacingEnv` consent
-
-A Context Provider that declares `surfacesEnvValues: true` does not automatically get to surface values. Per session:
-
-1. Core asks the user once: "This provider may include env values in your LLM request. Allow for this session?"
-2. If declined, the provider's contributions that include env values are dropped (the provider's contract must return a safe fallback).
-3. If accepted, subsequent surfacings emit `PromptRendered` audit records with argument **references** — the rendered content is never inlined into audit records.
-
-This mirrors the pattern for `allowSurfacingSettings` and keeps the consent session-scoped so the user's answer does not bleed across days.
 
 ---
 
@@ -101,7 +141,13 @@ The user may paste a secret into an [Interaction Protocol](../core/Interaction-P
 - Does enter the LLM request if the SM / hook that received the answer uses it.
 - Is **not** inlined into the audit trail by default; the audit record references the request and the user's decision, not the answer content.
 
-A tool that needs a secret should prefer Path A (ask the user through the Interaction Protocol) over declaring a capability to surface env. User input is the least ambiguous consent signal.
+A tool that needs a secret should use Path A (ask the user through the Interaction Protocol). There is no extension-side path for env surfacing.
+
+---
+
+## MCP resource content
+
+MCP resource content flows via MCP trust (Q-10). It is not exempt from the hard ban: MCP resources that resolve to secret material must not be included in context fragments. The MCP trust model governs which remote resources may be fetched; it does not override the ban on secret material in the LLM request.
 
 ---
 
@@ -115,3 +161,14 @@ A tool that needs a secret should prefer Path A (ask the user through the Intera
 - [Prompt Registry](../core/Prompt-Registry)
 - [Audit Trail](../operations/Audit-Trail)
 - [Trust Model](Trust-Model)
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- Invariant: env / `settings.json` / credentials / secrets cannot enter the LLM request. Hard ban with **exactly one sanctioned path: the user types the value directly into the interactor**.
+- No capability flag, no Context Provider escape, no consent-gated session opt-in.
+- `Validation/ContextContainsForbiddenSource` is the assembly-time rejection for any fragment containing env / settings / credential / secret material.
+- Worked examples: db-query tool that reads env never returns the resolved value; Context Provider that reads its own config emits zero env-derived text; bash tool that lets `$VAR` substitution leak into stdout is non-conformant.

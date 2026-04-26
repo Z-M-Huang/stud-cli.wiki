@@ -168,7 +168,7 @@ Approval flow is identical to local tools — [Tool Approvals](../security/Tool-
 
 ## Prompt usage
 
-Commands and Context Providers use the [Prompt Registry](../core/Prompt-Registry) host API to look up and render MCP prompts. Capability flags on MCP prompts (e.g., `surfacesEnvValues`) follow the same rules as Context Provider prompts.
+Commands and Context Providers use the [Prompt Registry](../core/Prompt-Registry) host API to look up and render MCP prompts. The hard ban on env / `settings.json` / credentials / secrets applies to MCP-sourced prompts the same way it applies to Context Provider prompts — see [LLM Context Isolation](../security/LLM-Context-Isolation).
 
 ---
 

@@ -6,6 +6,8 @@ Terms come from [Glossary](../overview/Glossary): `loaded`, `active`, `attached`
 
 > `contractVersion`: **1.0.0**
 
+> **Q-9 resolution (2026-04-20):** The `UI` category carries `activeCardinality: 'unlimited'` on both the loaded and active axes. The interactor/subscriber distinction is expressed via the UI contract's `roles` array, not via the cardinality axis. `'one-attached'` is retained exclusively for the `StateMachine` category. `SessionStore` keeps `activeCardinality: 'one'` (exactly one active store per session invariant).
+
 ---
 
 ## The two axes
@@ -47,12 +49,11 @@ How many of the loaded extensions participate in session work at once.
 | Providers | unlimited | unlimited | Multiple providers usable in the same session (different protocols); one is "current" for composition but others remain available via `/model` / `/provider` |
 | Tools | unlimited | unlimited | Every loaded tool is callable; allowlist restricts only which proceed without prompt |
 | Hooks | unlimited | unlimited | All hooks attached to a stage participate in ordering-manifest order |
-| UI subscribers | unlimited | unlimited | Multiple UIs can reflect events |
-| UI interactor | unlimited loaded | **one active** | Only one answers Interaction Protocol requests |
+| UI | unlimited | **unlimited** | Both subscriber and interactor roles coexist under the UI category. The interactor/subscriber distinction is handled via the UI contract's `roles` array, not via the cardinality axis (Q-9). |
 | Loggers | unlimited | unlimited | Fan-out sinks |
-| State Machines | unlimited | **one attached** | See "Attached" below |
+| State Machines | unlimited | **one-attached** | See "Attached" below. `'one-attached'` is the sole use of this value in the cardinality model. |
 | Commands | unlimited | unlimited | Name collision resolved by scope layering |
-| Session Stores | unlimited loaded | **one active** | Cross-store resume is not supported |
+| Session Stores | unlimited | **one** | Cross-store resume is not supported |
 | Context Providers | unlimited | unlimited | Budgeted by [Context Assembly](../context/Context-Assembly) |
 
 ---
@@ -143,13 +144,18 @@ Other categories **require at least one loaded**:
 
 ---
 
-## Interplay with Validation Severity
+## Interplay with the validation pipeline
 
-`loaded = 0` for a category with default-critical selection policy fails validation. `loaded = 0` for optional-only categories warns. See [Validation Pipeline](Validation-Pipeline).
+Per Q-3, there is no per-extension validation severity. `loaded = 0` for a required-by-shape category (Providers, Session Store) is a hard validation failure with a clear diagnostic; the session does not start. `loaded = 0` for any other category is fine and the session continues. See [Validation Pipeline](Validation-Pipeline).
 
 ---
 
 ## Changelog
 
 ### 1.0.0 — initial
-- Cardinality and Activation spec as documented above. Two-axis model (`loaded` / `active`); selection sources and precedence; "zero loaded" rules per category.
+
+- Two-axis cardinality model (`loadedCardinality` / `activeCardinality`); selection sources and precedence; "zero loaded" rules per category.
+- `UI` category: both axes `unlimited` — multiple subscribers and multiple interactors may be active concurrently. Subscriber/interactor distinction lives on the UI contract's `roles` array, not on the cardinality axis.
+- `'one-attached'` reserved exclusively for the `StateMachine` category.
+- `SessionStore`: loaded `unlimited`, active `one` (exactly one active store per session invariant).
+- No per-extension `validationSeverity` field. Required-by-shape categories (Providers, SessionStore) hard-fail at zero loaded; everything else continues silently with the failed extension disabled.

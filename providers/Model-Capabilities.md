@@ -1,145 +1,81 @@
 # Model Capabilities
 
-The set of capabilities a model exposes — streaming, tool calling, structured output, multimodal inputs, context window size, reasoning / thinking. Capabilities drive [Capability Negotiation](../contracts/Capability-Negotiation) and are the basis for **fail-fast** `/model` and `/provider` switches.
+Model capabilities are declared per `(providerId, modelId)` and feed [Capability Negotiation](../contracts/Capability-Negotiation). The bundled provider extensions register their known model declarations at provider load time; third-party providers register theirs the same way.
 
 ---
 
-## The capability set
+## Authoritative seven-capability vector
 
-```mermaid
-classDiagram
-    class CapabilitySet {
-        streaming : bool
-        toolCalling : bool | strict
-        structuredOutput : bool
-        multimodalInputs : Set~string~
-        contextWindow : tokens
-        reasoning : bool
-        parallelToolCalls : bool
-        maxOutputTokens : tokens
-    }
-```
+Every model declaration carries a `ProviderCapabilityClaims` record (see [Providers contract](../contracts/Providers#contract-shape)):
 
-| Capability | Meaning |
+| Field              | Type                 | Meaning                                                                                 |
+| ------------------ | -------------------- | --------------------------------------------------------------------------------------- |
+| `streaming`        | `CapabilityLevel`    | Model can stream text deltas instead of only whole responses.                           |
+| `toolCalling`      | `CapabilityLevel`    | Model can emit structured tool-call requests core can parse.                            |
+| `structuredOutput` | `CapabilityLevel`    | Model can enforce JSON or another declared structured response shape.                   |
+| `multimodal`       | `CapabilityLevel`    | Model can consume non-text input parts such as images.                                  |
+| `reasoning`        | `CapabilityLevel`    | Model can emit thinking / reasoning deltas or summaries.                                |
+| `contextWindow`    | `number \| 'probed'` | Usable input-token window, or deferred discovery when unknown at load time.             |
+| `promptCaching`    | `CapabilityLevel`    | Provider/model supports prompt-cache semantics. Defaults to `probed` for detect-on-use. |
+
+`CapabilityLevel` is one of:
+
+| Level       | Semantics                                                      |
+| ----------- | -------------------------------------------------------------- |
+| `hard`      | Guaranteed by the provider for this model.                     |
+| `preferred` | Expected to be available but negotiates as degraded if absent. |
+| `probed`    | Unknown until first use or explicit runtime probe.             |
+| `absent`    | Not available for this model.                                  |
+
+---
+
+## Declaration convention
+
+Reference and third-party providers register their known model declarations at provider load time. Each declaration carries a `(providerId, modelId)` key and the seven capability claims above. Example: the Anthropic reference provider declares `claude-opus-4-7` with `streaming: hard`, `toolCalling: hard`, `structuredOutput: preferred`, `multimodal: preferred`, `reasoning: preferred`, `contextWindow: 200000`, `promptCaching: probed`.
+
+Consumers resolve a selected model by `(providerId, modelId)`. An unknown pair falls back to the conservative default vector documented in § [Defaults and probing](#defaults-and-probing).
+
+Declarations are process-local and immutable by key. If a provider declares the same `(providerId, modelId)` twice with different claims, the first declaration wins and core emits a `SuppressedError` observability event with reason `Validation/DuplicateModelDeclaration`.
+
+---
+
+## Defaults and probing
+
+When a model declaration is absent, core falls back to the conservative default vector:
+
+| Capability | Default |
 |---|---|
-| `streaming` | Model can stream tokens back (vs whole-response). |
-| `toolCalling` | `false` / `true` (best-effort) / `strict` (adapter guarantees tool-call adherence). |
-| `structuredOutput` | Model can enforce a JSON shape (function-call or native structured output). |
-| `multimodalInputs` | Set of MIME-family tags supported: `image`, `audio`, `video`, `pdf`, `text`. |
-| `contextWindow` | Maximum input tokens. |
-| `reasoning` | Emits a visible "thinking" / "reasoning" stream (Anthropic extended thinking, OpenAI reasoning summaries). |
-| `parallelToolCalls` | Model can propose multiple tool calls in a single response. |
-| `maxOutputTokens` | Maximum tokens in a single response. |
+| `streaming` | `hard` |
+| `toolCalling` | `probed` |
+| `structuredOutput` | `probed` |
+| `multimodal` | `probed` |
+| `reasoning` | `probed` |
+| `contextWindow` | `probed` |
+| `promptCaching` | `probed` |
 
-The set may grow across contract versions. See [Capability Negotiation](../contracts/Capability-Negotiation) and [Versioning and Compatibility](../contracts/Versioning-and-Compatibility).
-
----
-
-## Declared vs probed
-
-```mermaid
-flowchart LR
-    Decl[adapter declares<br/>CapabilitySet for model] --> Merge[merge with<br/>runtime probe]
-    Probe[runtime probe<br/>optional] --> Merge
-    Merge --> Session[session capability set]
-```
-
-- **Declared** — the adapter ships a capability map for each model it knows. Fast, offline.
-- **Probed** — at session start (or on `/model`), the adapter may test a capability (e.g., send a minimal tool-calling request). Correct, slower.
-
-Most bundled adapters declare capabilities. Probing is used when the provider is a proxy / compatibility layer whose backing model is not statically knowable.
+`promptCaching: probed` is intentional. Prompt caching is detect-on-use: compatible providers may silently accept cache markers, reject them, or expose cache benefits only on specific models. The default must not advertise prompt caching as `hard`, and it must not mark it `absent` before the adapter has attempted use.
 
 ---
 
 ## Session capability contract
 
-At session start, core computes the **session capability contract**:
+At session start, core computes the session capability contract from the attached State Machine, active Context Providers, active Hooks, security mode, and other runtime needs. It compares that contract with the active `(providerId, modelId)` declaration. `/model` and `/provider` switches re-run the same check.
 
-- Every capability declared as required by any extension (Providers, Context Providers, Hooks, SM, Commands, Tools).
-- Merged into a single contract.
-- Compared against the active provider's model capabilities.
-- Mismatch → session refuses to start with a capability diagnostic.
-
-Example:
-
-- Extension X requires `streaming: true`.
-- Extension Y requires `toolCalling: strict`.
-- Extension Z requires `contextWindow >= 128_000`.
-
-Session contract: `{ streaming: true, toolCalling: strict, contextWindow >= 128_000 }`.
-
-Active model with `{ streaming: true, toolCalling: true, contextWindow: 64_000 }` → mismatch on `contextWindow`. Session refuses.
-
----
-
-## Hot-switch fail-fast
-
-`/model` and `/provider` revalidate against the session contract:
-
-- Target model supports all contract capabilities → switch proceeds.
-- Target model missing one → command fails with explanation.
-
-No silent fallback. The user picks a different target or updates extensions to drop the dependency. See [Capability-Mismatch-Switch flow](../flows/Capability-Mismatch-Switch).
-
----
-
-## Levels of dependency
-
-Extensions declare capability needs at three levels:
-
-| Level | Semantics |
-|---|---|
-| `hard` | Required. Mismatch → session refuses / switch fails. |
-| `preferred` | Reduced functionality without; no hard failure. |
-| `probed` | Checked at runtime; may be discovered unsupported mid-session. |
-
-See [Capability Negotiation](../contracts/Capability-Negotiation).
-
----
-
-## Tool calling: `true` vs `strict`
-
-Tool calling has two tiers because tool-calling quality varies:
-
-- `true` — the model **can** emit tool calls in the expected syntax, but may hallucinate or drift.
-- `strict` — the adapter guarantees syntactic validity (e.g., via native constrained decoding or server-side validation).
-
-Workflows depending on tool-calling **determinism** should require `strict`.
+Mismatch handling belongs to [Capability Negotiation](../contracts/Capability-Negotiation): `hard` misses reject with `ProviderCapability/MissingCapability`; `preferred` misses warn; `probed` misses remain deferred until the feature is invoked.
 
 ---
 
 ## Context window subtleties
 
-- The declared `contextWindow` is a **token count**, not a character count.
-- Tokenization differs per provider; the adapter counts tokens using the vendor's tokenizer.
-- Per-provider quirks (reserved tokens for reasoning, etc.) are deducted from the usable window by the adapter.
-
-Context budgeting in [Context Assembly](../context/Context-Assembly) uses the **usable** window, not the nominal one.
+- `contextWindow` is a token count, not a character count.
+- Tokenization differs per provider; adapters should declare the usable window after provider-specific reservations.
+- When unknown, declare `contextWindow: 'probed'` and let context budgeting treat the window as deferred.
 
 ---
 
-## Multimodal
+## Capability drift
 
-Inputs are tagged by MIME family. An extension contributing a PDF to context declares `pdf` in its needed `multimodalInputs`. Session refuses to start with a text-only model if PDF is hard-required.
-
-Output modality is assumed text in v1. Audio / image / video output is out of scope.
-
----
-
-## Capability drift (MCP, remote)
-
-Remote providers and MCP servers can change capabilities between sessions:
-
-- A provider upgrade may add or remove features.
-- An MCP server re-handshake may advertise different tools / prompts / resources.
-
-Core emits `CapabilityMismatch` events when drift is detected mid-session. SM / hooks can react; core does not auto-correct. See [State Machines](../contracts/State-Machines), [Determinism and Ordering](../runtime/Determinism-and-Ordering).
-
----
-
-## Recording capabilities in the manifest
-
-The [Session Manifest](../core/Session-Manifest) records the session capability contract and the active provider's model capabilities at session start. Reload appends a new revision with the updated pair. Resume validates the contract against the persisted entry — any mismatch is a resume error.
+Remote providers and compatibility proxies can change capabilities between sessions. Capability probes are run at session start every time and **not persisted** in the slim [session manifest](../core/Session-Manifest); a later session repeats the negotiation against current claims. Mismatch diagnostics surface via `Validation/CapabilityProbeMismatch` events. Core does not silently pick a fallback model.
 
 ---
 
@@ -151,5 +87,4 @@ The [Session Manifest](../core/Session-Manifest) records the session capability 
 - [Anthropic](Anthropic)
 - [OpenAI-Compatible](OpenAI-Compatible)
 - [Gemini](Gemini)
-- [Session Manifest](../core/Session-Manifest)
 - [Capability-Mismatch-Switch flow](../flows/Capability-Mismatch-Switch)

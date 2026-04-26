@@ -5,6 +5,8 @@ Every extension category has a typed, versioned contract. This page is the **met
 Per-category contracts (Providers, Tools, Hooks, UI, Loggers, State Machines, Commands, Session Stores, Context Providers) conform to this pattern. Each category's page documents its category-specific shape on top.
 
 > **Meta-contract guidance.** This page describes the shared meta-shape that every category contract conforms to. It is not itself a per-category contract and carries no independent `contractVersion`. Breaking changes to the meta-shape are recorded on the affected category contracts' changelogs; each per-category contract owns its own `contractVersion`.
+>
+> **Pre-release: contracts remain at `1.0.0`.** Iterations live in the existing changelog entry, not new SemVer entries. The first `2.0.0` bump occurs only after the first public release.
 
 ---
 
@@ -21,7 +23,6 @@ classDiagram
         loadedCardinality : Cardinality
         activeCardinality : Cardinality
         stateSlot : StateSlotShape | none
-        validationSeverity : critical | optional
         discoveryRules : DiscoveryRules
         reloadBehavior : ReloadBehavior
     }
@@ -34,7 +35,7 @@ classDiagram
     ExtensionContract~T~ --> LifecycleFns
 ```
 
-Every field is normative. An extension whose contract omits a field, or mis-specifies its type, fails [validation](Validation-Pipeline).
+Every field is normative (ten fields; the per-extension severity field was removed in Q-3). An extension whose contract omits a field, or mis-specifies its type, fails [validation](Validation-Pipeline).
 
 ---
 
@@ -79,9 +80,9 @@ How many extensions of this kind may load simultaneously in a session.
 
 How many of the loaded extensions may be active at once.
 
-- `unlimited` — everything loaded can be active (Providers, Tools, Hooks, Loggers, Commands, Context Providers, UI subscribers).
-- `one` — only one active at a time (UI interactor, Session Store).
-- `one-attached` — only one attached at a time (State Machines).
+- `unlimited` — everything loaded can be active (Providers, Tools, Hooks, Loggers, Commands, Context Providers, UI — both subscriber and interactor roles coexist; see Q-9 in [Cardinality and Activation](Cardinality-and-Activation)).
+- `one` — only one active at a time (Session Store).
+- `one-attached` — only one attached at a time (State Machines; sole use of this value).
 
 See [Cardinality and Activation](Cardinality-and-Activation) for the precise definitions of `active` vs `attached`.
 
@@ -90,15 +91,6 @@ See [Cardinality and Activation](Cardinality-and-Activation) for the precise def
 Optional per-extension state persisted by the active [Session Store](Session-Store) alongside the [session manifest](../core/Session-Manifest) — the manifest records only slot metadata (see [Session Manifest § Shape](../core/Session-Manifest#shape)); the payload itself lives in a separate persistence surface owned by the store. Contract-declared shape; core serializes and restores it. Extensions read/write via `host.session.stateSlot(extId)`. See [Extension State](Extension-State).
 
 An extension without a state slot is entirely stateless across resumes. An extension with a state slot declares serialization shape and a version for drift handling.
-
-### `validationSeverity`
-
-`critical` or `optional`. Determines what happens on validation failure:
-
-- `critical` → load-time failure is hard-fail. Session cannot start without this extension if it is configured.
-- `optional` → load-time failure is warn-and-skip. Session starts without the extension.
-
-Default per category is set by the category's contract page. Config can override per-extension within the category's allowed range.
 
 ### `discoveryRules`
 
@@ -121,14 +113,15 @@ Every per-category contract page in `contracts/` should include, in order:
 5. **Config schema** — the shape of the extension's config.
 6. **Cardinality** — loaded and active, with rationale.
 7. **State slot** — shape and drift behavior, or "none".
-8. **Validation severity** — default and per-config overrides.
-9. **Discovery path** — where extensions of this kind are found.
-10. **Ordering rules** — for ordered categories (Hooks).
-11. **Reload behavior** — in-turn / between-turns / never, with rationale.
-12. **Interaction with core** — which core surfaces the extension reaches (Host API services, registries, etc.).
-13. **Security notes** — what must be true for a conforming extension.
+8. **Discovery path** — where extensions of this kind are found.
+9. **Ordering rules** — for ordered categories (Hooks).
+10. **Reload behavior** — in-turn / between-turns / never, with rationale.
+11. **Interaction with core** — which core surfaces the extension reaches (Host API services, registries, etc.).
+12. **Security notes** — what must be true for a conforming extension.
 
 Reference pages in `reference-extensions/` must not redefine any of these fields. They link to the contract page.
+
+> Failure-handling note. Per Q-3 there is no per-extension severity field. Any extension that fails validation is **disabled** (omitted from the loaded set); the session continues. The TUI startup surface aggregates failures into a navigable counter (`N warnings, M errors`). See [Validation Pipeline](Validation-Pipeline).
 
 ---
 
@@ -157,3 +150,14 @@ Per-category contract pages:
 | 7 | Commands | [Commands](Commands) |
 | 8 | Session Stores | [Session Store](Session-Store) |
 | 9 | Context Providers | [Context Providers](Context-Providers) |
+
+---
+
+## Changelog
+
+The meta-shape page itself is unversioned. This changelog records meta-shape changes whose `contractVersion` bumps land on the affected per-category contract pages.
+
+### Per-extension severity field removed
+
+- Dropped the per-extension severity field from the meta-shape. The eleven-field shape becomes ten.
+- Failure handling: any extension failing validation is disabled rather than session-fatal; the session continues. See [Validation Pipeline](Validation-Pipeline).

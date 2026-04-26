@@ -1,5 +1,7 @@
 # Versioning and Compatibility
 
+**contractVersion: 1.0.0**
+
 Contracts are versioned. Core is versioned. Extensions declare what they need. This page specifies how the three interact.
 
 ---
@@ -47,6 +49,22 @@ Both core and contracts follow strict semver.
 Adding new hook points, new model capabilities, new MCP surface types — all minor.
 
 Removing anything — always major.
+
+---
+
+## Breaking-change classes
+
+The following five structural change kinds are recognised on a changelog entry and govern the minimum SemVer bump:
+
+| Class | Minimum bump required | Description |
+|---|---|---|
+| `added-required-field` | **Minor** | A new required field was added to the contract or config schema; existing extensions must provide it. |
+| `removed-field` | **Major** | A previously present field was removed; existing extensions that read it will misbehave. |
+| `narrowed-field-type` | **Major** | A field's accepted value set was narrowed (e.g., `string` → enum); previously valid values may now fail. |
+| `changed-error-class` | **Major** | The class of an error that was previously thrown changed; callers matching on class will break. |
+| `changed-cardinality` | **Major** | The `loadedCardinality` or `activeCardinality` field changed; the registry enforces the new limit. |
+
+A `breaking: []` entry signals a pure additive or bug-fix release; any bump level (patch, minor, or major) is acceptable.
 
 ---
 
@@ -101,6 +119,29 @@ Breaking-change entries append a `### 2.0.0` heading with a migration subsection
 
 ---
 
+## Drift between code and wiki
+
+CI compares the contract shape declared in code to the `contractVersion` and changelog declared on the matching wiki page (see [Wiki-as-Spec](../meta/Wiki-as-Spec)). Each version-meta block carries:
+
+| Field | Purpose |
+|---|---|
+| `name` | The category contract name (e.g., `Tools`). |
+| `contractVersion` | SemVer string — must match the wiki page's `contractVersion`. |
+| `changelog` | Ordered list of changelog entries. |
+
+Each changelog entry carries:
+
+| Field | Purpose |
+|---|---|
+| `fromVersion` / `toVersion` | The version pair the entry describes. |
+| `breaking` | Zero or more [breaking-change classes](#breaking-change-classes). An empty list means the entry is additive or a bug fix. |
+| `notes` | Free-text description of the change. |
+| `affectedExtensions` | Optional. Names of existing extensions known to require migration; surfaced in the PR review. |
+
+A divergence between the code-side block and the wiki page without a matching `contractVersion` bump fails CI with a diff-style report.
+
+---
+
 ## Deprecation and migration
 
 See the full [Deprecation Policy](Deprecation-Policy). Short version:
@@ -145,3 +186,18 @@ Major bumps are load-bearing events. Before cutting one, the maintainers should 
 - A release note explaining the break and the fix.
 
 The [Deprecation Policy](Deprecation-Policy) is the full procedure.
+
+---
+
+## Changelog
+
+### 1.0.0 — 2026-04-20
+
+Initial versioning-and-compatibility contract page. Establishes:
+
+- The five `BreakingChangeClass` values and their minimum bump requirements.
+- The `ContractVersionMeta` and `ChangelogEntry` data shapes consumed by the CI drift-check script.
+- Core ships SemVer-bump and range-satisfaction helpers used by the CI drift check; their behaviour is specified by [the breaking-change classes](#breaking-change-classes) above.
+- The `contractVersion: 1.0.0` baseline for this wiki page.
+
+No prior version; no affected extensions.

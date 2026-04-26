@@ -55,7 +55,7 @@ flowchart LR
 | DbQuery | — | ✓ | — | DbQuery (global) | `global` |
 | RepoLint | — | — | ✓ | RepoLint (project) | `project` |
 
-**Total loaded:** 9 tools. **Overrides:** 1 (Bash). The session manifest records the origin layer for each.
+**Total loaded:** 9 tools. **Overrides:** 1 (Bash). Origin layer for each is surfaced via [Extension Discovery](../runtime/Extension-Discovery), `/tools`, and the event stream — it is **not** persisted in the slim [session manifest](../core/Session-Manifest).
 
 See [Configuration Scopes](../runtime/Configuration-Scopes), [Session Manifest](../core/Session-Manifest).
 
@@ -73,7 +73,7 @@ See [Extension Discovery](../runtime/Extension-Discovery).
 
 ## Disable
 
-Any layer can **disable** a name from a lower layer by declaring it in its disable list. A project can disable `NotionFetch` so the session runs without it even though the user's global config installed it. The manifest records the disable with its origin layer.
+Any layer can **disable** a name from a lower layer by declaring it in its disable list. A project can disable `NotionFetch` so the session runs without it even though the user's global config installed it. The disable is surfaced via Extension Discovery and an `ExtensionDisabled` audit event with the origin layer; it is not persisted in the slim manifest.
 
 ---
 
@@ -85,9 +85,9 @@ Repeated because readers may land cold: **Project trust is required on first ent
 
 ---
 
-## Manifest record
+## Where the resolved set is visible
 
-The resolved set and per-extension origin are written into the session manifest at session start. A reload appends a new manifest revision (see [Session Manifest](../core/Session-Manifest), [Extension Reloading](../runtime/Extension-Reloading)).
+The resolved set and per-extension origin are surfaced by [Extension Discovery](../runtime/Extension-Discovery), `/tools` / `/providers` / `/health`, and the event stream (`ExtensionsLoaded` at session start, `ExtensionsReloaded` on reload). They are **not** written into the slim [session manifest](../core/Session-Manifest); a reload bumps the session-internal `revisionId` so subsequent events thread to the new configuration. See [Extension Reloading](../runtime/Extension-Reloading).
 
 ---
 

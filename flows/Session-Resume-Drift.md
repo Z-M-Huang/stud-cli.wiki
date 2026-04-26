@@ -1,16 +1,16 @@
-# Session Resume + Critical Drift
+# Session Resume + Drift
 
-A resume that loads a manifest referencing an extension version that no longer satisfies the current contract. The drift diagnostic fires at critical severity; the resume fails.
+> `contractVersion`: **1.0.0**
+
+A resume may encounter extension drift: extensions that were present when the session was persisted may now be missing, replaced, or failing. In v1, the governing rule is simple: **if core conversation continuation still works, resume continues and drifted extensions are silently absent.**
 
 ---
 
 ## Setup
 
-- Session `S` was persisted weeks ago against extension `E` at `contractVersion 1.0.0`.
-- Since then, `E` was replaced by a newer version declaring `contractVersion 2.0.0` with a breaking change.
-- The user runs `stud-cli --resume S`.
-
-See [Versioning and Compatibility](../contracts/Versioning-and-Compatibility) for the drift classification.
+- Session `S` was previously persisted.
+- The user runs `stud-cli --continue`.
+- One or more extensions referenced by the previous runtime are now missing, incompatible, or fail on activation.
 
 ---
 
@@ -19,115 +19,82 @@ See [Versioning and Compatibility](../contracts/Versioning-and-Compatibility) fo
 ```mermaid
 sequenceDiagram
     autonumber
-    participant CLI as "stud-cli --resume S"
-    participant Core as core
+    participant CLI as "stud-cli --continue"
+    participant Core
     participant Store as Session Store
-    participant Valid as validation
-    participant User
+    participant Ext as drifting extension
 
-    CLI->>Store: "load manifest(S)"
-    Store-->>CLI: manifest with E @ 1.0.0 slot
-    CLI->>Core: init extensions
-    Core->>Core: discover installed E → 2.0.0
-    Core->>Valid: check drift<br/>manifest E 1.0.0 vs installed 2.0.0
-    Valid-->>Core: "drift class: breaking<br/>severity: critical"
-    Core->>User: diagnostic<br/>ManifestExtensionDriftCritical
-    Core-->>CLI: resume failed<br/>exit code 5
-    CLI-->>User: cannot resume; see diagnostic
+    CLI->>Store: load latest persisted session
+    Store-->>Core: manifest + messages + state refs
+    Core->>Core: restore messages + mode + projectRoot
+    Core->>Ext: init / activate / attach
+    Ext-->>Core: missing or failure
+    Core->>Core: mark extension silently absent
+    Core-->>CLI: resume succeeds
 ```
 
 ---
 
-## Diagnostic content
+## Normative rule (Q-2)
 
-The diagnostic names:
+Missing or failing extensions on resume are silently absent (warn-and-continue). That includes:
 
-| Field | Example |
-|---|---|
-| `extensionId` | `ExampleExt`. |
-| `manifestVersion` | `1.0.0`. |
-| `installedVersion` | `2.0.0`. |
-| `driftClass` | `breaking`. |
-| `breakingChanges[]` | Summary strings pulled from the contract's changelog. |
-| `suggestion` | "Install ExampleExt 1.0.0 or start a new session." |
+- Missing optional tools, hooks, context providers, loggers, or other non-core extensions.
+- Extensions that throw during init/activate while replaying a resume.
+- The attached SM itself, if it can no longer be found.
+- An attached SM that is found but fails during `attach`.
 
-See [Error Model](../core/Error-Model) for the typed error class.
+What must still succeed:
 
----
+- Restoring message history.
+- Restoring the persisted mode.
+- Restoring the persisted project root.
+- Continuing the conversation from the restored state.
 
-## Why critical drift fails rather than warns
+### SM `smState` shape drift is the SM author's responsibility
 
-Resumes depend on the state slot being shaped for the contract that wrote it. A breaking version change means the slot may no longer be readable. Silent coercion would risk:
+The persisted `smState` slot may carry a shape from an older SM version. **SM backward compatibility across `smState` shape drift is the SM author's responsibility, not core's.** Core delivers the slot to the SM unmodified; the SM decides whether to:
 
-- Loading stale data into a contract that does not expect it.
-- Executing an SM stage whose state-slot shape has changed.
-- Triggering a runtime error deep in a turn, far from the resume point.
+- Migrate the shape forward and continue.
+- Reject the slot (fail `attach`) — in which case the SM is silently absent and the conversation continues without it.
+- Best-effort reconstruct from a partial slot.
 
-Failing at resume is the safe call. See [Persistence and Recovery § Failure classes](../core/Persistence-and-Recovery#failure-classes).
-
----
-
-## Non-critical drift paths
-
-Not all drifts fail. For comparison:
-
-| Drift class | Severity | Resume outcome |
-|---|---|---|
-| `identical` | None | Resume proceeds. |
-| `minor` (additive) | None | Resume proceeds; new fields default. |
-| `major` within the same major version boundary | Warning | Resume proceeds; diagnostic recorded. |
-| `breaking` (cross-major, incompatible schema) | **Critical** | Resume fails; exit code 5. |
-
-The critical threshold is set per contract in [Versioning and Compatibility § Severity classification](../contracts/Versioning-and-Compatibility).
+Core does not interpret `smState` shape; a shape mismatch reported by the SM does not abort resume of the conversation — it aborts only the SM's own continuation. The SM author chooses the migration / rejection / partial-reconstruct policy and signals it via the SM's `attach` outcome.
 
 ---
 
-## Remediation arcs
+## What still fails resume
 
-The user has three options:
+Resume still fails when the persisted core cannot be trusted or decoded:
 
-1. **Install the old version** of the extension. stud-cli does not manage versions automatically; the user reverts per [Extension Installation](../runtime/Extension-Installation). After the revert, the resume succeeds.
-2. **Start a new session.** The old session's state is preserved in the store; it is simply not resumable under the new extension. The state is recoverable by reverting later.
-3. **Remove the offending extension.** If the extension is `optional` (see [Cardinality and Activation](../contracts/Cardinality-and-Activation)), removing it makes the resume proceed with the extension inactive. If it is `critical` for the workflow, this option does not apply.
+- The active Session Store is not the store that wrote the session — `Session.ResumeMismatch` (invariant #4).
+- The snapshot or manifest is unreadable/corrupt.
+- Required persisted core fields are missing.
 
----
-
-## Session Store does not auto-repair
-
-The Session Store never coerces state slots to a new shape. Migration is explicitly **out of scope** for v1 resume — see [Persistence and Recovery § Cross-store resume is not supported](../core/Persistence-and-Recovery#cross-store-resume-is-not-supported) (and, by extension, cross-version resume is also not supported except through user action).
+Those are persistence failures, not extension-drift failures. Cross-store mismatch is the only hard guard that runs before the manifest load.
 
 ---
 
-## Exit code
+## Why silence is intentional
 
-The process exits with code **5** per [Platform Integration § Exit codes](../runtime/Platform-Integration#exit-codes). A scripting harness distinguishes this from:
-
-- `3` — trust refused.
-- `4` — no interactor.
-- `2` — validation failure at session start unrelated to resume.
-
-Exit-code-5 means "session existed, manifest loaded, could not continue."
-
----
-
-## Audit
-
-| Event | When |
-|---|---|
-| `ResumeAttempted` | Session id accepted; manifest loaded. |
-| `ManifestExtensionDriftCritical` | Breaking drift identified. |
-| `ResumeFailed` | Exit code emitted. |
-
-The audit records stay in the Session Store for the failed session. A subsequent successful resume (after remediation) emits `ResumeSucceeded` and proceeds.
+The goal of `--continue` is continuity first. A session with missing optional extensions is more useful than a session that refuses to reopen even though its message history is intact. Silence here means no hard stop on the core path; diagnostics may still be recorded for audit or debugging.
 
 ---
 
 ## Related pages
 
-- [Persistence and Recovery](../core/Persistence-and-Recovery)
-- [Session Manifest](../core/Session-Manifest)
-- [Versioning and Compatibility](../contracts/Versioning-and-Compatibility)
-- [Error Model](../core/Error-Model)
-- [Extension Installation](../runtime/Extension-Installation)
-- [Platform Integration § Exit codes](../runtime/Platform-Integration#exit-codes)
 - [Session Resume](Session-Resume)
+- [Session Manifest](../core/Session-Manifest)
+- [Persistence and Recovery](../core/Persistence-and-Recovery)
+- [Session Lifecycle](../core/Session-Lifecycle)
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- Drift-handling rule: missing or failing extensions on resume are silently absent; the persisted core (`messages`, `smState`, `mode`, `projectRoot`) must still load.
+- SM `smState` shape drift is the SM author's responsibility: core delivers the slot unmodified; SM decides migrate / reject / partial-reconstruct; a shape mismatch aborts only the SM's own continuation, not the conversation.
+- Cross-store mismatch (`Session.ResumeMismatch`) is the sole hard guard that runs before manifest load.
+- Warn-and-continue for all other extension drift (missing optional extensions, failed init/activate, missing or failing attached SM).
