@@ -72,7 +72,7 @@ The protocol is typed. Core and the interactor share a fixed schema.
 
 | Kind | Prompts for | Blocks stage | Notes |
 |---|---|---|---|
-| `Ask` | Free-form text from user | Yes | Used by the `Ask-User` [reference tool](Ask-User) |
+| `Ask` | Free-form text from user | Yes | Used by the `ask-user` tool — see [Bundled Tools](Bundled-Tools) |
 | `Approve` | Tool-call approval | Yes | Per-call; serialized in parallel batches |
 | `Select` | Choice from a list | Yes | Used by commands that require disambiguation |
 | `Auth.DeviceCode` | Auth flow completion | Yes | Provider or MCP server auth |

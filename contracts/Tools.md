@@ -10,7 +10,7 @@ Tool extensions are **callable units** the LLM can invoke: read a file, run a sh
 
 Tools are the work plane. The LLM decides to call a tool; core (under state-machine and security-mode precedence) authorizes and executes it; the result flows back to the LLM.
 
-Tools are extensions because the useful set is open-ended and user-specific. Bundled tools cover common cases (Bash, Edit, Read, Write, Glob, Grep, Ask-User, Web-Fetch, Web-Search, Http-Request, Diff); third parties add their own. Remote tools arrive through MCP and route into the same contract.
+Tools are extensions because the useful set is open-ended and user-specific. The default tool set is sourced from the [agentool](https://github.com/Z-M-Huang/agentool) package and registered as bundled at boot — see [Bundled Tools](Bundled-Tools) for the list. Third parties add their own at the global or project layer. Remote tools arrive through MCP and route into the same contract.
 
 ---
 
@@ -72,7 +72,7 @@ Remote tools are declared by the MCP client at registration time; extension auth
 
 ## Configuration schema
 
-A tool contract's `configSchema` is **tool-specific**. Bundled tools document their options in [reference-extensions/tools/](Catalog). Every tool config schema, however, must accept at minimum:
+A tool contract's `configSchema` is **tool-specific**. Bundled tools' options are defined by [agentool](https://github.com/Z-M-Huang/agentool); see [Bundled Tools](Bundled-Tools). Every tool config schema, however, must accept at minimum:
 
 | Field | Meaning |
 |---|---|
@@ -209,7 +209,7 @@ A tool never reads another tool's state slot, another extension's config, or env
 - [MCP](MCP)
 - [Tool Call Cycle flow](Tool-Call-Cycle)
 - [Parallel Tool Approvals flow](Parallel-Tool-Approvals)
-- Bundled tools: see [Catalog](Catalog).
+- Bundled tools: see [Bundled Tools](Bundled-Tools).
 
 ---
 

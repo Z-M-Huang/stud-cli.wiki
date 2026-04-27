@@ -44,6 +44,9 @@ Currently participating in session work. For unordered categories (Providers, To
 ### stud-cli
 A minimalist coding-assistant CLI built on Vercel's `ai-sdk`. Core is a small plugin-host runtime; every capability is an extension.
 
+### agentool
+A sibling package by the stud-cli authors that ships AI-agent tools (and a `compactMessages` summarization function) as standalone Vercel AI SDK modules. stud-cli imports agentool's non-`task-*` tools at boot and registers them as bundled — see [Bundled Tools](Bundled-Tools). Compaction is wired through agentool's `compactMessages` function, called by the message loop on threshold and by the in-tree [Context-Compaction](Context-Compaction) tool on explicit trigger.
+
 ### core
 The stud-cli kernel. Owns the message loop, event bus, interaction protocol, session format, context assembly, prompt/resource registries, env provider, host API, extension lifecycle, configuration scopes, security modes, MCP client, observability primitives, and the discovery/validation pipeline. Not pluggable. See [Extensibility Boundary](Extensibility-Boundary).
 

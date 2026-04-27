@@ -101,13 +101,8 @@
 
 ### Reference extensions
 **Tools**
-- [Catalog](Catalog)
-- [Bash](Bash)
-- [Edit](Edit)
-- [Ask-User](Ask-User)
+- [Bundled Tools](Bundled-Tools)
 - [Context-Compaction](Context-Compaction)
-- [Web-Fetch](Web-Fetch)
-- [Simple-Tools](Simple-Tools)
 
 **UI**
 - [Default TUI](Default-TUI)

@@ -44,7 +44,7 @@ After this you should be able to answer: *What does stud-cli do that existing to
    - [Context Providers](Context-Providers)
 9. [Versioning and Compatibility](Versioning-and-Compatibility) — how your contract version interacts with core versions.
 10. [Conformance and Testing](Conformance-and-Testing) — what contract tests you should run.
-11. A matching **reference extension**, when available, under [reference-extensions/](Catalog).
+11. A matching **reference extension**, when available, under `reference-extensions/`.
 
 Before shipping, also read anything under `security/` that applies to your category — especially [Secrets Hygiene](Secrets-Hygiene) if you touch env or config, and [LLM Context Isolation](LLM-Context-Isolation) if you contribute to context.
 
