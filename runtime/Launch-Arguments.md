@@ -12,7 +12,7 @@ Flags listed below are referenced across the wiki. Anything not listed here does
 
 ## Fixed launch surface
 
-The accepted launch flags are exactly six:
+The accepted launch flags are exactly seven:
 
 - `--continue`
 - `--headless`
@@ -20,6 +20,7 @@ The accepted launch flags are exactly six:
 - `--mode <ask|yolo|allowlist>`
 - `--sm <id>`
 - `--help`
+- `--version`
 
 Unknown flags fail validation and print usage. No other startup flags are accepted in v1.
 
@@ -91,6 +92,14 @@ Prints usage and exits.
 |---|---|
 | Example | `stud --help` |
 
+### `--version`
+
+Prints the current package version and exits.
+
+| | |
+|---|---|
+| Example | `stud --version` |
+
 ---
 
 ## Flags not accepted
@@ -110,7 +119,6 @@ The wiki deliberately rejects the following as out-of-scope for v1:
 | `--scope <bundled\|global\|project>` | No scope-limiting launch flag in v1. |
 | `--no-trust-prompt` | No dedicated launch flag in the fixed v1 surface. |
 | `--trust-once` | No dedicated launch flag in the fixed v1 surface. |
-| `--version` | Out of v1 launch surface; version is surfaced via `/health` rather than a launch flag. |
 | `--no-color` / `--color` | Use `NO_COLOR` env var per [Platform Integration § Terminal integration](Platform-Integration#terminal-integration). |
 | `--install <package>` | No registry-based install in v1. See [Extension Installation](Extension-Installation). |
 | `--offline` | stud-cli is online-only. See [Network Policy](Network-Policy). |
@@ -139,7 +147,7 @@ The launch parser is pure. The shell wrapper acts on the parsed result and, for 
 
 ### 1.0.0 — initial
 
-- Fixed six-flag launch surface: `--continue`, `--headless`, `--yolo`, `--mode <ask|yolo|allowlist>`, `--sm <id>`, `--help`. Anything else (including `--project-root`, `--api-key`, `--provider`, `--model`) is rejected with usage.
+- Fixed seven-flag launch surface: `--continue`, `--headless`, `--yolo`, `--mode <ask|yolo|allowlist>`, `--sm <id>`, `--help`, `--version`. Anything else (including `--project-root`, `--api-key`, `--provider`, `--model`) is rejected with usage.
 - `--continue` resumes the latest persisted session.
 - `--headless` halts on any Interaction Protocol request (emit-and-halt rule, see [Headless and Interactor](Headless-and-Interactor)).
 - `--yolo` is the headless escape valve and the interactive tool-approval skip; never flips the session-fixed mode.
