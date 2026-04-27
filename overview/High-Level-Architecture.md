@@ -90,10 +90,10 @@ No extension ever talks to core except through its contract. No extension ever t
 
 | Actor | Reached through | Why that category |
 |---|---|---|
-| **User** | [UI](../contracts/UI) via [Interaction Protocol](../core/Interaction-Protocol); [Commands](../contracts/Commands) via command bus | Core owns the protocol; the UI extension is the user's presence in that protocol |
-| **LLM backend** | [Providers](../contracts/Providers) | Protocol-keyed adapters; core never speaks an LLM wire format directly |
-| **Filesystem** | [Session Stores](../contracts/Session-Store) for session persistence; [Tools](../contracts/Tools) for work-plane file edits | Session format is core; storage medium is pluggable |
-| **MCP server** | [MCP client](../integrations/MCP) (core) → [Tools](../contracts/Tools) + [Prompt Registry](../core/Prompt-Registry) + [Resource Registry](../core/Resource-Registry) | MCP has three distinct surface types; each routes to its appropriate core destination |
+| **User** | [UI](UI) via [Interaction Protocol](Interaction-Protocol); [Commands](Commands) via command bus | Core owns the protocol; the UI extension is the user's presence in that protocol |
+| **LLM backend** | [Providers](Providers) | Protocol-keyed adapters; core never speaks an LLM wire format directly |
+| **Filesystem** | [Session Stores](Session-Store) for session persistence; [Tools](Tools) for work-plane file edits | Session format is core; storage medium is pluggable |
+| **MCP server** | [MCP client](MCP) (core) → [Tools](Tools) + [Prompt Registry](Prompt-Registry) + [Resource Registry](Resource-Registry) | MCP has three distinct surface types; each routes to its appropriate core destination |
 
 ---
 
@@ -124,14 +124,14 @@ flowchart LR
 
 **Events are projection.** They describe what happened; no control flow rides them.
 
-**Interactions are authoritative.** Core blocks on the interactor's answer when the interaction protocol demands one (for example, a tool-call approval prompt). See [Event Bus](../core/Event-Bus) and [Interaction Protocol](../core/Interaction-Protocol).
+**Interactions are authoritative.** Core blocks on the interactor's answer when the interaction protocol demands one (for example, a tool-call approval prompt). See [Event Bus](Event-Bus) and [Interaction Protocol](Interaction-Protocol).
 
 The same UI extension typically plays both roles, but the two are different contract slots:
 
 - **Many UI subscribers** can coexist.
 - **One active UI interactor** per session.
 
-See [UI contract](../contracts/UI) and [Headless and Interactor](../runtime/Headless-and-Interactor).
+See [UI contract](UI) and [Headless and Interactor](Headless-and-Interactor).
 
 ---
 
@@ -151,10 +151,10 @@ flowchart LR
 
 - Later layers **override or disable** earlier ones by name.
 - Unordered categories resolve by later-layer-wins.
-- Ordered categories concatenate with an [ordering manifest](../runtime/Extension-Discovery) that can rewrite the full order and emit a warning event.
-- The [session manifest](../core/Session-Manifest) records the origin layer of every loaded extension.
+- Ordered categories concatenate with an [ordering manifest](Extension-Discovery) that can rewrite the full order and emit a warning event.
+- The [session manifest](Session-Manifest) records the origin layer of every loaded extension.
 
-See [Configuration Scopes](../runtime/Configuration-Scopes), [Project Trust](../security/Project-Trust), and [Project Root](../runtime/Project-Root).
+See [Configuration Scopes](Configuration-Scopes), [Project Trust](Project-Trust), and [Project Root](Project-Root).
 
 ---
 
@@ -184,7 +184,7 @@ Key invariants visible here:
 - Parallel tool-call approvals are serialized through one interactor.
 - Mode is **session-fixed** — no runtime switch.
 
-See [Security Modes](../security/Security-Modes), [Tool Approvals](../security/Tool-Approvals), and [State Machines contract](../contracts/State-Machines).
+See [Security Modes](Security-Modes), [Tool Approvals](Tool-Approvals), and [State Machines contract](State-Machines).
 
 ---
 
@@ -237,13 +237,13 @@ sequenceDiagram
     UI->>User: renders output
 ```
 
-This sequence is the skeleton. Hooks attach at every stage; an SM would gate stages and the tool call; a Context Provider would feed the assembled request; a Session Store would persist at well-defined points. Those variations are covered in [flows/](../flows/Default-Chat).
+This sequence is the skeleton. Hooks attach at every stage; an SM would gate stages and the tool call; a Context Provider would feed the assembled request; a Session Store would persist at well-defined points. Those variations are covered in [flows/](Default-Chat).
 
 ---
 
 ## Where to go next
 
-- Readers new to stud-cli: **[Reading Paths](../meta/Reading-Paths)**.
-- Readers writing an extension: **[Contract Pattern](../contracts/Contract-Pattern)** and the category's contract.
-- Readers reviewing for security: **[Trust Model](../security/Trust-Model)** and the `security/` directory.
-- Readers wiring deterministic workflows: **[State Machines contract](../contracts/State-Machines)** and **[State Machine Workflow flow](../flows/State-Machine-Workflow)**.
+- Readers new to stud-cli: **[Reading Paths](Reading-Paths)**.
+- Readers writing an extension: **[Contract Pattern](Contract-Pattern)** and the category's contract.
+- Readers reviewing for security: **[Trust Model](Trust-Model)** and the `security/` directory.
+- Readers wiring deterministic workflows: **[State Machines contract](State-Machines)** and **[State Machine Workflow flow](State-Machine-Workflow)**.

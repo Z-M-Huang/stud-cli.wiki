@@ -1,12 +1,12 @@
 # Model Capabilities
 
-Model capabilities are declared per `(providerId, modelId)` and feed [Capability Negotiation](../contracts/Capability-Negotiation). The bundled provider extensions register their known model declarations at provider load time; third-party providers register theirs the same way.
+Model capabilities are declared per `(providerId, modelId)` and feed [Capability Negotiation](Capability-Negotiation). The bundled provider extensions register their known model declarations at provider load time; third-party providers register theirs the same way.
 
 ---
 
 ## Authoritative seven-capability vector
 
-Every model declaration carries a `ProviderCapabilityClaims` record (see [Providers contract](../contracts/Providers#contract-shape)):
+Every model declaration carries a `ProviderCapabilityClaims` record (see [Providers contract](Providers#contract-shape)):
 
 | Field              | Type                 | Meaning                                                                                 |
 | ------------------ | -------------------- | --------------------------------------------------------------------------------------- |
@@ -61,7 +61,7 @@ When a model declaration is absent, core falls back to the conservative default 
 
 At session start, core computes the session capability contract from the attached State Machine, active Context Providers, active Hooks, security mode, and other runtime needs. It compares that contract with the active `(providerId, modelId)` declaration. `/model` and `/provider` switches re-run the same check.
 
-Mismatch handling belongs to [Capability Negotiation](../contracts/Capability-Negotiation): `hard` misses reject with `ProviderCapability/MissingCapability`; `preferred` misses warn; `probed` misses remain deferred until the feature is invoked.
+Mismatch handling belongs to [Capability Negotiation](Capability-Negotiation): `hard` misses reject with `ProviderCapability/MissingCapability`; `preferred` misses warn; `probed` misses remain deferred until the feature is invoked.
 
 ---
 
@@ -75,16 +75,16 @@ Mismatch handling belongs to [Capability Negotiation](../contracts/Capability-Ne
 
 ## Capability drift
 
-Remote providers and compatibility proxies can change capabilities between sessions. Capability probes are run at session start every time and **not persisted** in the slim [session manifest](../core/Session-Manifest); a later session repeats the negotiation against current claims. Mismatch diagnostics surface via `Validation/CapabilityProbeMismatch` events. Core does not silently pick a fallback model.
+Remote providers and compatibility proxies can change capabilities between sessions. Capability probes are run at session start every time and **not persisted** in the slim [session manifest](Session-Manifest); a later session repeats the negotiation against current claims. Mismatch diagnostics surface via `Validation/CapabilityProbeMismatch` events. Core does not silently pick a fallback model.
 
 ---
 
 ## Related pages
 
-- [Capability Negotiation](../contracts/Capability-Negotiation)
+- [Capability Negotiation](Capability-Negotiation)
 - [Protocol Adapters](Protocol-Adapters)
-- [Providers (contract)](../contracts/Providers)
+- [Providers (contract)](Providers)
 - [Anthropic](Anthropic)
 - [OpenAI-Compatible](OpenAI-Compatible)
 - [Gemini](Gemini)
-- [Capability-Mismatch-Switch flow](../flows/Capability-Mismatch-Switch)
+- [Capability-Mismatch-Switch flow](Capability-Mismatch-Switch)

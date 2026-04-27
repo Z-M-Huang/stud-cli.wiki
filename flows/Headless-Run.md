@@ -6,7 +6,7 @@ stud-cli invoked without an interactive TUI — typical for scripts, CI, and SM-
 
 ## The four combinations
 
-The SM × mode × interactor decision table is canonical in [Headless and Interactor](../runtime/Headless-and-Interactor). The three runnable headless shapes are:
+The SM × mode × interactor decision table is canonical in [Headless and Interactor](Headless-and-Interactor). The three runnable headless shapes are:
 
 - **SM attached (any mode).** SM decides; interactor unused. Headless-safe.
 - **No SM, `yolo`.** Tool calls proceed without prompts. Headless-safe.
@@ -41,7 +41,7 @@ sequenceDiagram
     Core-->>Script: session complete
 ```
 
-The SM's stage-level `allowedTools` decides every tool call. No interactor needed. This is the **recommended headless posture for deterministic workflows**. See [State Machine Workflow](State-Machine-Workflow) for the full pipeline walkthrough and [Stage Executions](../core/Stage-Executions) for what happens when the LLM proposes a tool outside `allowedTools` in a headless session.
+The SM's stage-level `allowedTools` decides every tool call. No interactor needed. This is the **recommended headless posture for deterministic workflows**. See [State Machine Workflow](State-Machine-Workflow) for the full pipeline walkthrough and [Stage Executions](Stage-Executions) for what happens when the LLM proposes a tool outside `allowedTools` in a headless session.
 
 ---
 
@@ -65,7 +65,7 @@ sequenceDiagram
     Core-->>Script: session complete
 ```
 
-Fast and unsafe. `yolo` is recommended only inside a container or sandbox where the blast radius of a runaway tool call is bounded. Repeated here because readers may land cold: **`yolo` disables the work-plane approval gate, not the extension host sandbox — the extension host is unsandboxed in v1.** See [Security Modes](../security/Security-Modes), [Sandboxing](../security/Sandboxing), [Extension Isolation](../security/Extension-Isolation).
+Fast and unsafe. `yolo` is recommended only inside a container or sandbox where the blast radius of a runaway tool call is bounded. Repeated here because readers may land cold: **`yolo` disables the work-plane approval gate, not the extension host sandbox — the extension host is unsandboxed in v1.** See [Security Modes](Security-Modes), [Sandboxing](Sandboxing), [Extension Isolation](Extension-Isolation).
 
 ---
 
@@ -84,7 +84,7 @@ sequenceDiagram
     Core-->>Script: "fail — MissingInteractor"
 ```
 
-In `allowlist`, allowlisted tools run freely and non-allowlisted trigger the same failure on first attempt. See [Tool Approvals](../security/Tool-Approvals).
+In `allowlist`, allowlisted tools run freely and non-allowlisted trigger the same failure on first attempt. See [Tool Approvals](Tool-Approvals).
 
 ---
 
@@ -93,7 +93,7 @@ In `allowlist`, allowlisted tools run freely and non-allowlisted trigger the sam
 - `SessionStart` includes the headless posture (`sm: <id|null>`, `mode`, `interactor: <id|null>`).
 - `MissingInteractor` is a terminal audit event when the diagnostic escalates to a hard error on the first gated tool call.
 
-See [Audit Trail](../operations/Audit-Trail).
+See [Audit Trail](Audit-Trail).
 
 ---
 
@@ -107,10 +107,10 @@ See [Audit Trail](../operations/Audit-Trail).
 
 ## Related pages
 
-- [Headless and Interactor](../runtime/Headless-and-Interactor)
-- [Security Modes](../security/Security-Modes)
-- [Tool Approvals](../security/Tool-Approvals)
-- [State Machines](../contracts/State-Machines)
+- [Headless and Interactor](Headless-and-Interactor)
+- [Security Modes](Security-Modes)
+- [Tool Approvals](Tool-Approvals)
+- [State Machines](State-Machines)
 - [State Machine Workflow](State-Machine-Workflow)
-- [Stage Executions](../core/Stage-Executions)
-- [Sandboxing](../security/Sandboxing)
+- [Stage Executions](Stage-Executions)
+- [Sandboxing](Sandboxing)

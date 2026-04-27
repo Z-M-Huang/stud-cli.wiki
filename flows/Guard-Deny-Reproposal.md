@@ -10,7 +10,7 @@ A tool call a guard hook denies. The LLM sees a typed error on the next turn and
 - The LLM proposes a `Bash` call with `command: "rm -rf node_modules"` (picked up from a user request, say).
 - Mode is `ask`; SM not attached. Without the guard, the user would see the mode prompt. The guard runs after the SM layer (no SM → skipped) but before the mode gate.
 
-See [Hooks § Orthogonality with State Machines](../contracts/Hooks#orthogonality-with-state-machines) for the full precedence.
+See [Hooks § Orthogonality with State Machines](Hooks#orthogonality-with-state-machines) for the full precedence.
 
 ---
 
@@ -61,7 +61,7 @@ The LLM can:
 - Stop proposing the call and explain to the user.
 - Ask the user for an alternative approach via text.
 
-The LLM cannot bypass the guard by reproposing the same command — the guard is **pure** by contract (see [Hooks § Sub-kinds — guard](../contracts/Hooks#guard)). A reproposal with identical arguments gets the identical deny.
+The LLM cannot bypass the guard by reproposing the same command — the guard is **pure** by contract (see [Hooks § Sub-kinds — guard](Hooks#guard)). A reproposal with identical arguments gets the identical deny.
 
 ---
 
@@ -69,13 +69,13 @@ The LLM cannot bypass the guard by reproposing the same command — the guard is
 
 - The mode prompt **does not** appear. The guard blocked the call before the mode gate ran.
 - The UI renders the LLM's follow-up text (if any).
-- An optional audit-aware UI panel may summarize "N tool calls denied this turn" from the [Audit Trail](../operations/Audit-Trail).
+- An optional audit-aware UI panel may summarize "N tool calls denied this turn" from the [Audit Trail](Audit-Trail).
 
 ---
 
 ## Why the mode gate is not consulted
 
-Precedence is specified in [Security Modes § Precedence](../security/Security-Modes) and [Hooks § Orthogonality with State Machines](../contracts/Hooks#orthogonality-with-state-machines). On a tool call with no SM attached:
+Precedence is specified in [Security Modes § Precedence](Security-Modes) and [Hooks § Orthogonality with State Machines](Hooks#orthogonality-with-state-machines). On a tool call with no SM attached:
 
 ```mermaid
 flowchart LR
@@ -103,10 +103,10 @@ Silent denies are a security hazard — every deny audits.
 
 ## Related pages
 
-- [Hooks (contract)](../contracts/Hooks)
-- [Hook Taxonomy](../core/Hook-Taxonomy)
-- [Security Modes](../security/Security-Modes)
-- [Tool Approvals](../security/Tool-Approvals)
-- [Guard hook (reference)](../reference-extensions/hooks/Guard-Example)
+- [Hooks (contract)](Hooks)
+- [Hook Taxonomy](Hook-Taxonomy)
+- [Security Modes](Security-Modes)
+- [Tool Approvals](Tool-Approvals)
+- [Guard hook (reference)](Guard-Example)
 - [Tool Call Cycle](Tool-Call-Cycle)
-- [Audit Trail](../operations/Audit-Trail)
+- [Audit Trail](Audit-Trail)

@@ -2,7 +2,7 @@
 
 **contractVersion: 1.0.0**
 
-Per-extension state persisted by the active [Session Store](../contracts/Session-Store) alongside the [session manifest](../core/Session-Manifest). The manifest records only slot metadata (see [Session Manifest § Shape](../core/Session-Manifest#shape)); the payload itself lives in a separate persistence surface owned by the store. Declared in the contract; serialized by core; scoped strictly to the declaring extension.
+Per-extension state persisted by the active [Session Store](Session-Store) alongside the [session manifest](Session-Manifest). The manifest records only slot metadata (see [Session Manifest § Shape](Session-Manifest#shape)); the payload itself lives in a separate persistence surface owned by the store. Declared in the contract; serialized by core; scoped strictly to the declaring extension.
 
 > **Meta-contract guidance.** This page describes the state-slot mechanism shared by every category contract. It is not itself a per-category contract and carries no independent `contractVersion` at the meta-shape level. The `contractVersion: 1.0.0` stamped here reflects the first stable version of the slot-payload shape and the verification surface specified below. Breaking changes to the state-slot mechanism are recorded in the [Changelog](#changelog) below; individual category contracts own their own `slotVersion` for their specific payload shapes.
 
@@ -12,7 +12,7 @@ Per-extension state persisted by the active [Session Store](../contracts/Session
 
 An extension's state slot is a blob of typed state identified by the extension's ID. Core owns:
 
-- Storage — the payload lives in a persistence surface owned by the active [Session Store](../contracts/Session-Store). The slim [session manifest](../core/Session-Manifest) does **not** carry per-extension slot metadata; the active store maintains its own slot-summary index out of band. The owning extension's `contractVersion` is captured at write time by the store, not by the manifest.
+- Storage — the payload lives in a persistence surface owned by the active [Session Store](Session-Store). The slim [session manifest](Session-Manifest) does **not** carry per-extension slot metadata; the active store maintains its own slot-summary index out of band. The owning extension's `contractVersion` is captured at write time by the store, not by the manifest.
 - Serialization and deserialization.
 - Drift handling on resume.
 - Access control (only the owning extension reads or writes its slot).
@@ -53,7 +53,7 @@ When declared, the contract specifies:
 - **Shape** — a type for the payload (JSON-compatible in v1).
 - **Slot version** — semver independent of `contractVersion`. Bumped when the extension changes its own state shape.
 - **Size class** — approximate — "small", "medium" (up to ~1MB), "large" (streamed). Large slots require streaming APIs on the Session Store.
-- **Sensitivity** — whether the slot may contain references to secrets. **Slots may never contain resolved secrets.** See [Secrets Hygiene](../security/Secrets-Hygiene).
+- **Sensitivity** — whether the slot may contain references to secrets. **Slots may never contain resolved secrets.** See [Secrets Hygiene](Secrets-Hygiene).
 
 ---
 
@@ -88,7 +88,7 @@ flowchart TD
 - **Migrations** are the extension's responsibility. The contract exposes a `migrate(from, to, payload)` extension point; if the extension does not implement it, any version bump is treated as a drift failure.
 - **Drift severity** is set by the contract's `validationSeverity` for critical-category extensions (hard-fail on unmigrated drift) and by the extension's config for optional categories.
 
-See also [Session Resume flow](../flows/Session-Resume).
+See also [Session Resume flow](Session-Resume).
 
 ---
 
@@ -101,16 +101,16 @@ See also [Session Resume flow](../flows/Session-Resume).
 
 ### Visibility inside a parallel fan-out (compound turn)
 
-Parallel SM stage fan-out runs as one compound session turn ([Stage Executions — Turn boundary and persistence](../core/Stage-Executions#turn-boundary-and-persistence)). The consistency rule above applies per-writer only; across siblings the rule is stricter:
+Parallel SM stage fan-out runs as one compound session turn ([Stage Executions — Turn boundary and persistence](Stage-Executions#turn-boundary-and-persistence)). The consistency rule above applies per-writer only; across siblings the rule is stricter:
 
 - Every sibling reads the state slot as it stood at the start of the compound turn. Mid-flight writes from peer siblings are **not** visible to other siblings.
 - Each sibling's writes buffer in-memory and land atomically at the compound-turn snapshot alongside any `join` stage's write.
 - **Commit order is deterministic.** Core applies the buffered sibling writes in `NextResult.stages[]` index order, then — if declared — the `join` stage's write last. Each write replaces the entire slot payload (see [Serialization](#serialization) above); the final write in the sequence wins.
-- Two siblings writing the same slot therefore mutually clobber under last-writer-wins by index. The canonical way to combine sibling outputs is to declare a `join`: its body reads the reduced `ctx.upstream` and writes the single authoritative payload. See [Concurrency and Cancellation — Safe envelope for parallel fan-out](../core/Concurrency-and-Cancellation#safe-envelope-for-parallel-fan-out).
+- Two siblings writing the same slot therefore mutually clobber under last-writer-wins by index. The canonical way to combine sibling outputs is to declare a `join`: its body reads the reduced `ctx.upstream` and writes the single authoritative payload. See [Concurrency and Cancellation — Safe envelope for parallel fan-out](Concurrency-and-Cancellation#safe-envelope-for-parallel-fan-out).
 
 A sibling **cannot** observe another sibling's state-slot write during the compound turn. Two mechanisms exist for combining sibling outputs, and they are distinct:
 
-- **Reduced sibling outputs.** A `join` stage reads each sibling's reduced [`StageResult`](../contracts/SM-Stage-Lifecycle#stageresult) via `ctx.upstream`. This is `StageResult` propagation — **not** a state-slot read; the join does not see siblings' state-slot writes either.
+- **Reduced sibling outputs.** A `join` stage reads each sibling's reduced [`StageResult`](SM-Stage-Lifecycle#stageresult) via `ctx.upstream`. This is `StageResult` propagation — **not** a state-slot read; the join does not see siblings' state-slot writes either.
 - **Committed state-slot writes.** The earliest reader of a sibling's (or the `join`'s) committed state-slot write is a **later sequential stage** that runs after the compound-turn snapshot has committed.
 
 These guarantees come from the Session Store. Different stores implement them differently (the filesystem store uses a journal-plus-snapshot pattern); the guarantees are contractual, the mechanism is not.
@@ -128,7 +128,7 @@ A slot's payload must be deterministic in its own schema — i.e., two writes wi
 ## Not in the state slot
 
 - **Transient turn state.** Use in-memory state; it resets on each turn.
-- **Resolved secrets.** Never. See [Secrets Hygiene](../security/Secrets-Hygiene) and [LLM Context Isolation](../security/LLM-Context-Isolation).
+- **Resolved secrets.** Never. See [Secrets Hygiene](Secrets-Hygiene) and [LLM Context Isolation](LLM-Context-Isolation).
 - **Large blobs without a streaming opt-in.** Blocks the snapshot.
 - **References to another extension's state.** Cross-extension communication rides events/commands/registries, not slot references.
 
@@ -193,9 +193,9 @@ The session manifest (written by the active Session Store) stores only:
 ## Related pages
 
 - [Contract Pattern](Contract-Pattern) — where the state slot is declared.
-- [Session Manifest](../core/Session-Manifest) — how slots are recorded.
-- [Persistence and Recovery](../core/Persistence-and-Recovery) — the durability guarantees.
-- [Session Resume flow](../flows/Session-Resume) — drift handling in practice.
+- [Session Manifest](Session-Manifest) — how slots are recorded.
+- [Persistence and Recovery](Persistence-and-Recovery) — the durability guarantees.
+- [Session Resume flow](Session-Resume) — drift handling in practice.
 
 ---
 

@@ -98,8 +98,8 @@ A UI that uses an event arrival to trigger a tool cancel is a bug. A hook that s
 The rule forbidding control-flow smuggling exists because the bus is **lossy** (drops on overflow) and **asynchronous** (subscribers see events some time after emission). Authority must flow through synchronous, durable surfaces:
 
 - User approval → [Interaction Protocol](Interaction-Protocol).
-- Workflow decision → [State Machines](../contracts/State-Machines).
-- Session action → [Commands](../contracts/Commands).
+- Workflow decision → [State Machines](State-Machines).
+- Session action → [Commands](Commands).
 
 Extensions that require event timing for decisions are non-conformant.
 
@@ -127,9 +127,9 @@ Per-domain pages document the full set.
 
 ## Relation to the Audit Trail
 
-The bus is the **projection** side. The [Audit Trail](../operations/Audit-Trail) is the **durable** side. Many events produce an audit record; the audit trail is what operators query later. Audit records never drop; events may.
+The bus is the **projection** side. The [Audit Trail](Audit-Trail) is the **durable** side. Many events produce an audit record; the audit trail is what operators query later. Audit records never drop; events may.
 
-Extensions that need durability subscribe as [Loggers](../contracts/Loggers) or query the audit trail.
+Extensions that need durability subscribe as [Loggers](Loggers) or query the audit trail.
 
 ---
 
@@ -139,7 +139,7 @@ Extensions that need durability subscribe as [Loggers](../contracts/Loggers) or 
 - **Redaction is defense in depth.** Loggers with `redactSecrets: true` apply default redaction; the primary duty is on the emitter.
 - **Drops are observable.** A `SubscriberOverflow` event from a security-relevant subscriber may itself be a signal — operators should alert on it.
 
-See [Secrets Hygiene](../security/Secrets-Hygiene).
+See [Secrets Hygiene](Secrets-Hygiene).
 
 ---
 
@@ -148,7 +148,7 @@ See [Secrets Hygiene](../security/Secrets-Hygiene).
 - [Execution Model](Execution-Model)
 - [Interaction Protocol](Interaction-Protocol)
 - [Command Model](Command-Model)
-- [State Machines](../contracts/State-Machines)
-- [Audit Trail](../operations/Audit-Trail)
+- [State Machines](State-Machines)
+- [Audit Trail](Audit-Trail)
 - [Event and Command Ordering](Event-and-Command-Ordering)
-- [Loggers](../contracts/Loggers)
+- [Loggers](Loggers)

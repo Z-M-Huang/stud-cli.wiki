@@ -62,7 +62,7 @@ Per Q-9, a session may have multiple active interactors concurrently. Each inter
 
 ---
 
-The headless behavior (no active interactor) lives in [Headless and Interactor](../runtime/Headless-and-Interactor).
+The headless behavior (no active interactor) lives in [Headless and Interactor](Headless-and-Interactor).
 
 ---
 
@@ -72,7 +72,7 @@ The protocol is typed. Core and the interactor share a fixed schema.
 
 | Kind | Prompts for | Blocks stage | Notes |
 |---|---|---|---|
-| `Ask` | Free-form text from user | Yes | Used by the `Ask-User` [reference tool](../reference-extensions/tools/Ask-User) |
+| `Ask` | Free-form text from user | Yes | Used by the `Ask-User` [reference tool](Ask-User) |
 | `Approve` | Tool-call approval | Yes | Per-call; serialized in parallel batches |
 | `Select` | Choice from a list | Yes | Used by commands that require disambiguation |
 | `Auth.DeviceCode` | Auth flow completion | Yes | Provider or MCP server auth |
@@ -82,7 +82,7 @@ The protocol is typed. Core and the interactor share a fixed schema.
 
 Response payloads are typed per kind (approval has an `allowOnce` flag, `Select` has an `index`, etc.). The shapes are normative — extensions speak through the contracted shape and nothing else.
 
-New request kinds are added via a minor contract bump. Removing a kind is a major bump. See [Versioning and Compatibility](../contracts/Versioning-and-Compatibility).
+New request kinds are added via a minor contract bump. Removing a kind is a major bump. See [Versioning and Compatibility](Versioning-and-Compatibility).
 
 ### `grantStageTool`
 
@@ -103,19 +103,19 @@ New request kinds are added via a minor contract bump. Removing a kind is a majo
 | Response field | Meaning |
 |---|---|
 | `outcome` | `approve`, `deny`, or `defer`. |
-| `note` | Optional text the user can attach. Surfaces to `Assert` on the matching `ctx.attempts[i].grants[j]` entry (and on the top-level `grants` view for the current attempt). See [SM Stage Lifecycle — Assert](../contracts/SM-Stage-Lifecycle#assert). |
+| `note` | Optional text the user can attach. Surfaces to `Assert` on the matching `ctx.attempts[i].grants[j]` entry (and on the top-level `grants` view for the current attempt). See [SM Stage Lifecycle — Assert](SM-Stage-Lifecycle#assert). |
 
 **Consumption semantics.**
 
-- `approve` → core mints a single-use grant **token** bound to `{stageExecutionId, attempt, proposalId, tool, argsDigest}`. When the stage's next tool call matches all five, the token is consumed. Consuming the token is equivalent to an SM-approve decision: **the security-mode gate is bypassed**; guard hooks still run (guard-deny wins in any mode, per [Hooks](../contracts/Hooks)). A token whose `argsDigest` no longer matches at call time is rejected and the call is denied as if no grant existed.
+- `approve` → core mints a single-use grant **token** bound to `{stageExecutionId, attempt, proposalId, tool, argsDigest}`. When the stage's next tool call matches all five, the token is consumed. Consuming the token is equivalent to an SM-approve decision: **the security-mode gate is bypassed**; guard hooks still run (guard-deny wins in any mode, per [Hooks](Hooks)). A token whose `argsDigest` no longer matches at call time is rejected and the call is denied as if no grant existed.
 - `deny` → the call is refused before the mode gate sees it. A `denied-tool-call` tool-call result is synthesized back to the LLM on the same transcript so `Act` can continue or terminate.
 - `defer` → equivalent to `deny` for this proposal; the stage's `Assert` may still return `retry` (subject to `retryPolicy.maxAttempts`), and the LLM may re-propose on the next attempt. A deferred grant does not accumulate a pending-review queue — every attempt starts clean.
 
 **Grant scope.** A minted token is single-use and scoped to the proposal it was issued for. It does not apply to sibling stages, **does not outlive the current attempt**, and does not survive a crash (stage state is ephemeral; see [Persistence and Recovery](Persistence-and-Recovery)). A retry (`Assert → retry`) starts the next attempt with a clean grant state — any out-of-envelope proposal the LLM makes in attempt `N+1` triggers a fresh `grantStageTool` request with a fresh `proposalId`, even if the arguments are identical. This is intentional: retries reflect a changed model state and the user's prior approval should not leak across that boundary.
 
-**Why not SM-attached callbacks?** The SM contract does not expose a per-call author callback that could auto-approve proposals; per-call argument-sensitive policy lives in guard hooks (see [State Machines — SM authority vs hook authority](../contracts/State-Machines#sm-authority-vs-hook-authority)). `grantStageTool` is the sole channel that lets an interactor widen a stage's tool envelope for a single call.
+**Why not SM-attached callbacks?** The SM contract does not expose a per-call author callback that could auto-approve proposals; per-call argument-sensitive policy lives in guard hooks (see [State Machines — SM authority vs hook authority](State-Machines#sm-authority-vs-hook-authority)). `grantStageTool` is the sole channel that lets an interactor widen a stage's tool envelope for a single call.
 
-The retry-persistence rule and headless fallback are specified in [Stage Executions](Stage-Executions#one-shot-tool-grants) and [Headless and Interactor](../runtime/Headless-and-Interactor#headless-behavior-per-interaction-kind).
+The retry-persistence rule and headless fallback are specified in [Stage Executions](Stage-Executions#one-shot-tool-grants) and [Headless and Interactor](Headless-and-Interactor#headless-behavior-per-interaction-kind).
 
 ---
 
@@ -142,7 +142,7 @@ sequenceDiagram
     Note over Intx: Session/InteractionAlreadyAnswered
 ```
 
-Core does not time out by default. An [attached SM](../contracts/State-Machines) may impose a timeout through Host API cancellation. A cancelled interaction request completes with `cancelled`; each interactor should release its held UI state.
+Core does not time out by default. An [attached SM](State-Machines) may impose a timeout through Host API cancellation. A cancelled interaction request completes with `cancelled`; each interactor should release its held UI state.
 
 For the `InteractionAnswered` event payload and the `Session/InteractionAlreadyAnswered` error, see [§ Multiple interactors](#multiple-interactors) above — the canonical definition lives there to avoid drift.
 
@@ -150,15 +150,15 @@ For the `InteractionAnswered` event payload and the `Session/InteractionAlreadyA
 
 ## Headless and SM behavior
 
-Interaction-request resolution when no interactor is attached — including the `grantStageTool` auto-deny rule — is specified in [Headless and Interactor](../runtime/Headless-and-Interactor#headless-behavior-per-interaction-kind). Parallel tool-call approvals serialize through the interactor in proposal order; see [Tool Approvals](../security/Tool-Approvals) for the full precedence stack.
+Interaction-request resolution when no interactor is attached — including the `grantStageTool` auto-deny rule — is specified in [Headless and Interactor](Headless-and-Interactor#headless-behavior-per-interaction-kind). Parallel tool-call approvals serialize through the interactor in proposal order; see [Tool Approvals](Tool-Approvals) for the full precedence stack.
 
 ---
 
 ## Correlation and observability
 
-Every request carries a `correlationId` that matches the turn's correlation ID. Responses propagate it. [Audit Trail](../operations/Audit-Trail) records every interaction's request kind, correlation ID, outcome, and wall-clock times.
+Every request carries a `correlationId` that matches the turn's correlation ID. Responses propagate it. [Audit Trail](Audit-Trail) records every interaction's request kind, correlation ID, outcome, and wall-clock times.
 
-Secrets collected via `Auth.Password` or similar are **never** recorded in the audit trail as cleartext. See [Secrets Hygiene](../security/Secrets-Hygiene).
+Secrets collected via `Auth.Password` or similar are **never** recorded in the audit trail as cleartext. See [Secrets Hygiene](Secrets-Hygiene).
 
 ---
 
@@ -167,7 +167,7 @@ Secrets collected via `Auth.Password` or similar are **never** recorded in the a
 - **Not an event bus.** Subscribers do not see interaction requests; interactors do not see projection events through this channel.
 - **Not a general RPC.** Kinds are enumerated; extensions may not smuggle arbitrary request types.
 - **Not extensible by arbitrary extensions.** Only core originates interaction requests. An extension that wants to ask the user uses a known kind (e.g., a tool uses `Ask`). New kinds go through contract bumps.
-- **Not a sandbox.** Like everything else in v1, the active interactor runs in-process. See [Extension Isolation](../security/Extension-Isolation).
+- **Not a sandbox.** Like everything else in v1, the active interactor runs in-process. See [Extension Isolation](Extension-Isolation).
 
 ---
 

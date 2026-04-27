@@ -86,7 +86,7 @@ What the reviewer sees is the **same shape** every time: plan, edits, tests, com
 - One-off tasks, where the cost of writing an SM exceeds the value of repeatability.
 - Greenfield prototyping, where process discipline slows you down.
 
-stud-cli supports this path — the [Default-Chat](../flows/Default-Chat) and [Tool-Call-Cycle](../flows/Tool-Call-Cycle) flows are LLM-orchestrated with no SM attached. There is no SM tax for ad-hoc work.
+stud-cli supports this path — the [Default-Chat](Default-Chat) and [Tool-Call-Cycle](Tool-Call-Cycle) flows are LLM-orchestrated with no SM attached. There is no SM tax for ad-hoc work.
 
 ---
 
@@ -104,7 +104,7 @@ For these, spending a day writing the SM buys back weeks of drift. [Ralph](Ralph
 ## The wrong way to combine them
 
 - **Do not** put the SM logic in the LLM's system prompt and hope. The LLM will drift, the drift will correlate with session length and temperature, and you will not notice until an audit.
-- **Do not** build "SM-like" logic into hooks. Hooks attach to turn stages and fire per tool call; they are not a workflow engine. Guard hooks own **per-call argument-sensitive deny** (e.g., "reject `bash` with `rm -rf`"); the SM owns **which stage runs next and which tools are allowed in it**. Use the right surface for each. See [State Machines — SM authority vs hook authority](../contracts/State-Machines#sm-authority-vs-hook-authority).
+- **Do not** build "SM-like" logic into hooks. Hooks attach to turn stages and fire per tool call; they are not a workflow engine. Guard hooks own **per-call argument-sensitive deny** (e.g., "reject `bash` with `rm -rf`"); the SM owns **which stage runs next and which tools are allowed in it**. Use the right surface for each. See [State Machines — SM authority vs hook authority](State-Machines#sm-authority-vs-hook-authority).
 - **Do not** skip the SM because "this is a simple workflow." Simple workflows that are re-run hundreds of times are exactly where SM value compounds.
 
 ---
@@ -112,10 +112,10 @@ For these, spending a day writing the SM buys back weeks of drift. [Ralph](Ralph
 ## Related pages
 
 - [Ralph](Ralph)
-- [State Machines contract](../contracts/State-Machines)
-- [SM Stage Lifecycle](../contracts/SM-Stage-Lifecycle)
-- [Stage Definitions](../contracts/Stage-Definitions)
-- [State Machine Workflow flow](../flows/State-Machine-Workflow)
-- [Default Chat flow](../flows/Default-Chat)
-- [Determinism and Ordering](../runtime/Determinism-and-Ordering)
-- [Vision](../overview/Vision)
+- [State Machines contract](State-Machines)
+- [SM Stage Lifecycle](SM-Stage-Lifecycle)
+- [Stage Definitions](Stage-Definitions)
+- [State Machine Workflow flow](State-Machine-Workflow)
+- [Default Chat flow](Default-Chat)
+- [Determinism and Ordering](Determinism-and-Ordering)
+- [Vision](Vision)

@@ -1,6 +1,6 @@
 # Hook Taxonomy
 
-The attachment points extensions use to intercept the [message loop](Message-Loop). This page is the **canonical hook-point inventory** for the runtime — every hook point an extension may attach to is listed below. If a hook point is not named here, it does not exist. Sub-kind semantics (what `transform`, `observer`, `guard` can do), firing-mode rules, ordering mechanics, and SM orthogonality are specified in [Hooks (contract)](../contracts/Hooks) — this page links rather than restates.
+The attachment points extensions use to intercept the [message loop](Message-Loop). This page is the **canonical hook-point inventory** for the runtime — every hook point an extension may attach to is listed below. If a hook point is not named here, it does not exist. Sub-kind semantics (what `transform`, `observer`, `guard` can do), firing-mode rules, ordering mechanics, and SM orthogonality are specified in [Hooks (contract)](Hooks) — this page links rather than restates.
 
 ---
 
@@ -28,7 +28,7 @@ flowchart LR
     PreGuards --> PreObservers[pre observers]
 ```
 
-Observers at the pre point fire regardless of guard outcome (so you can observe "this was denied"). Observers at the post point fire only after the body completes. For the three sub-kinds' capabilities, see [Hooks — Sub-kinds](../contracts/Hooks#sub-kinds).
+Observers at the pre point fire regardless of guard outcome (so you can observe "this was denied"). Observers at the post point fire only after the body completes. For the three sub-kinds' capabilities, see [Hooks — Sub-kinds](Hooks#sub-kinds).
 
 ---
 
@@ -54,7 +54,7 @@ The runtime exposes exactly the hook points named below. There are six turn stag
 Legend:
 
 - **"Supported"** — the sub-kind is a valid declaration at this slot.
-- **"—"** — invalid; attaching a hook with that sub-kind here fails the [validation pipeline](../contracts/Validation-Pipeline) with `HookInvalidAttachment`.
+- **"—"** — invalid; attaching a hook with that sub-kind here fails the [validation pipeline](Validation-Pipeline) with `HookInvalidAttachment`.
 - **"rare"** — allowed but discouraged; prefer an earlier slot.
 - **"proposed"** — surface subject to refinement until the implementation kernel lands. Non-stable.
 - **"per-call"** — the hook fires once per tool invocation within the turn stage, not once per turn.
@@ -66,7 +66,7 @@ Any combination not named above does not exist. There is no `CLEANUP/post`, no `
 
 ## Per-slot ordering
 
-Within a single slot, multiple hooks fire in a **deterministic order** fixed by the [ordering manifest](../runtime/Extension-Discovery#the-ordering-manifest). Sub-kinds interleave inside the slot:
+Within a single slot, multiple hooks fire in a **deterministic order** fixed by the [ordering manifest](Extension-Discovery#the-ordering-manifest). Sub-kinds interleave inside the slot:
 
 ```mermaid
 flowchart TD
@@ -85,10 +85,10 @@ Rules visible in the flow:
 1. **Guards vote first.** A single deny short-circuits the remainder of the slot's transforms and sync-observers.
 2. **Transforms run after guards approve**, in manifest order. Each sees the prior transform's output.
 3. **Sync observers run after transforms**, in manifest order. They cannot mutate.
-4. **Async observers dispatch last and are not awaited.** They fire in registration order because they do not participate in the ordering manifest — see [Hooks § Firing mode](../contracts/Hooks#firing-mode).
+4. **Async observers dispatch last and are not awaited.** They fire in registration order because they do not participate in the ordering manifest — see [Hooks § Firing mode](Hooks#firing-mode).
 5. **Pre observers still see a denied turn stage.** A guard deny does not cancel pre-slot observers — observability of "this was blocked" is the point.
 
-The ordering manifest is per-slot (`TOOL_CALL/pre` has its own manifest; `COMPOSE_REQUEST/post` has its own). A project-scope manifest that rewrites bundled or global order emits `OrderingRewrite` and is a [control-plane action](../runtime/Extension-Discovery#the-ordering-manifest).
+The ordering manifest is per-slot (`TOOL_CALL/pre` has its own manifest; `COMPOSE_REQUEST/post` has its own). A project-scope manifest that rewrites bundled or global order emits `OrderingRewrite` and is a [control-plane action](Extension-Discovery#the-ordering-manifest).
 
 ---
 
@@ -96,30 +96,30 @@ The ordering manifest is per-slot (`TOOL_CALL/pre` has its own manifest; `COMPOS
 
 Both orthogonality rules live in the Hooks contract:
 
-- SM authority vs hook authority (for gated tool calls: stage `allowedTools` / grant-token consumption runs first, then guards, then body, then post hooks; for other turn stages: guards → body → post hooks, SM does not vote per turn stage) is specified in [Hooks — Orthogonality with State Machines](../contracts/Hooks#orthogonality-with-state-machines) and [State Machines — SM authority vs hook authority](../contracts/State-Machines#sm-authority-vs-hook-authority).
+- SM authority vs hook authority (for gated tool calls: stage `allowedTools` / grant-token consumption runs first, then guards, then body, then post hooks; for other turn stages: guards → body → post hooks, SM does not vote per turn stage) is specified in [Hooks — Orthogonality with State Machines](Hooks#orthogonality-with-state-machines) and [State Machines — SM authority vs hook authority](State-Machines#sm-authority-vs-hook-authority).
 - Hooks sit inside a turn; [Commands](Command-Model) are outside it. A hook cannot drive the [Interaction Protocol](Interaction-Protocol); interactive approvals belong to SM stages, the mode gate, or explicitly-prompting tools.
 
 ---
 
 ## Ordering
 
-Hook ordering within a `<turn-stage>/<position>` slot is fixed by the [ordering manifest](../runtime/Extension-Discovery#the-ordering-manifest). A project-scope ordering manifest that rewrites order emits a warning event and is a control-plane action — the mechanics live in [Extension Discovery](../runtime/Extension-Discovery) and [Hooks — Ordering](../contracts/Hooks#ordering).
+Hook ordering within a `<turn-stage>/<position>` slot is fixed by the [ordering manifest](Extension-Discovery#the-ordering-manifest). A project-scope ordering manifest that rewrites order emits a warning event and is a control-plane action — the mechanics live in [Extension Discovery](Extension-Discovery) and [Hooks — Ordering](Hooks#ordering).
 
 ---
 
 ## What hooks are not
 
-- **Not a sandbox.** Hooks run in-process with full runtime capabilities in v1. See [Extension Isolation](../security/Extension-Isolation).
+- **Not a sandbox.** Hooks run in-process with full runtime capabilities in v1. See [Extension Isolation](Extension-Isolation).
 - **Not an authority mechanism.** Authority over the workflow belongs to the SM. Hooks intercept; they do not rule.
 - **Not a channel for smuggling control flow through events.** Events are projection. See [Event Bus](Event-Bus).
-- **Not a substitute for a Context Provider.** If an extension needs to feed data into the LLM request, it uses the [Context Providers contract](../contracts/Context-Providers), not a transform on `COMPOSE_REQUEST`.
+- **Not a substitute for a Context Provider.** If an extension needs to feed data into the LLM request, it uses the [Context Providers contract](Context-Providers), not a transform on `COMPOSE_REQUEST`.
 
 ---
 
 ## Related pages
 
-- [Hooks (contract)](../contracts/Hooks)
+- [Hooks (contract)](Hooks)
 - [Message Loop](Message-Loop)
 - [Execution Model](Execution-Model)
-- [Extension Discovery](../runtime/Extension-Discovery)
-- [State Machines (contract)](../contracts/State-Machines)
+- [Extension Discovery](Extension-Discovery)
+- [State Machines (contract)](State-Machines)

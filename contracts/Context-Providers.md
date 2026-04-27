@@ -1,6 +1,6 @@
 # Context Providers
 
-Context Provider extensions **contribute content** to the LLM request: prompt fragments, system messages, context snippets, resource references. They are the sanctioned inputs to core-owned [Context Assembly](../context/Context-Assembly).
+Context Provider extensions **contribute content** to the LLM request: prompt fragments, system messages, context snippets, resource references. They are the sanctioned inputs to core-owned [Context Assembly](Context-Assembly).
 
 > `contractVersion`: **1.0.0**
 
@@ -18,7 +18,7 @@ Context Providers are the reconciliation: structured contributors that core comp
 
 Both Context Providers and [Hooks](Hooks) can land content in the LLM request. They are complementary surfaces, not alternatives — the distinction is the **guarantee** each carries.
 
-A `COMPOSE_REQUEST` transform hook **may** introduce new request content: that is what a transform hook does ([Message Loop § COMPOSE_REQUEST](../core/Message-Loop#compose_request), [Hooks contract](Hooks)). A Context Provider contributes through the core [context assembly](../context/Context-Assembly) pipeline, which enforces token budget, priority, and contribution-kind typing.
+A `COMPOSE_REQUEST` transform hook **may** introduce new request content: that is what a transform hook does ([Message Loop § COMPOSE_REQUEST](Message-Loop#compose_request), [Hooks contract](Hooks)). A Context Provider contributes through the core [context assembly](Context-Assembly) pipeline, which enforces token budget, priority, and contribution-kind typing.
 
 | If the extension wants to… | Use… | Why |
 |---|---|---|
@@ -35,9 +35,9 @@ A `COMPOSE_REQUEST` transform hook **may** introduce new request content: that i
 
 There is no env-surfacing flag on this contract. There is no `capabilities` array. There is no session-consent path for env surfacing via Context Providers. Any fragment whose content contains env values, `settings.json` internals, provider credentials, or secret material is rejected at assembly time with a `Validation/ContextContainsForbiddenSource` typed error.
 
-MCP resource content flows via MCP trust (see [LLM Context Isolation](../security/LLM-Context-Isolation)); it does not bypass this ban.
+MCP resource content flows via MCP trust (see [LLM Context Isolation](LLM-Context-Isolation)); it does not bypass this ban.
 
-See [LLM Context Isolation](../security/LLM-Context-Isolation) for the full invariant and enforcement detail.
+See [LLM Context Isolation](LLM-Context-Isolation) for the full invariant and enforcement detail.
 
 ---
 
@@ -77,7 +77,7 @@ The contract specialises the meta-shape (see [Contract Pattern](Contract-Pattern
 |---|---|
 | `prompt-fragment` | A chunk added to the message history or user-context section. |
 | `system-message` | A string injected into the system-prompt layer. |
-| `resource-binding` | A pointer to an entry in the [Resource Registry](../core/Resource-Registry); core assembles its content. |
+| `resource-binding` | A pointer to an entry in the [Resource Registry](Resource-Registry); core assembles its content. |
 | `tool-hint` | A structured hint about tool availability or expected usage. |
 
 A single `provide()` call may return fragments of mixed kinds. The frozen `FRAGMENT_KINDS` array enumerates all four values for runtime validation.
@@ -91,7 +91,7 @@ Every fragment declares a **token budget** and a **priority**:
 - `tokenBudget` — non-negative upper bound on the fragment's token cost. Core clips to this budget during assembly. Must be ≥ 0; a negative value is rejected with `Validation/FragmentBudgetNegative`.
 - `priority` — integer priority; higher wins when the overall context window is tight. Ties break in provider-registration order.
 
-Core does not give any provider an unbounded share of the context window. See [Context Assembly](../context/Context-Assembly) and [Compaction and Memory](../context/Compaction-and-Memory).
+Core does not give any provider an unbounded share of the context window. See [Context Assembly](Context-Assembly) and [Compaction and Memory](Compaction-and-Memory).
 
 ---
 
@@ -158,7 +158,7 @@ See [Extension State](Extension-State). A Context Provider's state slot is subje
 
 ## Discovery path
 
-Context Providers live in a `context-providers/` folder under each [configuration scope](../runtime/Configuration-Scopes) layer:
+Context Providers live in a `context-providers/` folder under each [configuration scope](Configuration-Scopes) layer:
 
 | Layer | Location |
 |---|---|
@@ -176,10 +176,10 @@ Context Providers live in a `context-providers/` folder under each [configuratio
 
 ## Interaction with core
 
-A Context Provider reads and writes only through the [Host API](../core/Host-API):
+A Context Provider reads and writes only through the [Host API](Host-API):
 
-- `host.resource.read(id)` — fetch resource entries from the [Resource Registry](../core/Resource-Registry).
-- `host.prompt.lookup(id)` — fetch prompt surfaces from the [Prompt Registry](../core/Prompt-Registry).
+- `host.resource.read(id)` — fetch resource entries from the [Resource Registry](Resource-Registry).
+- `host.prompt.lookup(id)` — fetch prompt surfaces from the [Prompt Registry](Prompt-Registry).
 - `host.audit` — contribution activity is audited with fragment metadata.
 
 A Context Provider does **not**:
@@ -197,18 +197,18 @@ A Context Provider does **not**:
 - **Budget exhaustion is not a security control.** Truncation is an assembly detail; trimming the tail of a fragment that contained a secret does not make it safe.
 - **No `capabilities` array.** The Q-6 resolution removed the capability enum entirely. Any prior reference to env-surfacing flags or session-consent fields on this contract is superseded.
 
-See [LLM Context Isolation](../security/LLM-Context-Isolation).
+See [LLM Context Isolation](LLM-Context-Isolation).
 
 ---
 
 ## Related pages
 
-- [Context Assembly](../context/Context-Assembly)
-- [Context Providers conceptual overview](../context/Context-Providers)
-- [Compaction and Memory](../context/Compaction-and-Memory)
-- [LLM Context Isolation](../security/LLM-Context-Isolation)
-- [Prompt Registry](../core/Prompt-Registry)
-- [Resource Registry](../core/Resource-Registry)
+- [Context Assembly](Context-Assembly)
+- [Context Providers conceptual overview](Context-Providers-Overview)
+- [Compaction and Memory](Compaction-and-Memory)
+- [LLM Context Isolation](LLM-Context-Isolation)
+- [Prompt Registry](Prompt-Registry)
+- [Resource Registry](Resource-Registry)
 
 ---
 
@@ -218,6 +218,6 @@ See [LLM Context Isolation](../security/LLM-Context-Isolation).
 
 - Context Provider contract as documented above. Four fragment kinds; per-fragment `tokenBudget` + `priority`; `provide(host)` function.
 - No `capabilities` array. Hard ban on env / `settings.json` / credentials / secrets in any fragment — see § [Hard ban](#hard-ban-env--settings--credentials--secrets-q-6).
-- MCP resource content flows via [MCP trust](../security/MCP-Trust), not a Context Provider capability.
+- MCP resource content flows via [MCP trust](MCP-Trust), not a Context Provider capability.
 - No `targetStage` field — Context Providers always contribute to `COMPOSE_REQUEST`.
 - No `validationSeverity` field — failed Context Providers are disabled per the categorical fail-disabled model.

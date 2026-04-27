@@ -2,7 +2,7 @@
 
 > `contractVersion`: **1.0.0**
 
-The conceptual overview of the 9th extension category — the sanctioned way for extensions to contribute prompt fragments, system messages, resources, and tool hints into the LLM request. See [Context Providers (contract)](../contracts/Context-Providers) for the normative shape.
+The conceptual overview of the 9th extension category — the sanctioned way for extensions to contribute prompt fragments, system messages, resources, and tool hints into the LLM request. See [Context Providers (contract)](Context-Providers) for the normative shape.
 
 ---
 
@@ -72,15 +72,15 @@ When both would work, prefer a Context Provider. It is structured, budgeted, and
 
 There is no env-surfacing flag. There is no `capabilities` array. Any fragment that contains forbidden material is rejected at assembly time with a `Validation/ContextContainsForbiddenSource` typed error.
 
-If an extension needs to reference which account it is targeting, it must do so through user-typed input via the [Interaction Protocol](../core/Interaction-Protocol). See [LLM Context Isolation](../security/LLM-Context-Isolation) for the full enforcement model.
+If an extension needs to reference which account it is targeting, it must do so through user-typed input via the [Interaction Protocol](Interaction-Protocol). See [LLM Context Isolation](LLM-Context-Isolation) for the full enforcement model.
 
 ---
 
 ## What a Context Provider can do
 
 - Return fragments of any of the four kinds in a single `provide()` call.
-- Read from the [Resource Registry](../core/Resource-Registry) via `host.resource.read(id)`.
-- Look up prompts from the [Prompt Registry](../core/Prompt-Registry) via `host.prompt.lookup(id)`.
+- Read from the [Resource Registry](Resource-Registry) via `host.resource.read(id)`.
+- Look up prompts from the [Prompt Registry](Prompt-Registry) via `host.prompt.lookup(id)`.
 - Maintain a state slot for pre-computed summaries (optional; avoids slow `provide()` calls).
 - Register prompts and resources for other providers or Commands to reference.
 
@@ -110,8 +110,8 @@ flowchart LR
 A Context Provider can:
 
 - Contribute content directly (via `provide()`).
-- Register a prompt in the [Prompt Registry](../core/Prompt-Registry) for Commands or other providers to reference.
-- Register a resource in the [Resource Registry](../core/Resource-Registry) for other providers or context assembly to fetch.
+- Register a prompt in the [Prompt Registry](Prompt-Registry) for Commands or other providers to reference.
+- Register a resource in the [Resource Registry](Resource-Registry) for other providers or context assembly to fetch.
 
 This layering lets one provider define stable prompts/resources and another compose them.
 
@@ -142,20 +142,20 @@ These are shapes, not code. The wiki does not prescribe implementation.
 
 A deterministic workflow should prefer Context Providers whose contributions are pure functions of session state. A provider that reaches the network on every turn introduces non-determinism; that is a workflow choice, not a core limitation.
 
-See [Determinism and Ordering](../runtime/Determinism-and-Ordering).
+See [Determinism and Ordering](Determinism-and-Ordering).
 
 ---
 
 ## Related pages
 
-- [Context Providers (contract)](../contracts/Context-Providers)
+- [Context Providers (contract)](Context-Providers)
 - [Context Assembly](Context-Assembly)
 - [Compaction and Memory](Compaction-and-Memory)
-- [Hooks (contract)](../contracts/Hooks)
-- [Prompt Registry](../core/Prompt-Registry)
-- [Resource Registry](../core/Resource-Registry)
-- [LLM Context Isolation](../security/LLM-Context-Isolation)
-- [State Machines](../contracts/State-Machines)
+- [Hooks (contract)](Hooks)
+- [Prompt Registry](Prompt-Registry)
+- [Resource Registry](Resource-Registry)
+- [LLM Context Isolation](LLM-Context-Isolation)
+- [State Machines](State-Machines)
 
 ---
 

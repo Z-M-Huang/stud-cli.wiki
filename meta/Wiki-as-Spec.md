@@ -8,7 +8,7 @@ The wiki is the authoritative specification for stud-cli. Code is the implementa
 
 Every architectural decision, every contract shape, every error class, every extension category lives first in the wiki. Code is written against the wiki. When the wiki is silent or unclear, code authors surface the ambiguity as a question — they do not invent detail.
 
-See [CLAUDE.md](../CLAUDE) §1 (rules 1, 6, 7, 8) for the operating rule set.
+See [CLAUDE.md](CLAUDE) §1 (rules 1, 6, 7, 8) for the operating rule set.
 
 ---
 
@@ -24,7 +24,7 @@ See [CLAUDE.md](../CLAUDE) §1 (rules 1, 6, 7, 8) for the operating rule set.
 
 ## Contract versioning, in one paragraph
 
-Every per-category contract page carries a `contractVersion` line and a `## Changelog` section. Pre-release, every contract stays at `1.0.0` and iterations live inside the existing changelog entry. After the first public release, breaking changes append a new entry per [Versioning-and-Compatibility](../contracts/Versioning-and-Compatibility); compatible additive changes bump the minor; documentation-only edits do not require a bump.
+Every per-category contract page carries a `contractVersion` line and a `## Changelog` section. Pre-release, every contract stays at `1.0.0` and iterations live inside the existing changelog entry. After the first public release, breaking changes append a new entry per [Versioning-and-Compatibility](Versioning-and-Compatibility); compatible additive changes bump the minor; documentation-only edits do not require a bump.
 
 ---
 
@@ -41,7 +41,7 @@ The drift check is mechanical: it cannot tell whether a wiki entry is *correct*,
 A PR that changes a per-category contract must:
 
 1. Update the matching wiki contract page to reflect the new shape.
-2. Update the page's `contractVersion` and append a changelog entry per [Versioning-and-Compatibility](../contracts/Versioning-and-Compatibility) (post-release only — pre-release iterations live inside the existing `1.0.0` entry).
+2. Update the page's `contractVersion` and append a changelog entry per [Versioning-and-Compatibility](Versioning-and-Compatibility) (post-release only — pre-release iterations live inside the existing `1.0.0` entry).
 3. State in the PR description which existing extensions, if any, would break, and how migration is expected to work.
 
 Step 3 is a social contract — reviewers enforce it. Steps 1 and 2 are CI-enforced via the drift check.
@@ -61,7 +61,7 @@ Step 3 is a social contract — reviewers enforce it. Steps 1 and 2 are CI-enfor
 
 ## Related pages
 
-- [Versioning-and-Compatibility](../contracts/Versioning-and-Compatibility) — SemVer rules, breaking-change classes, compat matrix.
-- [Contract-Pattern](../contracts/Contract-Pattern) — the meta-shape every category contract specialises.
-- [Deprecation-Policy](../contracts/Deprecation-Policy) — the procedure for removing a field or kind.
+- [Versioning-and-Compatibility](Versioning-and-Compatibility) — SemVer rules, breaking-change classes, compat matrix.
+- [Contract-Pattern](Contract-Pattern) — the meta-shape every category contract specialises.
+- [Deprecation-Policy](Deprecation-Policy) — the procedure for removing a field or kind.
 - [LLM-Authoring-Guide](LLM-Authoring-Guide) — how to edit this wiki without violating its rules.

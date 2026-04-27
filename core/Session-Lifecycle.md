@@ -2,7 +2,7 @@
 
 > `contractVersion`: **1.0.0**
 
-A session is the unit of stud-cli's work. It has a well-defined sequence of states from start to close, persisted by the active [Session Store](../contracts/Session-Store).
+A session is the unit of stud-cli's work. It has a well-defined sequence of states from start to close, persisted by the active [Session Store](Session-Store).
 
 ---
 
@@ -107,8 +107,8 @@ Shutdown drains in-flight work when possible, writes the final acknowledged snap
 
 - [Session Manifest](Session-Manifest)
 - [Persistence and Recovery](Persistence-and-Recovery)
-- [Session Resume](../flows/Session-Resume)
-- [Session Store](../contracts/Session-Store)
+- [Session Resume](Session-Resume)
+- [Session Store](Session-Store)
 
 ---
 

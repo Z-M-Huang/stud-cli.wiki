@@ -60,12 +60,12 @@ Project root is `<cwd>/.stud/` **exactly** — no walk-up into parent directorie
 
 | Signal | Platforms | stud-cli response |
 |---|---|---|
-| `SIGINT` (Ctrl-C) | Linux, macOS, Windows (Ctrl-C) | Graceful turn cancel: stops the current turn at the next cancellation point, persists the state slot if possible, prompts the user (or exits in headless). See [Concurrency and Cancellation § cancellation scopes](../core/Concurrency-and-Cancellation#cancellation-scopes). |
+| `SIGINT` (Ctrl-C) | Linux, macOS, Windows (Ctrl-C) | Graceful turn cancel: stops the current turn at the next cancellation point, persists the state slot if possible, prompts the user (or exits in headless). See [Concurrency and Cancellation § cancellation scopes](Concurrency-and-Cancellation#cancellation-scopes). |
 | `SIGTERM` | Linux, macOS (no Windows equivalent) | Persist-and-exit: final snapshot write, then exit with code `130`. |
 | `SIGHUP` | Linux, macOS | Reserved; no v1 reaction beyond the same persist-and-exit. |
 | Console close (Windows) | Windows | Maps to `SIGTERM`-equivalent: persist-and-exit. |
 
-A second `Ctrl-C` during a graceful cancel escalates to a hard exit that skips further in-flight writes. The last **acknowledged** snapshot is still intact — see [Persistence and Recovery § Crash consistency](../core/Persistence-and-Recovery#crash-consistency).
+A second `Ctrl-C` during a graceful cancel escalates to a hard exit that skips further in-flight writes. The last **acknowledged** snapshot is still intact — see [Persistence and Recovery § Crash consistency](Persistence-and-Recovery#crash-consistency).
 
 ---
 
@@ -75,10 +75,10 @@ A second `Ctrl-C` during a graceful cancel escalates to a hard exit that skips f
 |---|---|
 | `0` | Normal exit (session ended, or user quit cleanly). |
 | `1` | Uncaught error surfaced to the user. |
-| `2` | Validation failure — session did not start. See [Validation Pipeline](../contracts/Validation-Pipeline). |
-| `3` | Trust refused — project not trusted, session did not start. See [Project Trust](../security/Project-Trust). |
+| `2` | Validation failure — session did not start. See [Validation Pipeline](Validation-Pipeline). |
+| `3` | Trust refused — project not trusted, session did not start. See [Project Trust](Project-Trust). |
 | `4` | No interactor available in a session that needed one. See [Headless and Interactor](Headless-and-Interactor). |
-| `5` | Resume failure — manifest could not validate. See [Persistence and Recovery](../core/Persistence-and-Recovery). |
+| `5` | Resume failure — manifest could not validate. See [Persistence and Recovery](Persistence-and-Recovery). |
 | `130` | Terminated by `SIGINT` / `SIGTERM`. Persist-and-exit completed. |
 | `137` | Process killed (e.g., `SIGKILL` or OOM). The last acknowledged snapshot is intact; anything after it is lost. |
 
@@ -91,7 +91,7 @@ Any code outside this list is an implementation defect — the wiki expects code
 | Context | Rule |
 |---|---|
 | File reads (e.g., a tool reading a project file) | Native line endings preserved. Core does not normalize. |
-| File writes by the [Session Store](../contracts/Session-Store) | Store's choice; the bundled [Filesystem store](../reference-extensions/session-stores/Filesystem) writes `\n` (LF) on all platforms for portability of session archives. |
+| File writes by the [Session Store](Session-Store) | Store's choice; the bundled [Filesystem store](Filesystem) writes `\n` (LF) on all platforms for portability of session archives. |
 | LLM context | Line-ending-agnostic; whatever the tool produced is what reaches the request. |
 | stdin read by commands | Native. `\r\n` on Windows is consumed as one terminator. |
 
@@ -117,10 +117,10 @@ CRLF-sensitive tools (diff, regex with `$`) are the tool's problem; core does no
 
 - No TTY assumed even if one is attached.
 - Bundled TUI starts in headless mode.
-- No interactive auth paths are offered in first-run; a provider that requires `Auth.DeviceCode` or `Auth.Password` fails [First Run](../flows/First-Run) with a clear diagnostic rather than hanging.
+- No interactive auth paths are offered in first-run; a provider that requires `Auth.DeviceCode` or `Auth.Password` fails [First Run](First-Run) with a clear diagnostic rather than hanging.
 - Exit codes above are the primary signal; there is no "press any key to exit".
 
-See [Headless and Interactor](Headless-and-Interactor) and [First Run](../flows/First-Run).
+See [Headless and Interactor](Headless-and-Interactor) and [First Run](First-Run).
 
 ---
 
@@ -144,7 +144,7 @@ stud-cli spawns subprocesses for:
 
 - MCP servers with `transport: stdio`.
 - Tools that shell out (e.g., the bundled Bash tool).
-- [CLI-wrapper providers](../reference-extensions/providers/CLI-Wrapper).
+- [CLI-wrapper providers](CLI-Wrapper).
 
 Cross-platform rules:
 
@@ -156,9 +156,9 @@ Cross-platform rules:
 
 ## What this page does not cover
 
-- Containerization strategy for `yolo` mode — see [Sandboxing](../security/Sandboxing).
+- Containerization strategy for `yolo` mode — see [Sandboxing](Sandboxing).
 - Per-provider platform quirks — see each provider page.
-- The TUI's specific terminal capability matrix — see [Default TUI](../reference-extensions/ui/Default-TUI).
+- The TUI's specific terminal capability matrix — see [Default TUI](Default-TUI).
 
 ---
 
@@ -167,8 +167,8 @@ Cross-platform rules:
 - [Project Root](Project-Root)
 - [Headless and Interactor](Headless-and-Interactor)
 - [Launch Arguments](Launch-Arguments)
-- [Concurrency and Cancellation](../core/Concurrency-and-Cancellation)
-- [Persistence and Recovery](../core/Persistence-and-Recovery)
-- [Validation Pipeline](../contracts/Validation-Pipeline)
-- [Project Trust](../security/Project-Trust)
-- [Sandboxing](../security/Sandboxing)
+- [Concurrency and Cancellation](Concurrency-and-Cancellation)
+- [Persistence and Recovery](Persistence-and-Recovery)
+- [Validation Pipeline](Validation-Pipeline)
+- [Project Trust](Project-Trust)
+- [Sandboxing](Sandboxing)

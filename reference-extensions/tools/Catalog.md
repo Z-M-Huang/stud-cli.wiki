@@ -1,6 +1,6 @@
 # Bundled Tools Catalog
 
-The set of tools that ship bundled with stud-cli. These are **reference implementations** — they are illustrative of the [Tools](../../contracts/Tools) contract, not normative definitions. Contract behavior lives in the contract page; this is the at-a-glance list.
+The set of tools that ship bundled with stud-cli. These are **reference implementations** — they are illustrative of the [Tools](Tools) contract, not normative definitions. Contract behavior lives in the contract page; this is the at-a-glance list.
 
 ---
 
@@ -27,9 +27,9 @@ The set may expand; the wiki does not hard-code a count. Check the session's `/t
 
 ## Identity
 
-- Flat names (no origin prefix) — consistent with [Tools](../../contracts/Tools).
+- Flat names (no origin prefix) — consistent with [Tools](Tools).
 - Origin `bundled` in the session manifest.
-- Can be overridden or disabled by global or project layers — see [Configuration Scopes](../../runtime/Configuration-Scopes).
+- Can be overridden or disabled by global or project layers — see [Configuration Scopes](Configuration-Scopes).
 - `/tools` reveals origin and shadowing.
 
 ---
@@ -38,22 +38,22 @@ The set may expand; the wiki does not hard-code a count. Check the session's `/t
 
 - All bundled tools declare sensitivity accurately.
 - Tools that may output sensitive content (e.g., Bash running `env`) declare `mayOutputSensitive: true` so users see the risk in trust prompts.
-- Default redaction by loggers applies to bundled tool outputs per [Secrets Hygiene](../../security/Secrets-Hygiene).
+- Default redaction by loggers applies to bundled tool outputs per [Secrets Hygiene](Secrets-Hygiene).
 
 ---
 
 ## Relationship to the contract
 
-The normative definition of tool shape lives in [Tools](../../contracts/Tools). This catalog is non-normative. If a tool page here implies a behavior not written into the contract, the contract wins — and the tool page is a bug to fix.
+The normative definition of tool shape lives in [Tools](Tools). This catalog is non-normative. If a tool page here implies a behavior not written into the contract, the contract wins — and the tool page is a bug to fix.
 
-Per [CLAUDE.md](../../CLAUDE) rule 6: examples must not become normative.
+Per [CLAUDE.md](CLAUDE) rule 6: examples must not become normative.
 
 ---
 
 ## Related pages
 
-- [Tools (contract)](../../contracts/Tools)
-- [Security Modes](../../security/Security-Modes)
-- [Tool Approvals](../../security/Tool-Approvals)
-- [Configuration Scopes](../../runtime/Configuration-Scopes)
-- [Secrets Hygiene](../../security/Secrets-Hygiene)
+- [Tools (contract)](Tools)
+- [Security Modes](Security-Modes)
+- [Tool Approvals](Tool-Approvals)
+- [Configuration Scopes](Configuration-Scopes)
+- [Secrets Hygiene](Secrets-Hygiene)

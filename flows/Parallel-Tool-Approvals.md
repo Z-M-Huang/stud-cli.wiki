@@ -76,18 +76,18 @@ Once approved, tool calls have no mutual dependency. Running them serially would
 
 A denial on any single tool does not cancel the others. The denied tool's call is replied to with a typed error in the follow-up (`UserDenied` or `GuardDenied`). The LLM sees which calls succeeded, which failed, and which the user rejected, and decides how to proceed.
 
-A `denyAll` response short-circuits the queue — remaining pending approvals are auto-denied, no further prompts appear. See [Tool Approvals](../security/Tool-Approvals).
+A `denyAll` response short-circuits the queue — remaining pending approvals are auto-denied, no further prompts appear. See [Tool Approvals](Tool-Approvals).
 
 ---
 
 ## SM precedence
 
-If an SM is attached and the current turn is a [stage execution](../core/Stage-Executions), each proposed tool call is first checked against the stage's `allowedTools` and any matching [`grantStageTool`](../core/Interaction-Protocol#grantstagetool) token:
+If an SM is attached and the current turn is a [stage execution](Stage-Executions), each proposed tool call is first checked against the stage's `allowedTools` and any matching [`grantStageTool`](Interaction-Protocol#grantstagetool) token:
 
 - In-envelope or token-consuming → **SM-approve**; the security-mode gate is bypassed. Guard hooks still run.
 - Out-of-envelope → core auto-issues one `grantStageTool` interaction (not a mode-gate `Approve`). If granted, a single-use token covers exactly this proposal; on deny or in a headless session, a typed denied-tool-call result returns to the LLM and the stage continues.
 
-Approval serialization applies per `TOOL_CALL` as usual — only one `grantStageTool` prompt is in flight at a time. See [State Machines](../contracts/State-Machines) for the canonical precedence rule.
+Approval serialization applies per `TOOL_CALL` as usual — only one `grantStageTool` prompt is in flight at a time. See [State Machines](State-Machines) for the canonical precedence rule.
 
 ---
 
@@ -97,14 +97,14 @@ Approval serialization applies per `TOOL_CALL` as usual — only one `grantStage
 - A turn-level correlation threads all three records to the same turn.
 - Denials carry the tool name, decider, and reason.
 
-See [Audit Trail](../operations/Audit-Trail).
+See [Audit Trail](Audit-Trail).
 
 ---
 
 ## Related pages
 
-- [Interaction Protocol](../core/Interaction-Protocol)
-- [Tool Approvals](../security/Tool-Approvals)
-- [Concurrency and Cancellation](../core/Concurrency-and-Cancellation)
+- [Interaction Protocol](Interaction-Protocol)
+- [Tool Approvals](Tool-Approvals)
+- [Concurrency and Cancellation](Concurrency-and-Cancellation)
 - [Tool-Call-Cycle](Tool-Call-Cycle)
 - [Headless-Run](Headless-Run)

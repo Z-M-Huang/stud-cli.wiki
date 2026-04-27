@@ -18,9 +18,9 @@ flowchart LR
 
 | MCP surface | Core destination | Doc |
 |---|---|---|
-| Tools | [Tools (contract)](../contracts/Tools) with `executor: remote` | Tool approvals, sensitivity, allowlist — all apply. |
-| Prompts | [Prompt Registry](../core/Prompt-Registry) | Consumed by Commands and Context Providers. |
-| Resources | [Resource Registry](../core/Resource-Registry) | Consumed by Context Providers and context assembly. |
+| Tools | [Tools (contract)](Tools) with `executor: remote` | Tool approvals, sensitivity, allowlist — all apply. |
+| Prompts | [Prompt Registry](Prompt-Registry) | Consumed by Commands and Context Providers. |
+| Resources | [Resource Registry](Resource-Registry) | Consumed by Context Providers and context assembly. |
 
 Treating these as three distinct surfaces is a deliberate architecture choice (see Risk F7 in Plan v3). They are **not** interchangeable: a resource is not a tool; a prompt is not a resource.
 
@@ -33,7 +33,7 @@ Two layers:
 - Global: `~/.stud/mcp.json`.
 - Project: `<cwd>/.stud/mcp.json` (only when project trusted).
 
-Merge per [Configuration Scopes](../runtime/Configuration-Scopes):
+Merge per [Configuration Scopes](Configuration-Scopes):
 
 - Server `id` collisions → project wins.
 - Project disabling a global server by id is supported via `disable: true` on the overriding entry.
@@ -77,10 +77,10 @@ An `mcp.json` that contains no `servers` field contributes nothing but is not a 
 |---|---|---|---|---|
 | `id` | string | Yes | — | Stable identifier; namespace for routed tools / prompts / resources. Unique within the merged set. |
 | `transport` | `"stdio" \| "network"` | Yes | — | Determines which of `command`/`args` or `url` applies. |
-| `command` | string | When `transport: "stdio"` | — | Absolute paths emit a warn diagnostic. Subject to the [secure-defaults](../security/Trust-Model) rules for executable-launching entries. |
+| `command` | string | When `transport: "stdio"` | — | Absolute paths emit a warn diagnostic. Subject to the [secure-defaults](Trust-Model) rules for executable-launching entries. |
 | `args` | `string[]` | No | `[]` | Positional arguments for `stdio` transport. |
 | `url` | string | When `transport: "network"` | — | TLS is enforced. Plaintext `http://` is rejected. |
-| `env` | `map<string, EnvReference>` | No | `{}` | Per-server env injected through the [Env Provider](../core/Env-Provider). **References only, never resolved values.** See [Secrets Hygiene](../security/Secrets-Hygiene). |
+| `env` | `map<string, EnvReference>` | No | `{}` | Per-server env injected through the [Env Provider](Env-Provider). **References only, never resolved values.** See [Secrets Hygiene](Secrets-Hygiene). |
 | `disable` | bool | No | `false` | Disables an inherited server by `id` without replacement. |
 | `trustRequired` | bool | No | `false` | Reserved for a future explicit-trust flag; v1 inherits project trust. |
 
@@ -91,11 +91,11 @@ An `mcp.json` that contains no `servers` field contributes nothing but is not a 
 | Same `id` in global and project | Project entry replaces the global entry wholesale — fields are not deep-merged. |
 | Project sets `disable: true` on an inherited `id` | The server is removed from the merged set. |
 | New `id` at any layer | Added to the merged set. |
-| Duplicate `id` within the same layer | Shape error; the session refuses to start. See [Validation Pipeline](../contracts/Validation-Pipeline). |
+| Duplicate `id` within the same layer | Shape error; the session refuses to start. See [Validation Pipeline](Validation-Pipeline). |
 
 ### `EnvReference`
 
-The `env` map values follow the same shape as `settings.json` `env` values — `"${NAME}"` for an OS env indirection, or a literal string. Literal strings are a project-scope commit footgun; see [Secrets Hygiene](../security/Secrets-Hygiene).
+The `env` map values follow the same shape as `settings.json` `env` values — `"${NAME}"` for an OS env indirection, or a literal string. Literal strings are a project-scope commit footgun; see [Secrets Hygiene](Secrets-Hygiene).
 
 ---
 
@@ -117,7 +117,7 @@ sequenceDiagram
     Client->>Server: goodbye / SIGTERM
 ```
 
-See [Extension Lifecycle](../core/Extension-Lifecycle).
+See [Extension Lifecycle](Extension-Lifecycle).
 
 ---
 
@@ -125,15 +125,15 @@ See [Extension Lifecycle](../core/Extension-Lifecycle).
 
 Server startup inherits project trust for project-scope `mcp.json`. Global `mcp.json` is trusted once at setup; material edits prompt again.
 
-See [MCP Trust](../security/MCP-Trust).
+See [MCP Trust](MCP-Trust).
 
 ---
 
 ## Naming and routing
 
-- Tools contributed by server `S` are registered with names namespaced internally (e.g., `mcp:S:name`) but may be **exposed** in the tool manifest by flat name per the [Tools](../contracts/Tools) flat-name rule. Shadowing applies uniformly.
-- Prompts registered as `mcp:S:name` in [Prompt Registry](../core/Prompt-Registry).
-- Resources registered as `mcp:S:name` in [Resource Registry](../core/Resource-Registry).
+- Tools contributed by server `S` are registered with names namespaced internally (e.g., `mcp:S:name`) but may be **exposed** in the tool manifest by flat name per the [Tools](Tools) flat-name rule. Shadowing applies uniformly.
+- Prompts registered as `mcp:S:name` in [Prompt Registry](Prompt-Registry).
+- Resources registered as `mcp:S:name` in [Resource Registry](Resource-Registry).
 
 Prompt and resource IDs are always namespaced to avoid collision; tool names may shadow and conform to the flat-name rule.
 
@@ -162,19 +162,19 @@ sequenceDiagram
     Core-->>LLM: result
 ```
 
-Approval flow is identical to local tools — [Tool Approvals](../security/Tool-Approvals) applies. Remote-ness does not change the gate.
+Approval flow is identical to local tools — [Tool Approvals](Tool-Approvals) applies. Remote-ness does not change the gate.
 
 ---
 
 ## Prompt usage
 
-Commands and Context Providers use the [Prompt Registry](../core/Prompt-Registry) host API to look up and render MCP prompts. The hard ban on env / `settings.json` / credentials / secrets applies to MCP-sourced prompts the same way it applies to Context Provider prompts — see [LLM Context Isolation](../security/LLM-Context-Isolation).
+Commands and Context Providers use the [Prompt Registry](Prompt-Registry) host API to look up and render MCP prompts. The hard ban on env / `settings.json` / credentials / secrets applies to MCP-sourced prompts the same way it applies to Context Provider prompts — see [LLM Context Isolation](LLM-Context-Isolation).
 
 ---
 
 ## Resource usage
 
-Context Providers use the [Resource Registry](../core/Resource-Registry) host API to reference MCP resources in their contributions. Reads are lazy; network sensitivity audited.
+Context Providers use the [Resource Registry](Resource-Registry) host API to reference MCP resources in their contributions. Reads are lazy; network sensitivity audited.
 
 ---
 
@@ -186,7 +186,7 @@ Content from MCP (tool outputs, prompt text, resource payloads) is **untrusted**
 - Prompts from MCP are data, not code; they still render deterministically.
 - Resource content inlined via resource-binding contributions is subject to compaction / budgeting — and prompt injection risk.
 
-See [LLM Context Isolation](../security/LLM-Context-Isolation).
+See [LLM Context Isolation](LLM-Context-Isolation).
 
 ---
 
@@ -196,7 +196,7 @@ Reload triggers server re-handshake per the reload behavior of each category (To
 
 - Add tools / prompts / resources → diagnostic + new registry entries.
 - Remove tools / prompts / resources → `ResourceMissing` / `PromptMissing` errors if references dangled.
-- Change tool semantics under the same name → shadowing outcomes per [Tools](../contracts/Tools).
+- Change tool semantics under the same name → shadowing outcomes per [Tools](Tools).
 
 ---
 
@@ -209,15 +209,15 @@ MCP lifecycle events:
 - `MCPServerAddedTools` / `MCPServerRemovedTools` (same for prompts and resources).
 - `MCPServerTrusted` / `MCPServerTrustRevoked` on trust changes.
 
-See [Audit Trail](../operations/Audit-Trail).
+See [Audit Trail](Audit-Trail).
 
 ---
 
 ## What MCP does not replace
 
-- [Providers](../contracts/Providers) — MCP is not an LLM backend.
-- [Session Store](../contracts/Session-Store) — MCP resources are not session persistence.
-- [Hooks](../contracts/Hooks) — MCP does not run inside the session's stage pipeline.
+- [Providers](Providers) — MCP is not an LLM backend.
+- [Session Store](Session-Store) — MCP resources are not session persistence.
+- [Hooks](Hooks) — MCP does not run inside the session's stage pipeline.
 
 MCP is an external content and tool-execution pipe. Its surfaces route **into** core destinations; core does not route the session through MCP.
 
@@ -225,13 +225,13 @@ MCP is an external content and tool-execution pipe. Its surfaces route **into** 
 
 ## Related pages
 
-- [Tools (contract)](../contracts/Tools)
-- [Prompt Registry](../core/Prompt-Registry)
-- [Resource Registry](../core/Resource-Registry)
-- [MCP Trust](../security/MCP-Trust)
-- [Configuration Scopes](../runtime/Configuration-Scopes)
-- [Project Trust](../security/Project-Trust)
-- [Tool Approvals](../security/Tool-Approvals)
-- [LLM Context Isolation](../security/LLM-Context-Isolation)
-- [Extension Lifecycle](../core/Extension-Lifecycle)
-- [Audit Trail](../operations/Audit-Trail)
+- [Tools (contract)](Tools)
+- [Prompt Registry](Prompt-Registry)
+- [Resource Registry](Resource-Registry)
+- [MCP Trust](MCP-Trust)
+- [Configuration Scopes](Configuration-Scopes)
+- [Project Trust](Project-Trust)
+- [Tool Approvals](Tool-Approvals)
+- [LLM Context Isolation](LLM-Context-Isolation)
+- [Extension Lifecycle](Extension-Lifecycle)
+- [Audit Trail](Audit-Trail)

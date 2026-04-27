@@ -1,6 +1,6 @@
 # File logger (bundled)
 
-The bundled file logger. Ships with stud-cli, always loaded, writes log records to disk under the user's global scope. This page is a **reference extension** description — it describes how the bundled file logger behaves, not a normative contract. Normative rules live at [Loggers](../../contracts/Loggers).
+The bundled file logger. Ships with stud-cli, always loaded, writes log records to disk under the user's global scope. This page is a **reference extension** description — it describes how the bundled file logger behaves, not a normative contract. Normative rules live at [Loggers](Loggers).
 
 ---
 
@@ -31,7 +31,7 @@ The file logger is the **default persistent sink**. A stud-cli installation with
 | macOS | `$HOME/.stud/logs/session-<sessionId>.log`. |
 | Windows | `%USERPROFILE%\.stud\logs\session-<sessionId>.log`. |
 
-See [Platform Integration § Directory resolution](../../runtime/Platform-Integration#directory-resolution) for the global-scope resolution rules. A user who prefers a different path overrides through the logger's configuration in [`settings.json`](../../contracts/Settings-Shape).
+See [Platform Integration § Directory resolution](Platform-Integration#directory-resolution) for the global-scope resolution rules. A user who prefers a different path overrides through the logger's configuration in [`settings.json`](Settings-Shape).
 
 One file per session. The file name embeds the session id so resumes land in the same file and concurrent sessions do not collide.
 
@@ -54,13 +54,13 @@ One record per line, UTF-8, LF line endings on every platform. Records are seria
 | `sessionId` | The session this record belongs to. |
 | `payload` | Record-specific body. Subject to [redaction](#redaction). |
 
-Audit records pass through **unredacted** per [Loggers § Security notes](../../contracts/Loggers#security-notes). Event and diagnostic records are subject to the redaction filter.
+Audit records pass through **unredacted** per [Loggers § Security notes](Loggers#security-notes). Event and diagnostic records are subject to the redaction filter.
 
 ---
 
 ## Levels and `--debug`
 
-Default level is `info`. The [`--debug`](../../runtime/Launch-Arguments#--debug) launch flag or `logging.level: "debug"` in [`settings.json`](../../contracts/Settings-Shape) lowers the threshold to `debug`. `trace` is reserved for implementation-detailed development builds; users do not enable it through configuration in v1.
+Default level is `info`. The [`--debug`](Launch-Arguments#--debug) launch flag or `logging.level: "debug"` in [`settings.json`](Settings-Shape) lowers the threshold to `debug`. `trace` is reserved for implementation-detailed development builds; users do not enable it through configuration in v1.
 
 ```mermaid
 flowchart LR
@@ -73,19 +73,19 @@ flowchart LR
     Redact --> Write[append line to file]
 ```
 
-The precedence is [Launch Arguments § Precedence](../../runtime/Launch-Arguments#precedence): CLI flag beats `settings.json` beats default.
+The precedence is [Launch Arguments § Precedence](Launch-Arguments#precedence): CLI flag beats `settings.json` beats default.
 
 ---
 
 ## Redaction
 
-The file logger runs every non-audit record through the **same redaction pipeline** used by every other logger. See [Secrets Hygiene § Redaction pipeline](../../security/Secrets-Hygiene#redaction-pipeline) and [Loggers § Debug-level redaction](../../contracts/Loggers#debug-level-redaction).
+The file logger runs every non-audit record through the **same redaction pipeline** used by every other logger. See [Secrets Hygiene § Redaction pipeline](Secrets-Hygiene#redaction-pipeline) and [Loggers § Debug-level redaction](Loggers#debug-level-redaction).
 
 Key rules for the bundled file logger specifically:
 
 - `redactSecrets: false` paired with `level: debug` is a **validation error** at load time — the logger refuses to activate. The session starts with a `LoggerConfigRejected` diagnostic and without this logger.
 - The redaction filter cannot be replaced through `settings.json`. Users may tighten (extend the deny-list) but not weaken.
-- Known env keys referenced in [`settings.json`](../../contracts/Settings-Shape) `env` are added to the redaction deny-list automatically. An API key referenced as `env:ANTHROPIC_API_KEY` never appears in log output, regardless of the record producer's discipline.
+- Known env keys referenced in [`settings.json`](Settings-Shape) `env` are added to the redaction deny-list automatically. An API key referenced as `env:ANTHROPIC_API_KEY` never appears in log output, regardless of the record producer's discipline.
 - Audit records are written unredacted because they are the operator's accountability trail. If an audit record carries a resolved secret, the bug is in the audit event definition, not the logger — open an issue at the producer page.
 
 ---
@@ -107,9 +107,9 @@ The state slot is reserved for rotation counters so that future rotation support
 
 ## Backpressure
 
-The logger uses a bounded in-memory queue between the event bus and the file writer. Overflow drops the oldest non-audit record and emits a `LoggerBackpressureDrop` diagnostic. Audit records are never dropped — a full queue stalls non-audit drains first; if the audit sub-queue also fills, the session transitions to `Degraded` per [Error Model](../../core/Error-Model).
+The logger uses a bounded in-memory queue between the event bus and the file writer. Overflow drops the oldest non-audit record and emits a `LoggerBackpressureDrop` diagnostic. Audit records are never dropped — a full queue stalls non-audit drains first; if the audit sub-queue also fills, the session transitions to `Degraded` per [Error Model](Error-Model).
 
-See [Loggers § Security notes — Backpressure](../../contracts/Loggers#security-notes).
+See [Loggers § Security notes — Backpressure](Loggers#security-notes).
 
 ---
 
@@ -122,7 +122,7 @@ See [Loggers § Security notes — Backpressure](../../contracts/Loggers#securit
 | File already open by another process | The logger uses a shared-append open mode on all platforms, so this is not a failure. If the OS rejects it, the session starts without the file logger and emits a diagnostic. |
 | Process killed mid-write | Filesystem is left with a partial last line. The logger writes one record per append call and never splits a record across appends, so a torn line indicates process termination mid-write, not mid-record corruption. |
 
-See [Error Model](../../core/Error-Model) for retry posture on transient I/O.
+See [Error Model](Error-Model) for retry posture on transient I/O.
 
 ---
 
@@ -156,10 +156,10 @@ These are explicit v1 trade-offs. The contract does not preclude a future versio
 
 ## Related pages
 
-- [Loggers (contract)](../../contracts/Loggers)
-- [Secrets Hygiene](../../security/Secrets-Hygiene)
-- [Launch Arguments § --debug](../../runtime/Launch-Arguments#--debug)
-- [Settings Shape](../../contracts/Settings-Shape)
-- [Platform Integration § Directory resolution](../../runtime/Platform-Integration#directory-resolution)
-- [Audit Trail](../../operations/Audit-Trail)
-- [Error Model](../../core/Error-Model)
+- [Loggers (contract)](Loggers)
+- [Secrets Hygiene](Secrets-Hygiene)
+- [Launch Arguments § --debug](Launch-Arguments#--debug)
+- [Settings Shape](Settings-Shape)
+- [Platform Integration § Directory resolution](Platform-Integration#directory-resolution)
+- [Audit Trail](Audit-Trail)
+- [Error Model](Error-Model)

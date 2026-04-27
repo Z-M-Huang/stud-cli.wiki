@@ -35,7 +35,7 @@ Trust in v1 is **binary and absolute**: a trusted extension runs in-process with
 - Read any non-secret file the user can read.
 - Call any tool registered with core.
 - Reach the network (subject to [Security Modes](Security-Modes) for tool calls only; other network I/O is not gated).
-- Request env values through the [Env Provider](../core/Env-Provider) (scoped by name).
+- Request env values through the [Env Provider](Env-Provider) (scoped by name).
 - Register as any category (Providers, Tools, Hooks, UI, Loggers, SM, Commands, Session Store, Context Providers).
 
 What trust **never** grants:
@@ -54,7 +54,7 @@ Entering a new working directory may load code. That is a security event. Core t
 - First discovery of a new `<cwd>/.stud/` prompts the user. See [Project Trust](Project-Trust).
 - Trust decisions persist in a user-global trust list keyed by path.
 - `mcp.json` inside a trusted project is covered by the project's trust (MCP servers declared there run without re-prompt). See [MCP Trust](MCP-Trust).
-- A project's ordering-manifest rewrites are effectively control-plane actions; trusting a project implicitly trusts its ordering. See [Configuration Scopes](../runtime/Configuration-Scopes).
+- A project's ordering-manifest rewrites are effectively control-plane actions; trusting a project implicitly trusts its ordering. See [Configuration Scopes](Configuration-Scopes).
 
 ---
 
@@ -101,9 +101,9 @@ Trust is necessary but not sufficient; the following pages layer further control
 | Surface | Not replaced by trust |
 |---|---|
 | [Security Modes](Security-Modes) | A trusted tool still prompts in `ask` mode. |
-| [State Machines](../contracts/State-Machines) | SM authority applies to trusted tools just as to untrusted ones. |
-| [Capability Negotiation](../contracts/Capability-Negotiation) | A trusted Provider still must advertise the capabilities the session depends on. |
-| [Validation Pipeline](../contracts/Validation-Pipeline) | Shape, version, schema checks run for every extension regardless of tier. |
+| [State Machines](State-Machines) | SM authority applies to trusted tools just as to untrusted ones. |
+| [Capability Negotiation](Capability-Negotiation) | A trusted Provider still must advertise the capabilities the session depends on. |
+| [Validation Pipeline](Validation-Pipeline) | Shape, version, schema checks run for every extension regardless of tier. |
 
 ---
 
@@ -124,4 +124,4 @@ The trust list can be edited. Removing a path causes the next entry into that di
 - [Tool Approvals](Tool-Approvals)
 - [MCP Trust](MCP-Trust)
 - [Sandboxing](Sandboxing)
-- [Configuration Scopes](../runtime/Configuration-Scopes)
+- [Configuration Scopes](Configuration-Scopes)

@@ -10,18 +10,18 @@ The explicit v1 decision about **how** trusted extensions run: in-process, witho
 
 CI enforces this: a code-level no-sandbox-claim assertion scans the codebase for prose, comments, or messages implying v1 extensions are sandboxed and fails the build on any hit.
 
-An extension that passes [Validation](../contracts/Validation-Pipeline) and trust checks may:
+An extension that passes [Validation](Validation-Pipeline) and trust checks may:
 
 - Access any file the user can.
 - Reach the network.
-- Read env values through the [Env Provider](../core/Env-Provider) (scoped by declared name).
+- Read env values through the [Env Provider](Env-Provider) (scoped by declared name).
 - Allocate memory, spawn subprocesses, and block the event loop.
 - See the session manifest, the event bus (per subscription), and the command bus.
 
 Isolation is **not** a runtime control in v1. The controls that are:
 
 - [Project Trust](Project-Trust) — consent gate for loading.
-- [Validation Pipeline](../contracts/Validation-Pipeline) — shape, version, schema checks.
+- [Validation Pipeline](Validation-Pipeline) — shape, version, schema checks.
 - [LLM Context Isolation](LLM-Context-Isolation) — secrets don't reach the model by default.
 - [Security Modes](Security-Modes) — tool-call gating (work plane only).
 
@@ -50,7 +50,7 @@ This is **load-bearing for the trust story** — the trust prompt is the decisio
 
 | Concern | v1 posture |
 |---|---|
-| A bad extension crashes the session | Yes. The process dies; resume via [Session Store](../contracts/Session-Store). |
+| A bad extension crashes the session | Yes. The process dies; resume via [Session Store](Session-Store). |
 | A bad extension reads another extension's state | Possible. State slots are not memory-protected. |
 | A bad hook blocks the event loop | Possible. Concurrency-and-Cancellation documents timeouts, not hard preemption. |
 | A bad extension reaches the network | Possible. Network egress is not gated in v1 except via tool-call approval paths. |
@@ -79,11 +79,11 @@ v1 picks none of these. Each is a conscious future investment.
 
 ## What the wiki may not imply
 
-Per [CLAUDE.md](../CLAUDE) rule 2 and the "Never" list:
+Per [CLAUDE.md](CLAUDE) rule 2 and the "Never" list:
 
 - Do **not** imply the v1 extension host is sandboxed.
 - Do **not** assume a project-scope extension is less privileged at runtime than a bundled one.
-- Do **not** treat the [Host API](../core/Host-API) surface as a capability boundary — it is an ergonomic API, not a permission boundary in v1.
+- Do **not** treat the [Host API](Host-API) surface as a capability boundary — it is an ergonomic API, not a permission boundary in v1.
 
 Pages that cover trust, secrets, approvals, or sandboxing propagate the "v1 is in-process" invariant where a reader might land cold. The dedicated [Sandboxing](Sandboxing) page states explicitly that v1 has no sandbox, extensions run in the same Node process as core, and any sandbox design is post-v1 only.
 

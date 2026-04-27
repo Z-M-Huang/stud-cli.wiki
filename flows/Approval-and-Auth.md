@@ -34,7 +34,7 @@ sequenceDiagram
 
 The **request** carries enough context for the interactor to render a meaningful prompt (tool name, argument preview, origin of the tool, current working directory summary). The **response** is a typed decision: `approve`, `approveOnce`, `deny`, or `denyAll`.
 
-See [Tool Approvals](../security/Tool-Approvals), [Interaction Protocol](../core/Interaction-Protocol).
+See [Tool Approvals](Tool-Approvals), [Interaction Protocol](Interaction-Protocol).
 
 ---
 
@@ -68,7 +68,7 @@ sequenceDiagram
     Core-->>TUI: provider ready
 ```
 
-The out-of-band browser step is the user's responsibility. Core and the provider wait via polling; the interactor displays the code and URL and may optionally offer to open the browser. On success, the provider stores the credential **by reference** (see [Env Provider](../core/Env-Provider), [Secrets Hygiene](../security/Secrets-Hygiene)) — the resolved token never enters the session manifest.
+The out-of-band browser step is the user's responsibility. Core and the provider wait via polling; the interactor displays the code and URL and may optionally offer to open the browser. On success, the provider stores the credential **by reference** (see [Env Provider](Env-Provider), [Secrets Hygiene](Secrets-Hygiene)) — the resolved token never enters the session manifest.
 
 ---
 
@@ -78,7 +78,7 @@ The out-of-band browser step is the user's responsibility. Core and the provider
 - **Response is bounded in time.** A request may carry a timeout; if the interactor does not respond, core treats the request as `Timeout` and the caller decides what to do (a tool-approval timeout denies the call; a device-code timeout fails auth).
 - **Multiple interactors may be active concurrently.** A request fans out to every active interactor; the first to respond wins (`InteractionAnswered` is broadcast; late responses receive `Session/InteractionAlreadyAnswered`). Per-interactor FIFO is preserved; cross-interactor resolution is race-to-answer. Parallel tool approvals are serialized inside core, not at the interactor. See [Parallel-Tool-Approvals](Parallel-Tool-Approvals).
 
-See [UI (contract)](../contracts/UI).
+See [UI (contract)](UI).
 
 ---
 
@@ -89,25 +89,25 @@ If an SM is attached, the stage's `allowedTools` plus any active `grantStageTool
 - **in envelope** (in `allowedTools` or matching token) → SM-approve; mode gate bypassed; guard hooks still run.
 - **out of envelope** → core auto-issues a `grantStageTool` interaction; the interactor's response decides. Approve mints a single-use token for exactly that proposal; deny / defer / no interactor → tool blocked.
 
-This is the same SM-precedence rule repeated because a reader may land here cold: **SM runs first; SM-approve → run in any mode; SM-deny → block in any mode; no SM attached → mode gate applies.** See [Security Modes](../security/Security-Modes).
+This is the same SM-precedence rule repeated because a reader may land here cold: **SM runs first; SM-approve → run in any mode; SM-deny → block in any mode; no SM attached → mode gate applies.** See [Security Modes](Security-Modes).
 
 ---
 
 ## Audit
 
-- `ToolCallApproved` / `ToolCallDenied` — the `decider` field and the full denier→error-code mapping are defined in [Tool Approvals — Denial shapes](../security/Tool-Approvals#denial-shapes) and [Tool Approvals — Approval audit records](../security/Tool-Approvals#approval-audit-records). This page does not restate the mapping.
+- `ToolCallApproved` / `ToolCallDenied` — the `decider` field and the full denier→error-code mapping are defined in [Tool Approvals — Denial shapes](Tool-Approvals#denial-shapes) and [Tool Approvals — Approval audit records](Tool-Approvals#approval-audit-records). This page does not restate the mapping.
 - `AuthCompleted` with provider ID and credential reference (never the resolved token).
 - Correlation ID threads request → response → resulting action.
 
-See [Audit Trail](../operations/Audit-Trail).
+See [Audit Trail](Audit-Trail).
 
 ---
 
 ## Related pages
 
-- [Interaction Protocol](../core/Interaction-Protocol)
-- [UI (contract)](../contracts/UI)
-- [Tool Approvals](../security/Tool-Approvals)
-- [Env Provider](../core/Env-Provider)
-- [Secrets Hygiene](../security/Secrets-Hygiene)
+- [Interaction Protocol](Interaction-Protocol)
+- [UI (contract)](UI)
+- [Tool Approvals](Tool-Approvals)
+- [Env Provider](Env-Provider)
+- [Secrets Hygiene](Secrets-Hygiene)
 - [Parallel-Tool-Approvals](Parallel-Tool-Approvals)

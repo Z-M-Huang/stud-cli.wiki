@@ -78,9 +78,9 @@ On success, the resumed session is ready for the next turn. If prior extensions 
 
 ## Related pages
 
-- [Session Manifest](../core/Session-Manifest)
-- [Persistence and Recovery](../core/Persistence-and-Recovery)
-- [Session Lifecycle](../core/Session-Lifecycle)
+- [Session Manifest](Session-Manifest)
+- [Persistence and Recovery](Persistence-and-Recovery)
+- [Session Lifecycle](Session-Lifecycle)
 - [Session Resume + Critical Drift](Session-Resume-Drift)
 
 ---

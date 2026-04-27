@@ -55,7 +55,7 @@ sequenceDiagram
 - Guard hooks ran after approval, **before** execute.
 - In `allowlist` mode with `Edit` allowlisted, approval would have skipped the interactor.
 
-See [Tool Approvals](../security/Tool-Approvals).
+See [Tool Approvals](Tool-Approvals).
 
 ---
 
@@ -67,7 +67,7 @@ A denial (by user, SM, or a guard hook):
 - A typed `ToolTerminal` / `UserDenied` (or `GuardDenied`) error returned to the LLM in the follow-up.
 - The LLM decides how to react (give up, ask the user, propose a different tool).
 
-See [Error Model](../core/Error-Model).
+See [Error Model](Error-Model).
 
 ---
 
@@ -80,7 +80,7 @@ See [Error Model](../core/Error-Model).
 | `post-TOOL_CALL transform` | Redact sensitive output; limit size. |
 | `post-TOOL_CALL observer` | Log, audit, metric. |
 
-See [Hooks (contract)](../contracts/Hooks), [Hook-Interception](Hook-Interception).
+See [Hooks (contract)](Hooks), [Hook-Interception](Hook-Interception).
 
 ---
 
@@ -92,7 +92,7 @@ Records emitted:
 - `ToolInvocationStarted`.
 - `ToolInvocationSucceeded`.
 
-Correlation ID threads all three. See [Audit Trail](../operations/Audit-Trail).
+Correlation ID threads all three. See [Audit Trail](Audit-Trail).
 
 ---
 
@@ -104,10 +104,10 @@ After the tool result, core composes a **follow-up request** that includes the t
 
 ## Related pages
 
-- [Message Loop](../core/Message-Loop)
-- [Tools (contract)](../contracts/Tools)
-- [Hooks (contract)](../contracts/Hooks)
-- [Tool Approvals](../security/Tool-Approvals)
-- [Interaction Protocol](../core/Interaction-Protocol)
+- [Message Loop](Message-Loop)
+- [Tools (contract)](Tools)
+- [Hooks (contract)](Hooks)
+- [Tool Approvals](Tool-Approvals)
+- [Interaction Protocol](Interaction-Protocol)
 - [Hook-Interception](Hook-Interception)
 - [State-Machine-Workflow](State-Machine-Workflow)

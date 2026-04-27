@@ -24,13 +24,13 @@ When text and code disagree, the wiki is the spec and the code is the bug. Updat
    - Session manifest never stores resolved secrets — only references.
    - Extension isolation: v1 is in-process, no sandbox.
 3. **Mermaid diagrams are encouraged where they help, not mandatory.** Do not force diagrams onto pages that do not need them. When you include a diagram, **label every node and every arrow**. Unlabeled diagrams are bugs.
-4. **The Glossary is authoritative.** Introduce new terms in [overview/Glossary](overview/Glossary) **first**, then use them. Pay special attention to the load-bearing vocabulary: `bundled`, `built-in`, `first-party`, `reference`, `default`, `immutable`, `attached`, `loaded`, `active`. Never use `built-in` on normative pages — prefer `bundled` or `core`.
+4. **The Glossary is authoritative.** Introduce new terms in [overview/Glossary](Glossary) **first**, then use them. Pay special attention to the load-bearing vocabulary: `bundled`, `built-in`, `first-party`, `reference`, `default`, `immutable`, `attached`, `loaded`, `active`. Never use `built-in` on normative pages — prefer `bundled` or `core`.
 5. **`_Sidebar.md` is the navigation contract.** Update it whenever the tree changes. Every file that exists should be reachable from the sidebar.
 6. **Normative content lives in `contracts/` and `core/`.** Examples live in `reference-extensions/` and `providers/`. Do not let examples become normative. If a contract field's meaning drifts into a reference page, the contract page is the bug to fix first.
-7. **Every contract page carries a `contractVersion` line and a changelog section.** Breaking changes append a new entry. See [contracts/Versioning-and-Compatibility](contracts/Versioning-and-Compatibility).
+7. **Every contract page carries a `contractVersion` line and a changelog section.** Breaking changes append a new entry. See [contracts/Versioning-and-Compatibility](Versioning-and-Compatibility).
 8. **When text and code disagree, the wiki is the spec and the code is the bug.** Update the wiki first; open an issue for code.
 9. **Rule of thumb for extensibility:** If an extension could replace it, declare it as an extension category. If an extension must interoperate with it, document it in `core/` and expose it only through the extension's contract.
-10. **Do not imply a surface is extensible when [Extensibility Boundary](overview/Extensibility-Boundary) lists it as core-only, and vice versa.** That page is the boundary's source of truth.
+10. **Do not imply a surface is extensible when [Extensibility Boundary](Extensibility-Boundary) lists it as core-only, and vice versa.** That page is the boundary's source of truth.
 
 ---
 
@@ -55,11 +55,13 @@ Page names: `Title-Case-With-Hyphens.md`. Hyphens, not underscores, not spaces.
 
 Root files: `Home.md`, `_Sidebar.md`, `CLAUDE.md`.
 
-Cross-links use markdown link style with relative paths:
-- Same folder: `[Glossary](Glossary)`.
-- Other folder: `[Session Manifest](../core/Session-Manifest)`.
+Cross-links use markdown link style with the **bare page basename**, no folder prefix and no `.md` extension. GitHub Wiki uses a flat URL namespace — every page is served at `/wiki/<basename>` regardless of which folder the source file lives in. Folder paths in link targets do not resolve and produce 404s.
 
-Do not add a `.md` extension to wiki links; GitHub resolves without it.
+- Correct: `[Glossary](Glossary)`, `[Session Manifest](Session-Manifest)`, `[Context Providers contract](Context-Providers)`.
+- Wrong: `[Glossary](overview/Glossary)`, `[Session Manifest](../core/Session-Manifest)`, `[Context Providers](Context-Providers.md)`.
+- Anchors are appended directly to the basename: `[§ Section](Page-Name#section-id)`.
+
+Because the namespace is flat, **page basenames must be globally unique across the entire wiki**, even across folders. Adding `core/Foo.md` while `contracts/Foo.md` already exists would cause one of the two to become unreachable. If two pages legitimately need similar names, disambiguate the basename (for example, `Context-Providers-Overview` vs. `Context-Providers`).
 
 ---
 
@@ -99,7 +101,7 @@ Prefer more files over long files. Reading Paths and the sidebar exist to help n
 2. **Update every page that references a changed decision.** Contradictions between pages are bugs.
 3. **Update the Glossary before using new terms.**
 4. **Update `_Sidebar.md` when the tree changes.**
-5. **Update [Reading Paths](meta/Reading-Paths) when adding a page that belongs in an audience tour.**
+5. **Update [Reading Paths](Reading-Paths) when adding a page that belongs in an audience tour.**
 6. **Surface ambiguity as a question — do not invent detail.** If the architecture is silent on a case, say "out of scope for v1" rather than inventing a rule.
 7. **Bump `contractVersion` on any contract change.** Breaking changes append a changelog entry.
 
@@ -121,12 +123,12 @@ Prefer more files over long files. Reading Paths and the sidebar exist to help n
 - Invent a feature that has not been confirmed in the [plan](../../) or an accepted pull request.
 - Restate content unnecessarily. (Safety-critical invariants may repeat; see rule 2.)
 - Leave a diagram unlabeled.
-- Change terminology silently — update the [Glossary](overview/Glossary) first.
+- Change terminology silently — update the [Glossary](Glossary) first.
 - Let a reference or provider page redefine a contract field.
 - Imply runtime mode switching exists. Mode is session-fixed.
 - Imply the v1 extension host is sandboxed. It is not.
 - Store or document resolved secrets in the session manifest.
-- Introduce a new extension category without moving through the [Extensibility Boundary change process](overview/Extensibility-Boundary#changing-the-boundary).
+- Introduce a new extension category without moving through the [Extensibility Boundary change process](Extensibility-Boundary#changing-the-boundary).
 - Write `built-in` on a normative page — use `bundled` or `core`.
 - Add a page without updating `_Sidebar.md`.
 - Name an on-disk file for the ordering manifest — the wiki is implementation-free.
@@ -136,7 +138,7 @@ Prefer more files over long files. Reading Paths and the sidebar exist to help n
 
 ## When you hit a case the wiki does not cover
 
-1. Check the [Glossary](overview/Glossary) for vocabulary that might already apply.
-2. Check [Extensibility Boundary](overview/Extensibility-Boundary) to see whether the surface is core or extensible.
+1. Check the [Glossary](Glossary) for vocabulary that might already apply.
+2. Check [Extensibility Boundary](Extensibility-Boundary) to see whether the surface is core or extensible.
 3. Check the relevant `contracts/` page for precedent.
 4. If still unclear, open an issue rather than adding speculation to a page.

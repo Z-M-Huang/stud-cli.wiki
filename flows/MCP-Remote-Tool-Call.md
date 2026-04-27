@@ -8,7 +8,7 @@ A tool call whose executor lives behind an MCP server. The call shape looks iden
 
 - `<cwd>/.stud/mcp.json` declares one MCP server: `figma` (remote HTTPS endpoint).
 - Project trust granted; MCP trust inherited.
-- MCP client connected at session start; surfaced tools registered under the flat Tool name `figma.get_design_context` (or whatever name the server advertises — name collision with bundled tools is handled by the [Tool Shadowing](../security/Tool-Approvals) rules).
+- MCP client connected at session start; surfaced tools registered under the flat Tool name `figma.get_design_context` (or whatever name the server advertises — name collision with bundled tools is handled by the [Tool Shadowing](Tool-Approvals) rules).
 - Mode: `ask`. No SM attached.
 
 ---
@@ -41,7 +41,7 @@ sequenceDiagram
     Core-->>TUI: render
 ```
 
-From the LLM, hooks, and SM's view, this is **an ordinary tool call**. The remote dispatch is a detail of the executor. See [Tools (contract)](../contracts/Tools), [MCP](../integrations/MCP).
+From the LLM, hooks, and SM's view, this is **an ordinary tool call**. The remote dispatch is a detail of the executor. See [Tools (contract)](Tools), [MCP](MCP).
 
 ---
 
@@ -49,8 +49,8 @@ From the LLM, hooks, and SM's view, this is **an ordinary tool call**. The remot
 
 - **Routing.** The tool's executor field names the MCP server. Core dispatches through the MCP client rather than calling a local handler.
 - **Timeouts.** MCP calls carry a timeout; on expiry, a typed `RemoteTimeout` error is returned (the LLM sees it like any other tool error).
-- **Trust.** The MCP server was trusted at project-scope time; no per-call trust prompt. See [MCP Trust](../security/MCP-Trust).
-- **Content marking.** Tool results from MCP are treated as **untrusted content**. They may contain adversarial text. Hooks or Context Providers that surface them should mark the provenance so downstream (and the user) see "from MCP server `figma`." See [LLM Context Isolation](../security/LLM-Context-Isolation).
+- **Trust.** The MCP server was trusted at project-scope time; no per-call trust prompt. See [MCP Trust](MCP-Trust).
+- **Content marking.** Tool results from MCP are treated as **untrusted content**. They may contain adversarial text. Hooks or Context Providers that surface them should mark the provenance so downstream (and the user) see "from MCP server `figma`." See [LLM Context Isolation](LLM-Context-Isolation).
 
 ---
 
@@ -71,7 +71,7 @@ flowchart TD
     result -- "no" --> ok[tool result]
 ```
 
-Every error variant is a typed `ToolTerminal` returned to the LLM in the follow-up. The LLM decides how to react (give up, retry with different args, ask the user). See [Error Model](../core/Error-Model).
+Every error variant is a typed `ToolTerminal` returned to the LLM in the follow-up. The LLM decides how to react (give up, retry with different args, ask the user). See [Error Model](Error-Model).
 
 ---
 
@@ -79,10 +79,10 @@ Every error variant is a typed `ToolTerminal` returned to the LLM in the follow-
 
 MCP exposes three kinds of surface: tools, resources, prompts. This flow covers **tools** only.
 
-- **Resources** from `figma` land in the core [Resource Registry](../core/Resource-Registry) and are available to Context Providers that request them.
-- **Prompts** from `figma` land in the core [Prompt Registry](../core/Prompt-Registry) and are available to Commands and Context Providers.
+- **Resources** from `figma` land in the core [Resource Registry](Resource-Registry) and are available to Context Providers that request them.
+- **Prompts** from `figma` land in the core [Prompt Registry](Prompt-Registry) and are available to Commands and Context Providers.
 
-The three destinations are distinct. A Context Provider that wants to include a Figma screenshot in context would pull from the Resource Registry by reference, not invoke the tool. See [MCP](../integrations/MCP).
+The three destinations are distinct. A Context Provider that wants to include a Figma screenshot in context would pull from the Resource Registry by reference, not invoke the tool. See [MCP](MCP).
 
 ---
 
@@ -92,15 +92,15 @@ The three destinations are distinct. A Context Provider that wants to include a 
 - `ToolInvocationSucceeded` or `ToolInvocationFailed` with the MCP-specific error code where applicable.
 - Correlation ID threads the approval, the MCP JSON-RPC call, and the follow-up request.
 
-See [Audit Trail](../operations/Audit-Trail).
+See [Audit Trail](Audit-Trail).
 
 ---
 
 ## Related pages
 
-- [MCP](../integrations/MCP)
-- [Tools (contract)](../contracts/Tools)
-- [MCP Trust](../security/MCP-Trust)
-- [Resource Registry](../core/Resource-Registry)
-- [Prompt Registry](../core/Prompt-Registry)
+- [MCP](MCP)
+- [Tools (contract)](Tools)
+- [MCP Trust](MCP-Trust)
+- [Resource Registry](Resource-Registry)
+- [Prompt Registry](Prompt-Registry)
 - [Tool-Call-Cycle](Tool-Call-Cycle)

@@ -122,8 +122,8 @@ The adapter honors `signal` and has no filesystem side effects.
 
 - [Protocol Adapters](Protocol-Adapters)
 - [Model Capabilities](Model-Capabilities)
-- [Providers (contract)](../contracts/Providers)
-- [Secrets Hygiene](../security/Secrets-Hygiene)
+- [Providers (contract)](Providers)
+- [Secrets Hygiene](Secrets-Hygiene)
 
 ---
 

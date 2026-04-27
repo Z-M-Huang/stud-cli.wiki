@@ -2,7 +2,7 @@
 
 Grouped reference tools that are small enough to document together: `Read`, `Write`, `Glob`, `Grep`, `Diff`, `Http-Request`, `Web-Search`.
 
-Reference only. Contract in [Tools](../../contracts/Tools).
+Reference only. Contract in [Tools](Tools).
 
 ---
 
@@ -82,7 +82,7 @@ Textual diff between two sources. Unified format.
 
 Generic HTTP. Distinct from [Web-Fetch](Web-Fetch) — this tool does not transform HTML → Markdown and exposes the raw response.
 
-TLS enforced; no opt-out. Headers may carry bearer tokens resolved through [Env Provider](../../core/Env-Provider) references.
+TLS enforced; no opt-out. Headers may carry bearer tokens resolved through [Env Provider](Env-Provider) references.
 
 ---
 
@@ -95,7 +95,7 @@ TLS enforced; no opt-out. Headers may carry bearer tokens resolved through [Env 
 | Inputs | `query`, `limit?`. |
 | Output | `{ results[] }`. |
 
-Search API wrapper. The specific search backend is configured via provider credentials; the tool does not hard-code one. Results are untrusted content — see [LLM Context Isolation](../../security/LLM-Context-Isolation).
+Search API wrapper. The specific search backend is configured via provider credentials; the tool does not hard-code one. Results are untrusted content — see [LLM Context Isolation](LLM-Context-Isolation).
 
 ---
 
@@ -103,16 +103,16 @@ Search API wrapper. The specific search backend is configured via provider crede
 
 - Flat names, bundled origin; shadowable by global or project.
 - All tools declare accurate sensitivity.
-- Error translation per [Error Model](../../core/Error-Model).
+- Error translation per [Error Model](Error-Model).
 
 ---
 
 ## Related pages
 
-- [Tools (contract)](../../contracts/Tools)
+- [Tools (contract)](Tools)
 - [Bash](Bash)
 - [Edit](Edit)
 - [Ask-User](Ask-User)
 - [Context-Compaction](Context-Compaction)
 - [Web-Fetch](Web-Fetch)
-- [Tool Approvals](../../security/Tool-Approvals)
+- [Tool Approvals](Tool-Approvals)

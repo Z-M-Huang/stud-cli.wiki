@@ -7,7 +7,7 @@ A user interaction request — approval prompt, auth response, password — that
 ## Setup
 
 - Interactive session: bundled TUI is attached; user is at a keyboard.
-- A tool in `ask` mode requires per-call approval. The [Interaction Protocol](../core/Interaction-Protocol) delivers an `Approval` request to the interactor.
+- A tool in `ask` mode requires per-call approval. The [Interaction Protocol](Interaction-Protocol) delivers an `Approval` request to the interactor.
 - The user walks away. No input arrives.
 
 A headless variant is covered below.
@@ -48,7 +48,7 @@ sequenceDiagram
 | `Auth.DeviceCode` | Provider-declared; typically 300-600s per device-code RFC. | Device-code flows have their own timing. |
 | `Confirm` (destructive action) | 60s | Shorter — destructive flows are fresh-attention moments. |
 
-These are **defaults**. A request may declare a shorter or longer `timeoutMs` within the declared ceiling. Requests **must** declare a finite timeout; a request with no timeout is a validation error — see [Interaction Protocol § Timeouts](../core/Interaction-Protocol#timeouts).
+These are **defaults**. A request may declare a shorter or longer `timeoutMs` within the declared ceiling. Requests **must** declare a finite timeout; a request with no timeout is a validation error — see [Interaction Protocol § Timeouts](Interaction-Protocol#timeouts).
 
 ---
 
@@ -66,7 +66,7 @@ On timeout, the mode gate treats the interaction as a **deny**. This is the safe
 
 ## Headless sessions
 
-A headless session has no interactor by contract. An interaction request that arrives in a headless session is handled per [Headless and Interactor](../runtime/Headless-and-Interactor):
+A headless session has no interactor by contract. An interaction request that arrives in a headless session is handled per [Headless and Interactor](Headless-and-Interactor):
 
 ```mermaid
 flowchart LR
@@ -75,7 +75,7 @@ flowchart LR
     Mode -->|no| Fail[session fails<br/>exit code 4]
 ```
 
-A request that declares a non-interactive default (e.g., "deny by default", "use this env var") follows it. A request that has no default fails the session with [exit code 4](../runtime/Platform-Integration#exit-codes). This happens immediately — there is no timeout to elapse.
+A request that declares a non-interactive default (e.g., "deny by default", "use this env var") follows it. A request that has no default fails the session with [exit code 4](Platform-Integration#exit-codes). This happens immediately — there is no timeout to elapse.
 
 ---
 
@@ -108,9 +108,9 @@ Timeouts are visible in the trail; a silent "user never responded" is not.
 
 ## Related pages
 
-- [Interaction Protocol](../core/Interaction-Protocol)
-- [Security Modes](../security/Security-Modes)
-- [Headless and Interactor](../runtime/Headless-and-Interactor)
+- [Interaction Protocol](Interaction-Protocol)
+- [Security Modes](Security-Modes)
+- [Headless and Interactor](Headless-and-Interactor)
 - [Approval and Auth](Approval-and-Auth)
-- [Audit Trail](../operations/Audit-Trail)
-- [Platform Integration § Exit codes](../runtime/Platform-Integration#exit-codes)
+- [Audit Trail](Audit-Trail)
+- [Platform Integration § Exit codes](Platform-Integration#exit-codes)

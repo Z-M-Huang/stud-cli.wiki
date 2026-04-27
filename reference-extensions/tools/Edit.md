@@ -2,7 +2,7 @@
 
 Bundled reference tool. Replaces a unique substring in a file. Sensitivity: `mutate`.
 
-Reference only. Contract in [Tools](../../contracts/Tools).
+Reference only. Contract in [Tools](Tools).
 
 ---
 
@@ -52,7 +52,7 @@ flowchart TD
 ## Security
 
 - `mutate` sensitivity — the prompt shows the path being mutated.
-- Core does not enforce workspace-scoped writes in v1; a guard hook may (see [Hooks](../../contracts/Hooks)).
+- Core does not enforce workspace-scoped writes in v1; a guard hook may (see [Hooks](Hooks)).
 - Binary files are rejected with `InputInvalid` / `NotText`.
 
 ---
@@ -67,6 +67,6 @@ flowchart TD
 
 ## Related pages
 
-- [Tools (contract)](../../contracts/Tools)
-- [Hooks (contract)](../../contracts/Hooks)
-- [Tool Approvals](../../security/Tool-Approvals)
+- [Tools (contract)](Tools)
+- [Hooks (contract)](Hooks)
+- [Tool Approvals](Tool-Approvals)

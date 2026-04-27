@@ -2,7 +2,7 @@
 
 Bundled reference tool. Explicit compaction trigger. The tool does not itself summarize — it asks core's compaction subsystem to run now. Sensitivity: `read`.
 
-Reference only. Normative compaction behavior in [Compaction and Memory](../../context/Compaction-and-Memory).
+Reference only. Normative compaction behavior in [Compaction and Memory](Compaction-and-Memory).
 
 ---
 
@@ -31,7 +31,7 @@ sequenceDiagram
     Core-->>LLM: "{ beforeTokens, afterTokens, summaryRef }"
 ```
 
-The tool exists so an SM or a workflow can decide compaction should fire before the threshold would otherwise trigger it. See [Compaction and Memory](../../context/Compaction-and-Memory).
+The tool exists so an SM or a workflow can decide compaction should fire before the threshold would otherwise trigger it. See [Compaction and Memory](Compaction-and-Memory).
 
 ---
 
@@ -41,7 +41,7 @@ The tool exists so an SM or a workflow can decide compaction should fire before 
 - The user explicitly asks the assistant to "compact now."
 - A workflow wants compaction at a known turn boundary (e.g., every 10 turns) for deterministic context layout.
 
-Note: repeated explicit compaction does not guarantee determinism, because LLM-generated summaries are non-deterministic in v1. See [Determinism and Ordering](../../runtime/Determinism-and-Ordering).
+Note: repeated explicit compaction does not guarantee determinism, because LLM-generated summaries are non-deterministic in v1. See [Determinism and Ordering](Determinism-and-Ordering).
 
 ---
 
@@ -54,7 +54,7 @@ Note: repeated explicit compaction does not guarantee determinism, because LLM-g
 
 ## Related pages
 
-- [Tools (contract)](../../contracts/Tools)
-- [Compaction and Memory](../../context/Compaction-and-Memory)
-- [State Machines](../../contracts/State-Machines)
-- [Determinism and Ordering](../../runtime/Determinism-and-Ordering)
+- [Tools (contract)](Tools)
+- [Compaction and Memory](Compaction-and-Memory)
+- [State Machines](State-Machines)
+- [Determinism and Ordering](Determinism-and-Ordering)

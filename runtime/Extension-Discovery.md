@@ -17,7 +17,7 @@ flowchart LR
     Register -->|summary| Health[health report]
 ```
 
-Each stage emits diagnostic events. See [Health and Diagnostics](../operations/Health-and-Diagnostics), [Validation Pipeline](../contracts/Validation-Pipeline).
+Each stage emits diagnostic events. See [Health and Diagnostics](Health-and-Diagnostics), [Validation Pipeline](Validation-Pipeline).
 
 ---
 
@@ -61,7 +61,7 @@ After scan, core has a union of all discovered extensions with their origin laye
 - Unordered categories: name-based override, later-layer wins.
 - Ordered categories: concatenation + optional ordering manifest rewrite.
 
-Then [Dependency Resolution](../contracts/Dependency-Resolution) topologically sorts based on declared `dependsOn` / `optionalCapabilities`. Conflicts (`conflictsWith`) block loading.
+Then [Dependency Resolution](Dependency-Resolution) topologically sorts based on declared `dependsOn` / `optionalCapabilities`. Conflicts (`conflictsWith`) block loading.
 
 ---
 
@@ -73,7 +73,7 @@ For ordered categories (Hooks), each layer may supply an ordering manifest that 
 - Global ordering manifest rewrites the order → global's order wins for global-provided hooks.
 - Project ordering manifest rewrites the full order — **including hooks from earlier layers** — with a warning event.
 
-A project ordering-manifest rewrite is treated as a control-plane action because it can reposition bundled or global hooks to positions that weaken security (e.g., moving a guard hook to a no-op slot). Trusting the project trusts this. See [Project Trust](../security/Project-Trust) and [Configuration Scopes](Configuration-Scopes).
+A project ordering-manifest rewrite is treated as a control-plane action because it can reposition bundled or global hooks to positions that weaken security (e.g., moving a guard hook to a no-op slot). Trusting the project trusts this. See [Project Trust](Project-Trust) and [Configuration Scopes](Configuration-Scopes).
 
 ### Ordering-manifest shape
 
@@ -121,13 +121,13 @@ A layer's manifest governs only the **slots it declares**. Slots not declared by
 | Name in `order` that no layer loaded | `HookOrderDangling` diagnostic; the name is skipped. |
 | Duplicate name in `order` | Shape error; layer refuses the manifest. |
 
-A project manifest that silently reorders global or bundled hooks is the canonical example of why [Project Trust](../security/Project-Trust) covers the project's ordering manifest as a control-plane action.
+A project manifest that silently reorders global or bundled hooks is the canonical example of why [Project Trust](Project-Trust) covers the project's ordering manifest as a control-plane action.
 
 ---
 
 ## Validation
 
-Each extension passes through the [Validation Pipeline](../contracts/Validation-Pipeline):
+Each extension passes through the [Validation Pipeline](Validation-Pipeline):
 
 1. Shape (required fields present; types correct).
 2. Contract version compatibility.
@@ -135,7 +135,7 @@ Each extension passes through the [Validation Pipeline](../contracts/Validation-
 4. Config schema validation (extension-specific).
 5. Register.
 
-Any failing extension is **disabled**; the session continues (Q-3 — `validationSeverity` removed). The TUI startup badge shows `N errors, M warnings` where errors is the count of disabled extensions. A navigable detail view lists each failed extension with its stage, field path, and error code. See [Validation Pipeline](../contracts/Validation-Pipeline) and [Health and Diagnostics](../operations/Health-and-Diagnostics).
+Any failing extension is **disabled**; the session continues (Q-3 — `validationSeverity` removed). The TUI startup badge shows `N errors, M warnings` where errors is the count of disabled extensions. A navigable detail view lists each failed extension with its stage, field path, and error code. See [Validation Pipeline](Validation-Pipeline) and [Health and Diagnostics](Health-and-Diagnostics).
 
 ---
 
@@ -146,7 +146,7 @@ Registration and activation are separate lifecycle steps:
 - **Registered** — the extension's contract is validated and it is known to core.
 - **Activated** — the extension's `activate()` has returned. It can now be routed to.
 
-Activation respects **active cardinality** rules from [Cardinality and Activation](../contracts/Cardinality-and-Activation):
+Activation respects **active cardinality** rules from [Cardinality and Activation](Cardinality-and-Activation):
 
 - Providers, Tools, Commands, Hooks, Context Providers — all loaded instances activate.
 - UI — unlimited subscribers, one interactor.
@@ -165,9 +165,9 @@ A disabled extension still appears in the session manifest with a `disabled: tru
 
 ## Extension state slot allocation
 
-Each activated extension may declare a state slot per [Extension State](../contracts/Extension-State). The slot is allocated during registration; its shape is defined by the extension's contract.
+Each activated extension may declare a state slot per [Extension State](Extension-State). The slot is allocated during registration; its shape is defined by the extension's contract.
 
-On resume, the allocator uses the persisted manifest to allocate slots with prior state attached where possible. Drift (an extension that declared a slot in the prior session but not in this one) is a session manifest diagnostic — see [Session Manifest](../core/Session-Manifest).
+On resume, the allocator uses the persisted manifest to allocate slots with prior state attached where possible. Drift (an extension that declared a slot in the prior session but not in this one) is a session manifest diagnostic — see [Session Manifest](Session-Manifest).
 
 ---
 
@@ -182,7 +182,7 @@ On resume, the allocator uses the persisted manifest to allocate slots with prio
 | `DependencyMissing` | An extension's `dependsOn` did not resolve. Error or warn per severity. |
 | `DependencyCycle` | Topological sort failed. Error; session refuses to start. |
 
-See [Health and Diagnostics](../operations/Health-and-Diagnostics).
+See [Health and Diagnostics](Health-and-Diagnostics).
 
 ---
 
@@ -197,12 +197,12 @@ A `/reload` command re-runs discovery against the current layers (without re-pro
 - [Configuration Scopes](Configuration-Scopes)
 - [Project Root](Project-Root)
 - [Extension Reloading](Extension-Reloading)
-- [Dependency Resolution](../contracts/Dependency-Resolution)
-- [Validation Pipeline](../contracts/Validation-Pipeline)
-- [Cardinality and Activation](../contracts/Cardinality-and-Activation)
-- [Extension Lifecycle](../core/Extension-Lifecycle)
-- [Session Manifest](../core/Session-Manifest)
-- [Health and Diagnostics](../operations/Health-and-Diagnostics)
+- [Dependency Resolution](Dependency-Resolution)
+- [Validation Pipeline](Validation-Pipeline)
+- [Cardinality and Activation](Cardinality-and-Activation)
+- [Extension Lifecycle](Extension-Lifecycle)
+- [Session Manifest](Session-Manifest)
+- [Health and Diagnostics](Health-and-Diagnostics)
 
 ---
 

@@ -1,6 +1,6 @@
 # Stage Definitions
 
-A **stage definition** declares a single [stage](../overview/Glossary#stage) in the SM's pipeline. It is a markdown file with a YAML frontmatter header. The frontmatter is the stage's contract with the runtime; the body is the system-prompt template sent to the LLM at `Init`.
+A **stage definition** declares a single [stage](Glossary#stage) in the SM's pipeline. It is a markdown file with a YAML frontmatter header. The frontmatter is the stage's contract with the runtime; the body is the system-prompt template sent to the LLM at `Init`.
 
 > Companion page to [State Machines contract](State-Machines) and [SM Stage Lifecycle](SM-Stage-Lifecycle). This page carries `contractVersion: 1.0.0` (see [Changelog](#changelog)) and has no independent semver; breaking changes are recorded in the State Machines contract's changelog.
 
@@ -93,7 +93,7 @@ The template engine is intentionally narrow. No conditionals, no loops, no arbit
 
 ### What does not enter the body
 
-- **Env or settings values.** `{{env.FOO}}` is not recognised. LLM context isolation applies — secrets do not reach the prompt except through the sanctioned Context Provider path. See [LLM Context Isolation](../security/LLM-Context-Isolation).
+- **Env or settings values.** `{{env.FOO}}` is not recognised. LLM context isolation applies — secrets do not reach the prompt except through the sanctioned Context Provider path. See [LLM Context Isolation](LLM-Context-Isolation).
 - **Bulk transcripts of prior stages.** Stage transcripts are stage-local and in-memory; they never cross the stage boundary. A successor receives only its predecessor's [`StageResult`](SM-Stage-Lifecycle#stageresult) — typed fields (`verdict`, `reason`, `parsed`, `capHit`, `attemptCount`) plus the optional SM-authored `output`. If a downstream stage needs a digest of a prior stage's reasoning, the prior stage's `Exit` code writes a reduced summary to its `StageResult.output` and the successor reads it via `{{ctx.upstream[i].output.<field>}}`. There is no channel — neither the state slot nor `ctx.upstream` — that carries a full transcript. See [SM Stage Lifecycle § StageResult](SM-Stage-Lifecycle#stageresult) and [State Machines § State slot](State-Machines#state-slot).
 
 ---
@@ -180,10 +180,10 @@ Every SM contributes `toolCalling: hard` to the session's required capabilities;
 - **Keep the `allowedTools` tight.** An over-broad tool set wastes tokens without adding safety; a narrow set is easier to audit. When the LLM's plan legitimately needs an out-of-envelope tool, core surfaces exactly one `grantStageTool` prompt and the LLM receives a typed denied-tool-call result if the user says no — the stage keeps running inside its envelope.
 - **Write `completionSchema` for shape, not judgment.** If the judgment logic belongs in Assert, write Assert. If the schema rejects half of valid answers, you will retry forever.
 - **Set `turnCap` realistically.** The cap is a safety net, not a budget. A cap hit should be rare; if it is common, the stage is misdesigned.
-- **Keep `Act` idempotent.** Strict cancel (see [SM Stage Lifecycle](SM-Stage-Lifecycle#exit) and [Concurrency and Cancellation](../core/Concurrency-and-Cancellation)) will not clean up side effects your stage wrote before an abort. Use `ctx.workflowRunId` and `ctx.stageExecutionId` as idempotency keys against external systems so a re-run after abort or crash is a no-op. See [Idempotency surface for stage authors](../core/Concurrency-and-Cancellation#idempotency-surface-for-stage-authors).
-- **Prefer read-only siblings in parallel fan-out.** If a parallel sibling must mutate, keep the mutation small and naturally idempotent; broad mutations belong in a sequential stage after the join. See [Safe envelope for parallel fan-out](../core/Concurrency-and-Cancellation#safe-envelope-for-parallel-fan-out).
+- **Keep `Act` idempotent.** Strict cancel (see [SM Stage Lifecycle](SM-Stage-Lifecycle#exit) and [Concurrency and Cancellation](Concurrency-and-Cancellation)) will not clean up side effects your stage wrote before an abort. Use `ctx.workflowRunId` and `ctx.stageExecutionId` as idempotency keys against external systems so a re-run after abort or crash is a no-op. See [Idempotency surface for stage authors](Concurrency-and-Cancellation#idempotency-surface-for-stage-authors).
+- **Prefer read-only siblings in parallel fan-out.** If a parallel sibling must mutate, keep the mutation small and naturally idempotent; broad mutations belong in a sequential stage after the join. See [Safe envelope for parallel fan-out](Concurrency-and-Cancellation#safe-envelope-for-parallel-fan-out).
 
-See [LLM Authoring Guide](../meta/LLM-Authoring-Guide) for a walk-through of common stage-definition patterns.
+See [LLM Authoring Guide](LLM-Authoring-Guide) for a walk-through of common stage-definition patterns.
 
 ---
 
@@ -191,9 +191,9 @@ See [LLM Authoring Guide](../meta/LLM-Authoring-Guide) for a walk-through of com
 
 - [State Machines contract](State-Machines)
 - [SM Stage Lifecycle](SM-Stage-Lifecycle)
-- [Stage Executions](../core/Stage-Executions)
+- [Stage Executions](Stage-Executions)
 - [Tools contract](Tools)
-- [LLM Context Isolation](../security/LLM-Context-Isolation)
+- [LLM Context Isolation](LLM-Context-Isolation)
 
 ---
 

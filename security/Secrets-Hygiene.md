@@ -1,13 +1,13 @@
 # Secrets Hygiene
 
-The operational rules for handling credentials and sensitive config values across the session. Builds on [Env Provider](../core/Env-Provider) and [LLM Context Isolation](LLM-Context-Isolation).
+The operational rules for handling credentials and sensitive config values across the session. Builds on [Env Provider](Env-Provider) and [LLM Context Isolation](LLM-Context-Isolation).
 
 ---
 
 ## The four rules
 
-1. **Extensions read secrets by name, never by dump.** The [Env Provider](../core/Env-Provider) resolves a declared name to a value; there is no bulk-read API.
-2. **The session manifest never stores resolved secret values.** It stores declared names and reference markers only. See [Session Manifest](../core/Session-Manifest).
+1. **Extensions read secrets by name, never by dump.** The [Env Provider](Env-Provider) resolves a declared name to a value; there is no bulk-read API.
+2. **The session manifest never stores resolved secret values.** It stores declared names and reference markers only. See [Session Manifest](Session-Manifest).
 3. **Secrets don't enter the LLM request.** Hard ban; exactly one sanctioned path: user-typed input. No capability flag, no Context Provider escape, no consent-gated opt-in. See [LLM Context Isolation](LLM-Context-Isolation).
 4. **Log redaction is defense in depth, not the primary control.** Emitters are responsible for not producing secret content. Loggers redact as a backstop.
 
@@ -40,7 +40,7 @@ Everything else (a database, a keychain, a remote vault) is out of v1 scope. Ext
 Putting a real secret into `<cwd>/.stud/settings.json` under `env` commits it to the repository. This is a documented footgun:
 
 - `settings.json` is human-editable and often tracked by `git`.
-- Project-scope overrides global-scope `env` by design (see [Configuration Scopes](../runtime/Configuration-Scopes)).
+- Project-scope overrides global-scope `env` by design (see [Configuration Scopes](Configuration-Scopes)).
 - The convenience of "this repo uses that key" is precisely the convenience that leaks the key.
 
 **Guidance:**
@@ -55,7 +55,7 @@ Core emits a `ProjectEnvValueLooksSecret` diagnostic when a project `env` value 
 
 ## Per-extension name scoping
 
-An extension declares the env names it reads in its contract. The [Env Provider](../core/Env-Provider) rejects lookups for undeclared names.
+An extension declares the env names it reads in its contract. The [Env Provider](Env-Provider) rejects lookups for undeclared names.
 
 Why this matters:
 
@@ -73,7 +73,7 @@ When a user types a secret in response to an `Ask` or an `Auth.DeviceCode` flow,
 - Is **not** audit-inlined — the audit record logs the request and the user's decision to answer, not the answer content.
 - Should not be forwarded to the LLM unless it is explicitly for that purpose (e.g., a provider API key being pasted because the user asked the model to propose a new one).
 
-See [Interaction Protocol](../core/Interaction-Protocol).
+See [Interaction Protocol](Interaction-Protocol).
 
 ---
 
@@ -120,7 +120,7 @@ A tool that cannot promise this (e.g., the shell tool running arbitrary commands
 
 ## Secrets at rest
 
-The [Session Store](../contracts/Session-Store) persists session state including the manifest. The manifest cannot contain resolved secrets; therefore session files at rest are free of secret values by construction.
+The [Session Store](Session-Store) persists session state including the manifest. The manifest cannot contain resolved secrets; therefore session files at rest are free of secret values by construction.
 
 If a logger writes to disk, that file is the user's problem — by opting into a disk logger with `redactSecrets: false`, the user has accepted the outcome.
 
@@ -128,7 +128,7 @@ If a logger writes to disk, that file is the user's problem — by opting into a
 
 ## What "secret" means for redaction
 
-Loggers and the [Env Provider](../core/Env-Provider) apply default redaction on:
+Loggers and the [Env Provider](Env-Provider) apply default redaction on:
 
 - Any env name known to the env provider.
 - Values matching common token shapes.
@@ -140,10 +140,10 @@ Redaction is heuristic, which is why it is defense in depth. The real line is at
 
 ## Related pages
 
-- [Env Provider](../core/Env-Provider)
+- [Env Provider](Env-Provider)
 - [LLM Context Isolation](LLM-Context-Isolation)
-- [Session Manifest](../core/Session-Manifest)
-- [Loggers (contract)](../contracts/Loggers)
-- [Tools (contract)](../contracts/Tools)
-- [Configuration Scopes](../runtime/Configuration-Scopes)
-- [Audit Trail](../operations/Audit-Trail)
+- [Session Manifest](Session-Manifest)
+- [Loggers (contract)](Loggers)
+- [Tools (contract)](Tools)
+- [Configuration Scopes](Configuration-Scopes)
+- [Audit Trail](Audit-Trail)

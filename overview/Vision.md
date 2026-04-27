@@ -34,32 +34,32 @@ When a workflow can be expressed as code, express it as code. When a decision ca
 
 Practically, this means:
 
-- **State Machines are a first-class extension category** that own workflow progression. See [State Machines contract](../contracts/State-Machines). An attached SM runs a pipeline of [stage executions](../core/Stage-Executions) — each with a fresh LLM transcript, narrowed `allowedTools`, and a deterministic completion channel. A sequential stage execution is its own session turn; a parallel fan-out group (siblings + optional `join`) bundles into one compound turn. Per-call tool gating lives in the stage's `allowedTools` and [one-shot `grantStageTool`](../core/Interaction-Protocol#grantstagetool) tokens; per-call argument-sensitive policy lives in [guard hooks](../contracts/Hooks#guard-hooks).
-- **Hooks** are stage-scoped with transform / observer / guard sub-kinds. They are a mechanism for deterministic interception — never a smuggling channel for authority. See [Hook Taxonomy](../core/Hook-Taxonomy).
-- **Commands** are UI-agnostic and act on the main session. They do not gate the SM and the SM does not gate them. See [Command Model](../core/Command-Model).
-- **The event bus is projection only.** Control flow rides the interaction protocol, the SM, and command dispatch. See [Event Bus](../core/Event-Bus).
+- **State Machines are a first-class extension category** that own workflow progression. See [State Machines contract](State-Machines). An attached SM runs a pipeline of [stage executions](Stage-Executions) — each with a fresh LLM transcript, narrowed `allowedTools`, and a deterministic completion channel. A sequential stage execution is its own session turn; a parallel fan-out group (siblings + optional `join`) bundles into one compound turn. Per-call tool gating lives in the stage's `allowedTools` and [one-shot `grantStageTool`](Interaction-Protocol#grantstagetool) tokens; per-call argument-sensitive policy lives in [guard hooks](Hooks#guard-hooks).
+- **Hooks** are stage-scoped with transform / observer / guard sub-kinds. They are a mechanism for deterministic interception — never a smuggling channel for authority. See [Hook Taxonomy](Hook-Taxonomy).
+- **Commands** are UI-agnostic and act on the main session. They do not gate the SM and the SM does not gate them. See [Command Model](Command-Model).
+- **The event bus is projection only.** Control flow rides the interaction protocol, the SM, and command dispatch. See [Event Bus](Event-Bus).
 
 ### 3. Trust is a real boundary
 
 stud-cli loads code from three layers — bundled, global (`~/.stud/`), project (`<cwd>/.stud/`). The project layer is a trust boundary, treated that way:
 
-- **First-run project trust prompt.** Entering a new project's `.stud/` does not auto-execute its code. Core prompts once and records the decision in a user-global trust list. See [Project Trust](../security/Project-Trust).
-- **MCP trust inherits project scope.** A trusted project implicitly trusts its `mcp.json`. See [MCP Trust](../security/MCP-Trust).
-- **LLM context isolation.** Env and `settings.json` values never enter the LLM request except via two sanctioned, user-visible paths. The session manifest never stores resolved secrets. See [LLM Context Isolation](../security/LLM-Context-Isolation).
+- **First-run project trust prompt.** Entering a new project's `.stud/` does not auto-execute its code. Core prompts once and records the decision in a user-global trust list. See [Project Trust](Project-Trust).
+- **MCP trust inherits project scope.** A trusted project implicitly trusts its `mcp.json`. See [MCP Trust](MCP-Trust).
+- **LLM context isolation.** Env and `settings.json` values never enter the LLM request except via two sanctioned, user-visible paths. The session manifest never stores resolved secrets. See [LLM Context Isolation](LLM-Context-Isolation).
 
-v1 does not sandbox extensions. This is documented as a v1 choice with enumerated future models. See [Extension Isolation](../security/Extension-Isolation).
+v1 does not sandbox extensions. This is documented as a v1 choice with enumerated future models. See [Extension Isolation](Extension-Isolation).
 
 ### 4. Explicit over implicit
 
-Every load-bearing decision is visible. If a provider, a Session Store, an SM, or an MCP server fails to load, the [validation pipeline](../contracts/Validation-Pipeline) hard-fails on critical categories and warns on optional ones. The [session manifest](../core/Session-Manifest) records the origin layer of every loaded extension. The `/tools` command reveals origin for tool name collisions.
+Every load-bearing decision is visible. If a provider, a Session Store, an SM, or an MCP server fails to load, the [validation pipeline](Validation-Pipeline) hard-fails on critical categories and warns on optional ones. The [session manifest](Session-Manifest) records the origin layer of every loaded extension. The `/tools` command reveals origin for tool name collisions.
 
-When the user hot-switches model or provider and the target lacks a capability the session depends on (streaming, tool-calling, structured output, context size), core **fails fast** rather than silently regress. See [Capability Negotiation](../contracts/Capability-Negotiation).
+When the user hot-switches model or provider and the target lacks a capability the session depends on (streaming, tool-calling, structured output, context size), core **fails fast** rather than silently regress. See [Capability Negotiation](Capability-Negotiation).
 
 ### 5. One mental model at a time
 
-The security mode (`ask`, `yolo`, `allowlist`) is chosen at session start and **fixed for the session's lifetime.** Changing it mid-session would invalidate the approval audit trail. Users who want policy-like gating use an SM. See [Security Modes](../security/Security-Modes).
+The security mode (`ask`, `yolo`, `allowlist`) is chosen at session start and **fixed for the session's lifetime.** Changing it mid-session would invalidate the approval audit trail. Users who want policy-like gating use an SM. See [Security Modes](Security-Modes).
 
-The project root is **cwd only** — no walk-up. Which project `.stud/` is active is always visible from the terminal prompt. See [Project Root](../runtime/Project-Root).
+The project root is **cwd only** — no walk-up. Which project `.stud/` is active is always visible from the terminal prompt. See [Project Root](Project-Root).
 
 ---
 
@@ -67,11 +67,11 @@ The project root is **cwd only** — no walk-up. Which project `.stud/` is activ
 
 stud-cli is deliberately small in surface area, not in power. "Minimal" here means:
 
-- Core does not ship a UI. A default TUI is shipped as a [reference extension](../reference-extensions/ui/Default-TUI).
-- Core does not ship provider-specific knowledge. Providers are extensions keyed by protocol. See [Providers contract](../contracts/Providers).
-- Core ships one Session Store (filesystem) as a bundled default. Any other store is an extension. See [Session Store contract](../contracts/Session-Store).
-- Core does not ship an opinion about what goes into the system prompt. [Context Providers](../contracts/Context-Providers) are the sanctioned inputs to [context assembly](../context/Context-Assembly).
-- Core does not provide a bulk-read-env API. Extensions resolve credentials by name through the [env provider](../core/Env-Provider).
+- Core does not ship a UI. A default TUI is shipped as a [reference extension](Default-TUI).
+- Core does not ship provider-specific knowledge. Providers are extensions keyed by protocol. See [Providers contract](Providers).
+- Core ships one Session Store (filesystem) as a bundled default. Any other store is an extension. See [Session Store contract](Session-Store).
+- Core does not ship an opinion about what goes into the system prompt. [Context Providers](Context-Providers) are the sanctioned inputs to [context assembly](Context-Assembly).
+- Core does not provide a bulk-read-env API. Extensions resolve credentials by name through the [env provider](Env-Provider).
 
 The point is that every capability is replaceable — not that every capability is missing by default.
 
@@ -84,7 +84,7 @@ stud-cli is not trying to be:
 - **A replacement for Claude Code.** Different product with different defaults. If the user wants batteries-included agentic behavior, another tool is a better fit.
 - **A chat product.** The CLI is usable headless and scriptable. Interactive chat is one UI shape among many.
 - **A policy engine for security.** Security modes are a tool-call gate, not a general sandbox. Policy-like gating is the job of an SM.
-- **A sandbox for extensions.** v1 runs extensions in-process. Isolation is a future-work item with a named future state. See [Extension Isolation](../security/Extension-Isolation).
+- **A sandbox for extensions.** v1 runs extensions in-process. Isolation is a future-work item with a named future state. See [Extension Isolation](Extension-Isolation).
 - **A runtime for untrusted code from the network.** A project's `.stud/` is treated as user-authored, with a trust prompt. Registries, signing, and pinning are future work.
 - **A hub for secrets.** Core exposes an env provider; it does not store, mint, or rotate secrets.
 
@@ -94,8 +94,8 @@ stud-cli is not trying to be:
 
 This wiki serves both.
 
-- **Humans** onboard through the [Reading Paths](../meta/Reading-Paths). Extension authors start at [Contract Pattern](../contracts/Contract-Pattern) and the category they care about. Reviewers start at the `security/` directory.
-- **LLMs** that edit this wiki in future sessions (or generate implementation from it) follow the rules in [CLAUDE.md](../CLAUDE) and the authoritative [Glossary](Glossary).
+- **Humans** onboard through the [Reading Paths](Reading-Paths). Extension authors start at [Contract Pattern](Contract-Pattern) and the category they care about. Reviewers start at the `security/` directory.
+- **LLMs** that edit this wiki in future sessions (or generate implementation from it) follow the rules in [CLAUDE.md](CLAUDE) and the authoritative [Glossary](Glossary).
 
 When a human and an LLM disagree about what a term means, the Glossary is correct and both are out of date.
 
@@ -106,4 +106,4 @@ When a human and an LLM disagree about what a term means, the Glossary is correc
 - [Glossary](Glossary) — load-bearing vocabulary before anything else.
 - [High-Level Architecture](High-Level-Architecture) — one diagram of the pieces and how they connect.
 - [Extensibility Boundary](Extensibility-Boundary) — the absolute list of what is extensible vs. core-only.
-- [Reading Paths](../meta/Reading-Paths) — audience-based tours.
+- [Reading Paths](Reading-Paths) — audience-based tours.

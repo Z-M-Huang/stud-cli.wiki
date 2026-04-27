@@ -2,7 +2,7 @@
 
 Bundled reference tool. Executes a shell command in a working directory with a declared timeout. Sensitivity: `shell`.
 
-Reference only. Contract behavior lives in [Tools](../../contracts/Tools).
+Reference only. Contract behavior lives in [Tools](Tools).
 
 ---
 
@@ -41,14 +41,14 @@ flowchart TD
 ## Security notes
 
 - **Sensitivity `shell`.** In `ask` mode the prompt clearly labels the call as `shell`. In `allowlist`, `Bash` rarely belongs on the list.
-- **`mayOutputSensitive: true`.** Redacts environment-ish tokens in output per [Secrets Hygiene](../../security/Secrets-Hygiene). This is best-effort; a user running `echo $SECRET` gets what they asked for.
-- **No sandbox in v1.** Bash runs with the process's own user; there is no chroot, jail, or syscall filter. Containerize for `yolo` or untrusted codebases. See [Sandboxing](../../security/Sandboxing).
+- **`mayOutputSensitive: true`.** Redacts environment-ish tokens in output per [Secrets Hygiene](Secrets-Hygiene). This is best-effort; a user running `echo $SECRET` gets what they asked for.
+- **No sandbox in v1.** Bash runs with the process's own user; there is no chroot, jail, or syscall filter. Containerize for `yolo` or untrusted codebases. See [Sandboxing](Sandboxing).
 
 ---
 
 ## Observability
 
-- `ToolInvocationProposed` / `Started` / `Succeeded` / `Failed` as per [Tools](../../contracts/Tools).
+- `ToolInvocationProposed` / `Started` / `Succeeded` / `Failed` as per [Tools](Tools).
 - Exit code and timing in the success payload.
 - Stdout / stderr inlined in the result up to a declared size cap; oversize content is truncated with a marker. The **untruncated** output is available to loggers subscribing to per-tool streams.
 
@@ -63,20 +63,20 @@ flowchart TD
 | Spawn failure | `ToolTerminal` / `SpawnFailed`. |
 | Input validation (missing command) | `ToolTerminal` / `InputInvalid`. |
 
-See [Error Model](../../core/Error-Model).
+See [Error Model](Error-Model).
 
 ---
 
 ## Interaction with approvals
 
-The approval path runs before spawn. SM / mode / guard hooks all see the proposed command. A guard hook may inspect `command` for dangerous patterns (e.g., `rm -rf /`) and deny. See [Tool Approvals](../../security/Tool-Approvals).
+The approval path runs before spawn. SM / mode / guard hooks all see the proposed command. A guard hook may inspect `command` for dangerous patterns (e.g., `rm -rf /`) and deny. See [Tool Approvals](Tool-Approvals).
 
 ---
 
 ## Related pages
 
-- [Tools (contract)](../../contracts/Tools)
-- [Security Modes](../../security/Security-Modes)
-- [Tool Approvals](../../security/Tool-Approvals)
-- [Sandboxing](../../security/Sandboxing)
-- [Secrets Hygiene](../../security/Secrets-Hygiene)
+- [Tools (contract)](Tools)
+- [Security Modes](Security-Modes)
+- [Tool Approvals](Tool-Approvals)
+- [Sandboxing](Sandboxing)
+- [Secrets Hygiene](Secrets-Hygiene)

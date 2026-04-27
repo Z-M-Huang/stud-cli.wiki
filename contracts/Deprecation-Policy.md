@@ -11,7 +11,7 @@ How a contract surface is deprecated and removed. The policy applies uniformly t
 - **No silent removals.** Every removed surface is announced before it disappears.
 - **Support horizon.** A deprecated surface remains functional for at least **two minor versions** of its contract before a major bump removes it.
 - **Loud when used.** Core emits a load-time diagnostic for any extension that still uses a deprecated surface.
-- **The Glossary preserves history.** A deprecated term stays in [Glossary](../overview/Glossary) with a "Deprecated in X.Y; use Z." line — the wiki never silently drops a term.
+- **The Glossary preserves history.** A deprecated term stays in [Glossary](Glossary) with a "Deprecated in X.Y; use Z." line — the wiki never silently drops a term.
 
 ---
 
@@ -33,7 +33,7 @@ The surface works and is functionally equivalent to its live behavior, **plus**:
 - The contract's changelog marks it `deprecated in M.N`, with a target removal version.
 - Load-time validation emits a `DeprecationWarning` diagnostic for extensions that declare or use the surface.
 - Documentation flags the field or kind with a deprecation callout and a link to the replacement.
-- The [Glossary](../overview/Glossary) records the deprecation.
+- The [Glossary](Glossary) records the deprecation.
 
 Once live, a surface never returns from deprecation silently. A reversal must be announced as explicitly as the deprecation.
 
@@ -69,7 +69,7 @@ A load-time deprecation diagnostic carries:
 | Removal target | Contract version at which removal is planned. |
 | Replacement | Link to the replacement surface, if any. |
 
-Diagnostics emit on the [event bus](../core/Event-Bus) and as `ExtensionDeprecation` records in the [Audit Trail](../operations/Audit-Trail).
+Diagnostics emit on the [event bus](Event-Bus) and as `ExtensionDeprecation` records in the [Audit Trail](Audit-Trail).
 
 ---
 
@@ -77,10 +77,10 @@ Diagnostics emit on the [event bus](../core/Event-Bus) and as `ExtensionDeprecat
 
 1. The contract's **changelog** appends the deprecation entry, with a replacement link.
 2. The contract's affected section carries a short callout (e.g., `> Deprecated in 1.2; use `newField`.`).
-3. The [Glossary](../overview/Glossary) records any renamed term.
+3. The [Glossary](Glossary) records any renamed term.
 4. Relevant flows and reference pages are updated to use the replacement, with a note pointing at the deprecation.
 
-A deprecation that lands in code but not in the wiki is a wiki bug. The wiki is the spec — see [CLAUDE.md](../CLAUDE) rule 8.
+A deprecation that lands in code but not in the wiki is a wiki bug. The wiki is the spec — see [CLAUDE.md](CLAUDE) rule 8.
 
 ---
 
@@ -117,8 +117,8 @@ An extension author who cached a deprecation diagnostic and disabled a capabilit
 
 - [Versioning and Compatibility](Versioning-and-Compatibility)
 - [Validation Pipeline](Validation-Pipeline)
-- [Audit Trail](../operations/Audit-Trail)
-- [Glossary](../overview/Glossary)
+- [Audit Trail](Audit-Trail)
+- [Glossary](Glossary)
 
 ---
 

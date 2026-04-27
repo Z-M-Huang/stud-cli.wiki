@@ -77,9 +77,9 @@ Anything beyond that richer v2/vNext architecture is non-authoritative for the c
 
 - [Session Lifecycle](Session-Lifecycle)
 - [Persistence and Recovery](Persistence-and-Recovery)
-- [Session Resume](../flows/Session-Resume)
-- [Session Resume + Critical Drift](../flows/Session-Resume-Drift)
-- [Session Store](../contracts/Session-Store)
+- [Session Resume](Session-Resume)
+- [Session Resume + Critical Drift](Session-Resume-Drift)
+- [Session Store](Session-Store)
 
 ---
 

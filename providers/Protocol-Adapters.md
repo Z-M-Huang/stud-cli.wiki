@@ -48,7 +48,7 @@ Bundled `protocol` keys — see per-vendor pages for details:
 | `openai-compatible` | OpenAI ChatCompletion-compatible (OpenAI, Azure OpenAI, open-source proxies) | [OpenAI-Compatible](OpenAI-Compatible) |
 | `gemini`            | Google Gemini                                                                | [Gemini](Gemini)                       |
 
-A third-party protocol registers its own `protocol` key through a Provider extension contract. See [Providers (contract)](../contracts/Providers).
+A third-party protocol registers its own `protocol` key through a Provider extension contract. See [Providers (contract)](Providers).
 
 ---
 
@@ -68,7 +68,7 @@ Adapters mediate **capabilities**:
 - Context window size.
 - Reasoning / thinking tokens exposure.
 
-See [Capability Negotiation](../contracts/Capability-Negotiation), [Model Capabilities](Model-Capabilities).
+See [Capability Negotiation](Capability-Negotiation), [Model Capabilities](Model-Capabilities).
 
 ---
 
@@ -87,7 +87,7 @@ flowchart LR
     Caps --> Reason[reasoning / thinking]
 ```
 
-Sessions that depend on a capability (e.g., streaming) declare that dependency. `/model` or `/provider` switches **fail fast** if the target lacks a required capability. See [Capability-Mismatch-Switch flow](../flows/Capability-Mismatch-Switch).
+Sessions that depend on a capability (e.g., streaming) declare that dependency. `/model` or `/provider` switches **fail fast** if the target lacks a required capability. See [Capability-Mismatch-Switch flow](Capability-Mismatch-Switch).
 
 ---
 
@@ -106,7 +106,7 @@ Beyond the header / param, auth shape is adapter-specific. The adapter encapsula
 
 ## Error translation
 
-Adapters map vendor-specific errors into core's typed-error taxonomy ([Error Model](../core/Error-Model)):
+Adapters map vendor-specific errors into core's typed-error taxonomy ([Error Model](Error-Model)):
 
 | Vendor                       | Core class                                  |
 | ---------------------------- | ------------------------------------------- |
@@ -294,7 +294,7 @@ A third-party adapter packages:
 2. Declared capability sets per supported model.
 3. A retry policy.
 4. Translation logic for outbound requests and inbound streams.
-5. A config schema under [Validation Pipeline](../contracts/Validation-Pipeline).
+5. A config schema under [Validation Pipeline](Validation-Pipeline).
 
 The wiki does not prescribe implementation; it prescribes the shape the extension must conform to.
 
@@ -302,14 +302,14 @@ The wiki does not prescribe implementation; it prescribes the shape the extensio
 
 ## Related pages
 
-- [Providers (contract)](../contracts/Providers)
+- [Providers (contract)](Providers)
 - [Model Capabilities](Model-Capabilities)
 - [Anthropic](Anthropic)
 - [OpenAI-Compatible](OpenAI-Compatible)
 - [Gemini](Gemini)
-- [Capability Negotiation](../contracts/Capability-Negotiation)
-- [Env Provider](../core/Env-Provider)
-- [Error Model](../core/Error-Model)
+- [Capability Negotiation](Capability-Negotiation)
+- [Env Provider](Env-Provider)
+- [Error Model](Error-Model)
 
 ---
 

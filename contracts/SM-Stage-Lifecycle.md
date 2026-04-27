@@ -1,6 +1,6 @@
 # SM Stage Lifecycle
 
-A single [stage execution](../overview/Glossary#stage-execution) runs a fixed seven-phase sequence. After the stage exits, `Next()` runs as the seventh phase and produces a [`NextResult`](../overview/Glossary#nextresult) that the pipeline uses to schedule successors. This page is the source of truth for the sequence, the return types, the retry semantics, the gate-resolution policy, and the parallel fan-out fail-fast rule.
+A single [stage execution](Glossary#stage-execution) runs a fixed seven-phase sequence. After the stage exits, `Next()` runs as the seventh phase and produces a [`NextResult`](Glossary#nextresult) that the pipeline uses to schedule successors. This page is the source of truth for the sequence, the return types, the retry semantics, the gate-resolution policy, and the parallel fan-out fail-fast rule.
 
 > **contractVersion: 1.0.0** — companion page to [State Machines contract](State-Machines). Changes to the seven-phase lifecycle, StageContext mutation rules, or grantStageTool tuple semantics are recorded in the [Changelog](#changelog) below.
 
@@ -46,11 +46,11 @@ Fields split into **core-provided** (populated by the runtime for every stage, n
 
 | Field | Shape | Set at | Notes |
 |---|---|---|---|
-| `ctx.workflowRunId` | opaque string | `Setup` | The current workflow's ID. Regenerated on a new `/sm` run. See [Idempotency surface](../core/Concurrency-and-Cancellation#idempotency-surface-for-stage-authors). |
+| `ctx.workflowRunId` | opaque string | `Setup` | The current workflow's ID. Regenerated on a new `/sm` run. See [Idempotency surface](Concurrency-and-Cancellation#idempotency-surface-for-stage-authors). |
 | `ctx.stageExecutionId` | opaque string | `Setup` | Unique per run of this stage execution; does not survive a crash. |
 | `ctx.attempts` | list of `{transcript, parsed?, parseError?, capHit, grants}` | `Setup` (length 1) | Grows by one slot each `Assert → retry`. The current attempt is always the last element; prior attempts are finalized. See [Assert](#assert). |
 | `ctx.upstream` | list of `StageResult` (possibly empty) | `Setup` | Predecessor outputs delivered to this stage execution. Shape depends on how the stage was scheduled: empty list on the entry stage and on a parallel sibling; `[predecessorResult]` on a sequential successor; `[siblingA, siblingB, ...]` on a `join` stage (indexed in `NextResult.stages` order). See [How successors receive `StageResult`](#how-successors-receive-stageresult). |
-| `ctx.host` | [Host API](../core/Host-API) surface | `Setup` | Scoped to this stage execution. Exposes `session`, `events`, `audit`, `cancellation`, and `interaction.request` for the kinds the SM category owns (`Confirm`, `Select`, `Ask`). `grantStageTool` is **not** on this surface — it is core-auto-issued. |
+| `ctx.host` | [Host API](Host-API) surface | `Setup` | Scoped to this stage execution. Exposes `session`, `events`, `audit`, `cancellation`, and `interaction.request` for the kinds the SM category owns (`Confirm`, `Select`, `Ask`). `grantStageTool` is **not** on this surface — it is core-auto-issued. |
 
 These names are reserved. An SM that writes `ctx.attempts` (or any other core-provided name) is an authoring error surfaced at `Setup`.
 
@@ -93,11 +93,11 @@ Each stage execution owns its own `StageContext`. Under a parallel fan-out (see 
 
 | Relationship | What the stage sees in `ctx` |
 |---|---|
-| Sibling ↔ sibling | **No visibility.** Parallel siblings run with independent `StageContext` values. `ctx.upstream` is an empty list for each sibling (the pre-fan-out predecessor's `StageResult` is not forwarded into siblings in v1). A sibling that needs a shared input reads it from the SM's state slot as it stood at the start of the compound turn — peer siblings' in-flight writes are not visible. See [Stage Executions § Turn boundary and persistence](../core/Stage-Executions#turn-boundary-and-persistence) and [Extension State § Visibility inside a parallel fan-out](Extension-State#visibility-inside-a-parallel-fan-out-compound-turn). |
+| Sibling ↔ sibling | **No visibility.** Parallel siblings run with independent `StageContext` values. `ctx.upstream` is an empty list for each sibling (the pre-fan-out predecessor's `StageResult` is not forwarded into siblings in v1). A sibling that needs a shared input reads it from the SM's state slot as it stood at the start of the compound turn — peer siblings' in-flight writes are not visible. See [Stage Executions § Turn boundary and persistence](Stage-Executions#turn-boundary-and-persistence) and [Extension State § Visibility inside a parallel fan-out](Extension-State#visibility-inside-a-parallel-fan-out-compound-turn). |
 | Sibling → `join` | The `join` stage's `ctx.upstream` receives every sibling's `StageResult` in `NextResult.stages` order. Under v1 strict-cancel, the `join` runs only if every sibling reached `Exit` with `verdict: "ok"`. |
 | Predecessor → sequential successor | `ctx.upstream = [predecessorResult]` on the successor. The reduced `StageResult` (typed fields plus optional `output`) is what crosses the boundary — the predecessor's transcript does not. |
 
-`ctx.host.cancellation` tokens scope to the stage execution. A sibling failure strict-cancels the remaining siblings; their in-flight `Act` is aborted and `Exit` does not run — so nothing those siblings wrote to their `ctx` is observable after the fact. See [Concurrency and Cancellation](../core/Concurrency-and-Cancellation).
+`ctx.host.cancellation` tokens scope to the stage execution. A sibling failure strict-cancels the remaining siblings; their in-flight `Act` is aborted and `Exit` does not run — so nothing those siblings wrote to their `ctx` is observable after the fact. See [Concurrency and Cancellation](Concurrency-and-Cancellation).
 
 ### Template resolution
 
@@ -196,7 +196,7 @@ Tool calls inside Act that target a registered tool (not the completion channel)
 
 ### One-shot tool grants and grantStageTool tuple binding
 
-When the LLM proposes a tool call that is not in the stage's `allowedTools` and not covered by an already-minted grant token for the current attempt, **core auto-issues a `grantStageTool` interaction request** against the orchestrator's interactor. The stage author does not invoke this directly; it is not a Host-API surface available to SM code. A granted token is single-use, scoped to the proposal (bound to `{stageExecutionId, attempt, proposalId, tool, argsDigest}`), and does not outlive the current attempt. Consuming a matching token is an SM-approve decision — the security-mode gate is bypassed, guard hooks still run. There is no session-scoped or sibling-set variant in v1. See [Interaction Protocol § `grantStageTool`](../core/Interaction-Protocol#grantstagetool) and [Stage Executions § one-shot tool grants](../core/Stage-Executions#one-shot-tool-grants).
+When the LLM proposes a tool call that is not in the stage's `allowedTools` and not covered by an already-minted grant token for the current attempt, **core auto-issues a `grantStageTool` interaction request** against the orchestrator's interactor. The stage author does not invoke this directly; it is not a Host-API surface available to SM code. A granted token is single-use, scoped to the proposal (bound to `{stageExecutionId, attempt, proposalId, tool, argsDigest}`), and does not outlive the current attempt. Consuming a matching token is an SM-approve decision — the security-mode gate is bypassed, guard hooks still run. There is no session-scoped or sibling-set variant in v1. See [Interaction Protocol § `grantStageTool`](Interaction-Protocol#grantstagetool) and [Stage Executions § one-shot tool grants](Stage-Executions#one-shot-tool-grants).
 
 #### Tuple binding
 
@@ -208,11 +208,11 @@ Key properties:
 - **Attempt-scoped**: keys from attempt `N` are not valid in attempt `N+1`. A `retry` starts with clean grant state; any out-of-envelope proposal in the new attempt triggers a fresh `grantStageTool` interaction request.
 - **Not session-persisted**: grant registries are in-memory. On crash resume, all grants from prior executions are discarded.
 
-Issuance and consumption of each token are recorded in the audit trail, referencing the full tuple. See [security/Tool-Approvals.md](../security/Tool-Approvals).
+Issuance and consumption of each token are recorded in the audit trail, referencing the full tuple. See [security/Tool-Approvals.md](Tool-Approvals).
 
 ### Retry and attempts
 
-Inside a single stage execution, `Act` may be re-entered via an `Assert → retry` verdict. Each re-entry appends a new slot to `ctx.attempts[]`; during attempt `N` (1-based) the current slot is `ctx.attempts[N-1]` and finalized prior attempts are `ctx.attempts[0..N-2]`. Each slot carries `{transcript, parsed?, parseError?, capHit, grants}` for its own attempt. One-shot grant tokens are single-use **within their own attempt only**; a retry starts attempt `N+1` with clean grant state and any out-of-envelope proposal triggers a fresh `grantStageTool` request even if the arguments are identical. See [Stage Executions — One-shot tool grants](../core/Stage-Executions#one-shot-tool-grants).
+Inside a single stage execution, `Act` may be re-entered via an `Assert → retry` verdict. Each re-entry appends a new slot to `ctx.attempts[]`; during attempt `N` (1-based) the current slot is `ctx.attempts[N-1]` and finalized prior attempts are `ctx.attempts[0..N-2]`. Each slot carries `{transcript, parsed?, parseError?, capHit, grants}` for its own attempt. One-shot grant tokens are single-use **within their own attempt only**; a retry starts attempt `N+1` with clean grant state and any out-of-envelope proposal triggers a fresh `grantStageTool` request even if the arguments are identical. See [Stage Executions — One-shot tool grants](Stage-Executions#one-shot-tool-grants).
 
 `retryPolicy` is per-stage and enforces the cap (`maxAttempts`) and backoff rules. Exceeding `maxAttempts` converts a `retry` verdict into a `fail`. This is the **Assert-retry** budget; the orthogonal `retry-later` re-entry budget is specified in [Two retry budgets](#two-retry-budgets).
 
@@ -264,7 +264,7 @@ Assert returns one of:
 2. Emits `StageExited` to the audit trail with the verdict and attempt count.
 3. Produces the stage's `StageResult` (see below) for `Next()` and for any downstream `join`.
 
-**`Exit` does not run on strict-cancel abort.** If any sibling fails, the orchestrator cancels the remaining siblings; those siblings do not run `Exit`. See [Concurrency and Cancellation](../core/Concurrency-and-Cancellation) for the full semantics and the reason `Act` side effects must be idempotent.
+**`Exit` does not run on strict-cancel abort.** If any sibling fails, the orchestrator cancels the remaining siblings; those siblings do not run `Exit`. See [Concurrency and Cancellation](Concurrency-and-Cancellation) for the full semantics and the reason `Act` side effects must be idempotent.
 
 ### StageResult
 
@@ -281,7 +281,7 @@ Assert returns one of:
 | `attemptCount` | non-negative integer | runtime | `ctx.attempts.length` at Exit (includes the final attempt). `0` on a `skip`-synthetic `StageResult` because Act never ran; otherwise at least 1. |
 | `output` | SM-authored shape (optional) | Exit code | Optional SM-authored payload the stage's `Exit` writes (e.g., a validated plan, a summarised diff). Successors read it via `ctx.upstream[i].output`. |
 
-Only `output` is SM-authored; the other fields are populated by the runtime. `StageResult` **never** carries the full transcript — honour [LLM Context Isolation](../security/LLM-Context-Isolation) by reducing transcripts to structured payloads at Exit.
+Only `output` is SM-authored; the other fields are populated by the runtime. `StageResult` **never** carries the full transcript — honour [LLM Context Isolation](LLM-Context-Isolation) by reducing transcripts to structured payloads at Exit.
 
 ### How successors receive `StageResult`
 
@@ -291,7 +291,7 @@ Every stage execution starts with `ctx.upstream` populated as a list of `StageRe
 |---|---|
 | Entry stage (the pipeline's first stage) | Empty list `[]`. |
 | Sequential successor | `[predecessorResult]` — a one-element list holding the predecessor's `StageResult`. |
-| Parallel sibling | Empty list `[]`. v1 does not forward any sibling's pre-fan-out predecessor into its parallel siblings; siblings that need a **shared input** read it from the SM's state slot as it stood at the start of the compound turn. Peer siblings' in-flight writes are **not** visible — the compound turn's visibility rule defers every sibling's write to the snapshot at compound-turn end. See [Stage Executions § Turn boundary and persistence](../core/Stage-Executions#turn-boundary-and-persistence) and [Extension State § Visibility inside a parallel fan-out](Extension-State#visibility-inside-a-parallel-fan-out-compound-turn). |
+| Parallel sibling | Empty list `[]`. v1 does not forward any sibling's pre-fan-out predecessor into its parallel siblings; siblings that need a **shared input** read it from the SM's state slot as it stood at the start of the compound turn. Peer siblings' in-flight writes are **not** visible — the compound turn's visibility rule defers every sibling's write to the snapshot at compound-turn end. See [Stage Executions § Turn boundary and persistence](Stage-Executions#turn-boundary-and-persistence) and [Extension State § Visibility inside a parallel fan-out](Extension-State#visibility-inside-a-parallel-fan-out-compound-turn). |
 | Parallel join | `[siblingA, siblingB, ...]` at the join's `Setup`, indexed in `NextResult.stages` order. Under v1 strict-cancel, the join runs only if every sibling reached `Exit` with `verdict: "ok"` — any `fail` aborts the rest and the join does not run. |
 
 `inputsSchema` on a stage definition (see [Stage Definitions](Stage-Definitions#optional-frontmatter-fields)) validates each element of `ctx.upstream` individually. A stage with an empty `ctx.upstream` is vacuously valid. Validation runs at `Setup`; a failure raises an authoring diagnostic surfaced as `StageInitFailed` (see [Init](#init)).
@@ -361,7 +361,7 @@ Which steps run, what `StageResult` (if any) is produced, whether `Next()` runs,
 | `CheckGate → defer` under `resolutionPolicy: abort-workflow` | no | no | no | none | no | yes (terminal verdict `fail`, reason cites the gate) |
 | `CheckGate → block` (any `resolutionPolicy`) | no | no | no | none | no | yes (terminal verdict `fail`, reason cites the gate) |
 | `StageInitFailed` (Setup or Init authoring diagnostic) | no | no | no | none | no | yes (terminal verdict `fail`, reason cites the diagnostic; see [Scheduler outcome on StageInitFailed](#scheduler-outcome-on-stageinitfailed)) |
-| Strict cancel (user cancel or sibling failure) | possibly partial, then aborted | no | no | none; the runtime emits `StageCancelled` in place of `StageExited` | no for the cancelled stage | yes (terminal verdict `fail`); see [Concurrency and Cancellation](../core/Concurrency-and-Cancellation) |
+| Strict cancel (user cancel or sibling failure) | possibly partial, then aborted | no | no | none; the runtime emits `StageCancelled` in place of `StageExited` | no for the cancelled stage | yes (terminal verdict `fail`); see [Concurrency and Cancellation](Concurrency-and-Cancellation) |
 
 A few consequences worth calling out:
 
@@ -402,7 +402,7 @@ On a fresh session (no prior slot), `attach` fires with the slot's initial-state
 
 The SM contract declares an optional `attach(host)` lifecycle hook (returning a promise) — see the contract shape diagram in [State Machines](State-Machines).
 
-See [Session-Lifecycle](../core/Session-Lifecycle) § Resumed and [Extension-Lifecycle](../core/Extension-Lifecycle).
+See [Session-Lifecycle](Session-Lifecycle) § Resumed and [Extension-Lifecycle](Extension-Lifecycle).
 
 ---
 
@@ -410,7 +410,7 @@ See [Session-Lifecycle](../core/Session-Lifecycle) § Resumed and [Extension-Lif
 
 Stage execution state is in-memory. On crash resume, any incomplete stage executions re-run from `Setup`. `ctx.attempts[]` does not survive restart. This is why the SM's state slot must record enough per-stage progress that re-entry is safe and idempotent — not the transcript itself.
 
-Stages that touch external state should use `ctx.workflowRunId` / `ctx.stageExecutionId` as idempotency keys so a re-run after crash or abort is a no-op at the external system. See [Idempotency surface for stage authors](../core/Concurrency-and-Cancellation#idempotency-surface-for-stage-authors) and [Persistence and Recovery](../core/Persistence-and-Recovery).
+Stages that touch external state should use `ctx.workflowRunId` / `ctx.stageExecutionId` as idempotency keys so a re-run after crash or abort is a no-op at the external system. See [Idempotency surface for stage authors](Concurrency-and-Cancellation#idempotency-surface-for-stage-authors) and [Persistence and Recovery](Persistence-and-Recovery).
 
 ---
 
@@ -432,10 +432,10 @@ Stages that touch external state should use `ctx.workflowRunId` / `ctx.stageExec
 
 - [State Machines contract](State-Machines)
 - [Stage Definitions](Stage-Definitions)
-- [Stage Executions](../core/Stage-Executions)
-- [Concurrency and Cancellation](../core/Concurrency-and-Cancellation)
-- [Interaction Protocol](../core/Interaction-Protocol)
-- [Persistence and Recovery](../core/Persistence-and-Recovery)
+- [Stage Executions](Stage-Executions)
+- [Concurrency and Cancellation](Concurrency-and-Cancellation)
+- [Interaction Protocol](Interaction-Protocol)
+- [Persistence and Recovery](Persistence-and-Recovery)
 
 ---
 

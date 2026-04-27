@@ -15,7 +15,7 @@ How session state becomes durable, how it survives a crash, and how resume rebui
 | Per-extension state slots | State persisted outside the manifest and referenced opaquely. |
 | Audit trail | Operational history. |
 
-All four live inside the active [Session Store](../contracts/Session-Store). Exactly one Session Store is active per session; it owns both **write** and **read**.
+All four live inside the active [Session Store](Session-Store). Exactly one Session Store is active per session; it owns both **write** and **read**.
 
 ---
 
@@ -82,7 +82,7 @@ The only hard resume stop in v1 is violation of the same-store invariant or an u
 
 ## Cross-store resume is not supported
 
-The [Session Store](../contracts/Session-Store) that wrote the session is the only store that can read it. An attempt to resume on a different store fails with a clear diagnostic.
+The [Session Store](Session-Store) that wrote the session is the only store that can read it. An attempt to resume on a different store fails with a clear diagnostic.
 
 ---
 
@@ -107,9 +107,9 @@ Resolved secrets are never written into the manifest. If a provider or other ext
 
 - [Session Lifecycle](Session-Lifecycle)
 - [Session Manifest](Session-Manifest)
-- [Session Resume](../flows/Session-Resume)
-- [Session Resume + Critical Drift](../flows/Session-Resume-Drift)
-- [Session Store](../contracts/Session-Store)
+- [Session Resume](Session-Resume)
+- [Session Resume + Critical Drift](Session-Resume-Drift)
+- [Session Store](Session-Store)
 
 ---
 

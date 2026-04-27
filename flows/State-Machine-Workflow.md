@@ -76,13 +76,13 @@ sequenceDiagram
 | `Execute Act` | Stage execution | Different transcript, wider tool set. Still one orchestrator session, same interactor. |
 | `Review Act` | Stage execution | No tools allowed — the stage must synthesise a review from the `plan` and `diff` passed in via `ctx.upstream`. |
 
-Every boundary records an audit event. See [Audit Trail](../operations/Audit-Trail).
+Every boundary records an audit event. See [Audit Trail](Audit-Trail).
 
 ---
 
 ## SM precedence in action
 
-The trace above shows `Plan.allowedTools` forcing an out-of-envelope `Edit` through `grantStageTool` — the security-mode gate (even `yolo`) never gets a chance to approve the call on its own, because an out-of-envelope proposal is routed to the interactor regardless of mode. If the user had approved, the minted token would have covered exactly that proposal; a later `Edit` with different arguments would trigger a fresh prompt. See the safety-critical [precedence invariant](../contracts/State-Machines#precedence-invariants).
+The trace above shows `Plan.allowedTools` forcing an out-of-envelope `Edit` through `grantStageTool` — the security-mode gate (even `yolo`) never gets a chance to approve the call on its own, because an out-of-envelope proposal is routed to the interactor regardless of mode. If the user had approved, the minted token would have covered exactly that proposal; a later `Edit` with different arguments would trigger a fresh prompt. See the safety-critical [precedence invariant](State-Machines#precedence-invariants).
 
 ---
 
@@ -90,21 +90,21 @@ The trace above shows `Plan.allowedTools` forcing an out-of-envelope `Edit` thro
 
 When the LLM proposes a tool call not in the stage's `allowedTools`, **core auto-issues a `grantStageTool` interaction request** — the stage author does not invoke this. Example: during `Execute` the LLM calls `Bash("git status")` and `Bash` is not in `Execute.allowedTools`; core bundles the proposal identity (`{stageExecutionId, attempt, proposalId, tool, argsDigest, argsSummary}`) and routes it to the orchestrator's interactor. On `approve` the minted token covers **exactly this proposal** — a later `Bash` call with different arguments needs a fresh grant. Consuming a matching token is an **SM-approve** decision: the security-mode gate is bypassed, guard hooks still run. On `deny`, `defer`, or no interactor (headless), a typed denied-tool-call result returns to the LLM on the same transcript and `Act` continues.
 
-See [Interaction Protocol `grantStageTool`](../core/Interaction-Protocol#grantstagetool) and [Stage Executions one-shot tool grants](../core/Stage-Executions#one-shot-tool-grants).
+See [Interaction Protocol `grantStageTool`](Interaction-Protocol#grantstagetool) and [Stage Executions one-shot tool grants](Stage-Executions#one-shot-tool-grants).
 
 ---
 
 ## What the SM does **not** do
 
 - **Does not read LLM text to decide transitions.** `Next()` inspects `StageResult` — the parsed completion payload, the Assert verdict, and SM state — not the transcript.
-- **Does not gate commands.** `/tools`, `/reload`, `/model`, etc. are orthogonal to the SM. See [Command Model](../core/Command-Model).
+- **Does not gate commands.** `/tools`, `/reload`, `/model`, etc. are orthogonal to the SM. See [Command Model](Command-Model).
 - **Does not replace the orchestrator's interactor.** Every user prompt from inside a stage goes through the one interactor the orchestrator owns.
 
 ---
 
 ## Parallel fan-out
 
-A pipeline may fan out: `Next()` returns `{ stages: [Test, Lint], execution: "parallel", join: Review }`. Siblings run concurrently up to the session's parallel stage cap, their `Exit` outputs aggregate into `ctx.upstream`, and `Review` runs as the join. A failure in any sibling strict-cancels the rest and fails the workflow. See [Concurrency and Cancellation](../core/Concurrency-and-Cancellation) and [Stage Executions fan-out](../core/Stage-Executions#fan-out-fan-in-joins).
+A pipeline may fan out: `Next()` returns `{ stages: [Test, Lint], execution: "parallel", join: Review }`. Siblings run concurrently up to the session's parallel stage cap, their `Exit` outputs aggregate into `ctx.upstream`, and `Review` runs as the join. A failure in any sibling strict-cancels the rest and fails the workflow. See [Concurrency and Cancellation](Concurrency-and-Cancellation) and [Stage Executions fan-out](Stage-Executions#fan-out-fan-in-joins).
 
 ---
 
@@ -116,18 +116,18 @@ With deterministic `Next()` and deterministic tools, this pipeline is much close
 - Tools that read the network or live filesystem break determinism if the external state changes.
 - Compaction (if fired) introduces non-determinism. Stages have their own transcripts, so the total token budget spreads across stage bodies — keep each stage's budget tight.
 
-See [Determinism and Ordering](../runtime/Determinism-and-Ordering), [Ralph](../case-studies/Ralph).
+See [Determinism and Ordering](Determinism-and-Ordering), [Ralph](Ralph).
 
 ---
 
 ## Related pages
 
-- [State Machines contract](../contracts/State-Machines)
-- [SM Stage Lifecycle](../contracts/SM-Stage-Lifecycle)
-- [Stage Definitions](../contracts/Stage-Definitions)
-- [Stage Executions](../core/Stage-Executions)
-- [Tool Approvals](../security/Tool-Approvals)
-- [Security Modes](../security/Security-Modes)
-- [Command Model](../core/Command-Model)
-- [Ralph case study](../case-studies/Ralph)
-- [Determinism and Ordering](../runtime/Determinism-and-Ordering)
+- [State Machines contract](State-Machines)
+- [SM Stage Lifecycle](SM-Stage-Lifecycle)
+- [Stage Definitions](Stage-Definitions)
+- [Stage Executions](Stage-Executions)
+- [Tool Approvals](Tool-Approvals)
+- [Security Modes](Security-Modes)
+- [Command Model](Command-Model)
+- [Ralph case study](Ralph)
+- [Determinism and Ordering](Determinism-and-Ordering)

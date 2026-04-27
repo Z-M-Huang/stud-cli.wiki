@@ -49,13 +49,13 @@ The failure is surfaced via the Interaction Protocol as a structured error with:
 - `degraded`: the list of `preferred` dependencies that would drop (informational; does not itself cause failure).
 - `suggestion`: short human-readable hint ("pick a model that supports tool calling, or detach the SM first").
 
-The TUI renders this as a diagnostic pane; non-interactive runs print the same structured payload to stderr. See [Error Model](../core/Error-Model).
+The TUI renders this as a diagnostic pane; non-interactive runs print the same structured payload to stderr. See [Error Model](Error-Model).
 
 ---
 
 ## Why fail fast
 
-The alternative — switch anyway and degrade — is rejected by the Capability Negotiation contract. Degraded silently breaks attached SMs, hooks, and extensions mid-session without their consent. See [Capability Negotiation](../contracts/Capability-Negotiation).
+The alternative — switch anyway and degrade — is rejected by the Capability Negotiation contract. Degraded silently breaks attached SMs, hooks, and extensions mid-session without their consent. See [Capability Negotiation](Capability-Negotiation).
 
 `preferred` capabilities may drop without blocking the switch. `hard` capabilities may not. The asymmetry is deliberate: **hard dependencies are load-bearing**, and silently removing them is indistinguishable from data corruption to the dependent extensions.
 
@@ -76,7 +76,7 @@ The alternative — switch anyway and degrade — is rejected by the Capability 
 - Provider does not recognize the model ID → `UnknownModel`.
 - Provider recognizes the model but the CapabilitySet is narrower → `CapabilityMismatch`.
 
-See [Providers (contract)](../contracts/Providers), [Protocol Adapters](../providers/Protocol-Adapters).
+See [Providers (contract)](Providers), [Protocol Adapters](Protocol-Adapters).
 
 ---
 
@@ -85,14 +85,14 @@ See [Providers (contract)](../contracts/Providers), [Protocol Adapters](../provi
 - `ModelSwitchRejected` or `ProviderSwitchRejected` audit record with the missing capabilities enumerated.
 - Correlation ID threads the command and the rejection diagnostic.
 
-See [Audit Trail](../operations/Audit-Trail).
+See [Audit Trail](Audit-Trail).
 
 ---
 
 ## Related pages
 
 - [Hot-Model-Switch](Hot-Model-Switch)
-- [Capability Negotiation](../contracts/Capability-Negotiation)
-- [Model Capabilities](../providers/Model-Capabilities)
-- [Commands (contract)](../contracts/Commands)
-- [Error Model](../core/Error-Model)
+- [Capability Negotiation](Capability-Negotiation)
+- [Model Capabilities](Model-Capabilities)
+- [Commands (contract)](Commands)
+- [Error Model](Error-Model)

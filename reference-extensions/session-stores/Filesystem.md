@@ -1,8 +1,8 @@
 # Filesystem Session Store
 
-Bundled reference [Session Store](../../contracts/Session-Store). One file per session. Write + read in the same contract. Default store when no other is configured.
+Bundled reference [Session Store](Session-Store). One file per session. Write + read in the same contract. Default store when no other is configured.
 
-Reference only. Normative contract in [Session Store](../../contracts/Session-Store).
+Reference only. Normative contract in [Session Store](Session-Store).
 
 ---
 
@@ -31,7 +31,7 @@ The exact file shapes are implementation details; the wiki does not specify them
 | Reload | `never` — cannot change mid-session. |
 | Cross-store resume | Not supported. |
 
-A session whose manifest declares this store must be resumed through this store. Attempting to resume from a different store fails fast with `ResumeMismatch`. See [Persistence and Recovery](../../core/Persistence-and-Recovery).
+A session whose manifest declares this store must be resumed through this store. Attempting to resume from a different store fails fast with `ResumeMismatch`. See [Persistence and Recovery](Persistence-and-Recovery).
 
 ---
 
@@ -59,7 +59,7 @@ Recovery replays journal from the last snapshot.
 
 - Writes use temp files + rename.
 - Fsync on close to survive power loss.
-- Audit writes happen **before** the logical action they audit (audit-before-act discipline). See [Audit Trail](../../operations/Audit-Trail).
+- Audit writes happen **before** the logical action they audit (audit-before-act discipline). See [Audit Trail](Audit-Trail).
 
 ---
 
@@ -79,15 +79,15 @@ The filesystem store does not auto-expire sessions. The user manages `~/.stud/se
 ## Security
 
 - Files are user-readable by default; mode `0600` for manifest and journal.
-- Resolved secrets **never** land in the manifest (see [Session Manifest](../../core/Session-Manifest)). They also do not land in journal or audit as values — only as references.
+- Resolved secrets **never** land in the manifest (see [Session Manifest](Session-Manifest)). They also do not land in journal or audit as values — only as references.
 - Backups / syncs are the user's choice. A filesystem session is a regular directory; treat it as the sensitive log it is.
 
 ---
 
 ## Related pages
 
-- [Session Store (contract)](../../contracts/Session-Store)
-- [Session Manifest](../../core/Session-Manifest)
-- [Persistence and Recovery](../../core/Persistence-and-Recovery)
-- [Audit Trail](../../operations/Audit-Trail)
-- [Configuration Scopes](../../runtime/Configuration-Scopes)
+- [Session Store (contract)](Session-Store)
+- [Session Manifest](Session-Manifest)
+- [Persistence and Recovery](Persistence-and-Recovery)
+- [Audit Trail](Audit-Trail)
+- [Configuration Scopes](Configuration-Scopes)

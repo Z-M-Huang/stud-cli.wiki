@@ -65,7 +65,7 @@ Cycles fail the session with a clear diagnostic — the wiki does not permit sil
 A `conflictsWith` pair that is mutually loaded fails one of the two. Which one loses is deterministic:
 
 1. **Layer priority.** A project-scope extension wins over a global one; global wins over bundled.
-2. **Tiebreaker within a layer.** The extension discovered earlier by [Extension Discovery](../runtime/Extension-Discovery) order wins.
+2. **Tiebreaker within a layer.** The extension discovered earlier by [Extension Discovery](Extension-Discovery) order wins.
 
 The loser is rejected with a `DependencyConflict` diagnostic naming the winner.
 
@@ -98,7 +98,7 @@ Within a category, load order influences nothing except `init` timing. The **act
 
 ## Reload and dependencies
 
-A reload that changes the extension set re-runs dependency resolution. A reload that would introduce a conflict or break a dependency rejects the reload; the previous extension set stays active. See [Extension Reloading](../runtime/Extension-Reloading).
+A reload that changes the extension set re-runs dependency resolution. A reload that would introduce a conflict or break a dependency rejects the reload; the previous extension set stays active. See [Extension Reloading](Extension-Reloading).
 
 A graceful reload re-orders `deactivate` in reverse of the current topological order (i.e. `disposeOrder`) so that dependents shut down before their dependencies.
 
@@ -114,19 +114,19 @@ A failed resolution produces one of:
 | `DependencyMissing` | A `dependsOn` reference has no matching loaded extension. |
 | `DependencyConflict` | Two extensions declare mutual `conflictsWith`. |
 
-Each carries the involved extensions' identifiers and the cycle path or conflict target. Diagnostics land on the event bus and in the [Audit Trail](../operations/Audit-Trail).
+Each carries the involved extensions' identifiers and the cycle path or conflict target. Diagnostics land on the event bus and in the [Audit Trail](Audit-Trail).
 
 ---
 
 ## Session-manifest integration
 
-The resolved dependency graph is recorded in the [session manifest](../core/Session-Manifest): for each loaded extension, the list of dependencies it required at load time. Resume verifies the same graph resolves against the current extension set; drift on a resumed dependency follows the same rules as drift on a state slot (see [Extension State](Extension-State)).
+The resolved dependency graph is recorded in the [session manifest](Session-Manifest): for each loaded extension, the list of dependencies it required at load time. Resume verifies the same graph resolves against the current extension set; drift on a resumed dependency follows the same rules as drift on a state slot (see [Extension State](Extension-State)).
 
 ---
 
 ## Security notes
 
-- **Dependency declarations are trust input.** A malicious project may declare a dependency on a well-known security hook and then conflict it away, effectively disabling the hook. Project trust is the guard — see [Project Trust](../security/Project-Trust).
+- **Dependency declarations are trust input.** A malicious project may declare a dependency on a well-known security hook and then conflict it away, effectively disabling the hook. Project trust is the guard — see [Project Trust](Project-Trust).
 - **Optional-capability probing is not a channel for side effects.** An extension that reads another extension's state as a "capability check" is a bug. Dependency resolution is structural only.
 
 ---
@@ -134,10 +134,10 @@ The resolved dependency graph is recorded in the [session manifest](../core/Sess
 ## Related pages
 
 - [Validation Pipeline](Validation-Pipeline)
-- [Extension Discovery](../runtime/Extension-Discovery)
-- [Extension Lifecycle](../core/Extension-Lifecycle)
-- [Session Manifest](../core/Session-Manifest)
-- [Extension Reloading](../runtime/Extension-Reloading)
+- [Extension Discovery](Extension-Discovery)
+- [Extension Lifecycle](Extension-Lifecycle)
+- [Session Manifest](Session-Manifest)
+- [Extension Reloading](Extension-Reloading)
 
 ---
 

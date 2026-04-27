@@ -62,7 +62,7 @@ flowchart LR
 ```
 
 - **Bundled.** Ship with the package (e.g., a generic workspace summary).
-- **MCP.** The core MCP client registers every resource exposed by a trusted MCP server. See [MCP](../integrations/MCP).
+- **MCP.** The core MCP client registers every resource exposed by a trusted MCP server. See [MCP](MCP).
 - **Context Providers.** A Context Provider may register resources for context assembly or other providers to fetch.
 
 ---
@@ -115,7 +115,7 @@ v1 supports streaming only for `MCP` and `Context Provider` sources; bundled res
 | `read` | Local file/data. | Available in every context. |
 | `network` | Reaches the network. | Labeled for provenance and budget accounting. |
 
-Sensitivity is advisory metadata used by Context Providers and context assembly — it is **not** a runtime gate. [Security Modes](../security/Security-Modes) gate tool calls only, not context assembly. Workflows that must block network-sensitive resources do so via a custom Context Provider or SM policy.
+Sensitivity is advisory metadata used by Context Providers and context assembly — it is **not** a runtime gate. [Security Modes](Security-Modes) gate tool calls only, not context assembly. Workflows that must block network-sensitive resources do so via a custom Context Provider or SM policy.
 
 ---
 
@@ -143,25 +143,25 @@ Every `network`-sensitivity read audits with `{ resourceId, extId, paramsReferen
 
 A reload that removes a resource (MCP server disappeared; Context Provider unloaded) produces a `ResourceRegistryRevised` event. Bindings that reference the missing resource surface a `ResourceMissing` typed error at read time; the Context Provider's contribution fails gracefully (empty or partial, per its contract).
 
-A reload that introduces a conflicting ID is rejected at registry registration time (two sources claiming the same ID). Registration runs after the [Validation Pipeline](../contracts/Validation-Pipeline) accepts the extension and before it is announced as active. See [Extension Lifecycle](Extension-Lifecycle).
+A reload that introduces a conflicting ID is rejected at registry registration time (two sources claiming the same ID). Registration runs after the [Validation Pipeline](Validation-Pipeline) accepts the extension and before it is announced as active. See [Extension Lifecycle](Extension-Lifecycle).
 
 ---
 
 ## Security notes
 
-- **Resource content is untrusted.** Content from MCP or Context Providers may include LLM prompt injection. Callers must treat it like any other external input; [LLM Context Isolation](../security/LLM-Context-Isolation) documents the defenses.
+- **Resource content is untrusted.** Content from MCP or Context Providers may include LLM prompt injection. Callers must treat it like any other external input; [LLM Context Isolation](LLM-Context-Isolation) documents the defenses.
 - **The registry does not cache content.** Stale content is the resource's problem; callers that want a cache do so locally.
-- **Secret leakage via registration is forbidden.** A resource registered by a Context Provider must not contain env values, `settings.json` content, credentials, or secrets — see [Context Providers § Hard ban](../contracts/Context-Providers#hard-ban-env--settings--credentials--secrets-q-6) and [LLM Context Isolation](../security/LLM-Context-Isolation). Context Providers do not have `host.env.get()` access at all, so the failure mode is structurally impossible.
+- **Secret leakage via registration is forbidden.** A resource registered by a Context Provider must not contain env values, `settings.json` content, credentials, or secrets — see [Context Providers § Hard ban](Context-Providers#hard-ban-env--settings--credentials--secrets-q-6) and [LLM Context Isolation](LLM-Context-Isolation). Context Providers do not have `host.env.get()` access at all, so the failure mode is structurally impossible.
 
 ---
 
 ## Related pages
 
 - [Host API](Host-API)
-- [Context Providers (contract)](../contracts/Context-Providers)
-- [Context Providers (concept)](../context/Context-Providers)
-- [Context Assembly](../context/Context-Assembly)
-- [MCP](../integrations/MCP)
+- [Context Providers (contract)](Context-Providers)
+- [Context Providers (concept)](Context-Providers-Overview)
+- [Context Assembly](Context-Assembly)
+- [MCP](MCP)
 - [Prompt Registry](Prompt-Registry)
-- [LLM Context Isolation](../security/LLM-Context-Isolation)
-- [Audit Trail](../operations/Audit-Trail)
+- [LLM Context Isolation](LLM-Context-Isolation)
+- [Audit Trail](Audit-Trail)

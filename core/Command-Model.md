@@ -1,8 +1,8 @@
 # Command Model
 
-How commands dispatch. UI-agnostic. Acts on the **main session** only. Orthogonal to the [attached SM](../contracts/State-Machines).
+How commands dispatch. UI-agnostic. Acts on the **main session** only. Orthogonal to the [attached SM](State-Machines).
 
-The Command **contract** (shape, cardinality, registration) lives in [contracts/Commands](../contracts/Commands). This page is the dispatch model.
+The Command **contract** (shape, cardinality, registration) lives in [contracts/Commands](Commands). This page is the dispatch model.
 
 ---
 
@@ -10,7 +10,7 @@ The Command **contract** (shape, cardinality, registration) lives in [contracts/
 
 A command is a named, parameterized action issued by the user (or by another extension through the Host API) and handled by a registered handler.
 
-Examples that ship bundled (see [reference-extensions/commands/Built-ins](../reference-extensions/commands/Built-ins)): `/model`, `/provider`, `/save`, `/resume`, `/reload`, `/tools`.
+Examples that ship bundled (see [Bundled commands](Bundled)): `/model`, `/provider`, `/save`, `/resume`, `/reload`, `/tools`.
 
 Commands are issued through **any UI** — TUI, web, scripts, CI invocation. The shape of the command does not depend on which UI raised it.
 
@@ -65,7 +65,7 @@ An SM that wants to constrain commands does so by cooperating with the UI extens
 
 Rationale: commands are user escape hatches. If the SM could lock the user out of `/save` or `/resume`, stud-cli would be an unusable cage. The SM owns the turn; the user owns the session.
 
-See [Extensibility Boundary](../overview/Extensibility-Boundary) and the locked decision in the plan's Architectural decisions table.
+See [Extensibility Boundary](Extensibility-Boundary) and the locked decision in the plan's Architectural decisions table.
 
 ---
 
@@ -73,20 +73,20 @@ See [Extensibility Boundary](../overview/Extensibility-Boundary) and the locked 
 
 Commands do **not** bypass the security stack.
 
-- A command that runs a tool passes through the normal [Tool Approvals](../security/Tool-Approvals) path: SM → mode gate → interactor.
-- A command that reads env values uses the [env provider](Env-Provider) — it does not have bulk-read access. See [LLM Context Isolation](../security/LLM-Context-Isolation).
-- A command that switches provider or model passes through the [Capability Negotiation](../contracts/Capability-Negotiation) fail-fast. `/model foo` rejects if `foo` lacks a capability the current session depends on.
+- A command that runs a tool passes through the normal [Tool Approvals](Tool-Approvals) path: SM → mode gate → interactor.
+- A command that reads env values uses the [env provider](Env-Provider) — it does not have bulk-read access. See [LLM Context Isolation](LLM-Context-Isolation).
+- A command that switches provider or model passes through the [Capability Negotiation](Capability-Negotiation) fail-fast. `/model foo` rejects if `foo` lacks a capability the current session depends on.
 - Destructive commands (e.g., `/forget`, if added) request a `Confirm` interaction unless an SM is attached.
 
-Commands are themselves extensions. They load through the normal [validation pipeline](../contracts/Validation-Pipeline) with per-command severity defaulting to **warn** (a missing non-critical command degrades the session; it does not kill it). Critical commands may opt into hard-fail; this is documented per-command in [contracts/Commands](../contracts/Commands).
+Commands are themselves extensions. They load through the normal [validation pipeline](Validation-Pipeline) with per-command severity defaulting to **warn** (a missing non-critical command degrades the session; it does not kill it). Critical commands may opt into hard-fail; this is documented per-command in [contracts/Commands](Commands).
 
 ---
 
 ## Identity and shadowing
 
-Commands have **flat names**. The project scope can override or disable a command with the same name as a global or bundled command. Name collisions across scopes resolve by [Configuration Scopes](../runtime/Configuration-Scopes) rules — later layer wins.
+Commands have **flat names**. The project scope can override or disable a command with the same name as a global or bundled command. Name collisions across scopes resolve by [Configuration Scopes](Configuration-Scopes) rules — later layer wins.
 
-Shadowing is the user's responsibility. The `/commands` inspection command (if bundled) reveals origin. See also the [tool-shadowing risk](../security/Tool-Approvals) for the analogous tool case.
+Shadowing is the user's responsibility. The `/commands` inspection command (if bundled) reveals origin. See also the [tool-shadowing risk](Tool-Approvals) for the analogous tool case.
 
 ---
 
@@ -105,7 +105,7 @@ These rides the event bus as projection. Interested UIs re-render; loggers log; 
 
 | Place | What it covers |
 |---|---|
-| [contracts/Commands](../contracts/Commands) | The Command contract shape, cardinality, state slot, validation severity |
-| [reference-extensions/commands/Built-ins](../reference-extensions/commands/Built-ins) | Bundled commands: `/model`, `/save`, `/resume`, `/reload`, `/provider`, `/tools`, … |
-| [flows/Hot Model Switch](../flows/Hot-Model-Switch) | `/model` mid-session with capability check |
-| [flows/Capability Mismatch Switch](../flows/Capability-Mismatch-Switch) | `/model` or `/provider` that fails fast |
+| [contracts/Commands](Commands) | The Command contract shape, cardinality, state slot, validation severity |
+| [Bundled commands](Bundled) | Bundled commands: `/model`, `/save`, `/resume`, `/reload`, `/provider`, `/tools`, … |
+| [flows/Hot Model Switch](Hot-Model-Switch) | `/model` mid-session with capability check |
+| [flows/Capability Mismatch Switch](Capability-Mismatch-Switch) | `/model` or `/provider` that fails fast |

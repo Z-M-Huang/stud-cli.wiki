@@ -51,7 +51,7 @@ flowchart TD
     Prompt -->|declined| Skip[skip project layer]
 ```
 
-The trust check happens after finding `.stud/`, not before. See [Project Trust](../security/Project-Trust).
+The trust check happens after finding `.stud/`, not before. See [Project Trust](Project-Trust).
 
 ---
 
@@ -80,7 +80,7 @@ The session's working directory and the project root are usually the same. They 
 - Symlinks in the path resolved.
 - Trailing separators stripped.
 
-The canonical path is the key used in the [Project Trust](../security/Project-Trust) trust list. A second entry to the same project via a different path (e.g., through a symlink) still hits the same trust list entry.
+The canonical path is the key used in the [Project Trust](Project-Trust) trust list. A second entry to the same project via a different path (e.g., through a symlink) still hits the same trust list entry.
 
 ---
 
@@ -94,14 +94,14 @@ There is no `stud init` command in v1 that creates a `.stud/` and elevates trust
 
 ## Interaction with MCP and settings
 
-`<cwd>/.stud/mcp.json` and `<cwd>/.stud/settings.json` are project-scope inputs — only picked up when the project layer is trusted and active. See [Configuration Scopes](Configuration-Scopes) and [MCP](../integrations/MCP).
+`<cwd>/.stud/mcp.json` and `<cwd>/.stud/settings.json` are project-scope inputs — only picked up when the project layer is trusted and active. See [Configuration Scopes](Configuration-Scopes) and [MCP](MCP).
 
 ---
 
 ## Related pages
 
 - [Configuration Scopes](Configuration-Scopes)
-- [Project Trust](../security/Project-Trust)
+- [Project Trust](Project-Trust)
 - [Extension Discovery](Extension-Discovery)
-- [MCP](../integrations/MCP)
-- [Session Manifest](../core/Session-Manifest)
+- [MCP](MCP)
+- [Session Manifest](Session-Manifest)

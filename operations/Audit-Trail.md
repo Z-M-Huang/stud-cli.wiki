@@ -6,7 +6,7 @@ The durable record of security-relevant, lifecycle, and workflow decisions made 
 
 ## Intent
 
-The [Event Bus](../core/Event-Bus) is the **projection** side of observability — lossy, fan-out, real-time. The audit trail is the **durable** side — append-only, persisted through the active [Session Store](../contracts/Session-Store), queryable after the fact.
+The [Event Bus](Event-Bus) is the **projection** side of observability — lossy, fan-out, real-time. The audit trail is the **durable** side — append-only, persisted through the active [Session Store](Session-Store), queryable after the fact.
 
 Audit answers questions like: who approved this tool call? When was this MCP server first trusted? Which reload introduced the extension that later misbehaved?
 
@@ -49,7 +49,7 @@ classDiagram
 | `subject` | What was decided about (tool, server, extension, path, ...). |
 | `outcome` | `approved`, `denied`, `executed`, `failed`, `registered`, `revoked`, etc. |
 | `data` | **References**, never resolved secrets. Argument references, env name references, prompt IDs. |
-| `revisionId` | Session-internal monotonic counter — bumped on reload to thread audit records to the configuration in force. **Not persisted in the [session manifest](../core/Session-Manifest)** (the slim manifest does not carry per-revision history); preserved only on emitted records and event-stream reconstructions. |
+| `revisionId` | Session-internal monotonic counter — bumped on reload to thread audit records to the configuration in force. **Not persisted in the [session manifest](Session-Manifest)** (the slim manifest does not carry per-revision history); preserved only on emitted records and event-stream reconstructions. |
 
 ---
 
@@ -74,7 +74,7 @@ Each class has a stable set of `kind` values listed on the relevant pages.
 
 ## Durability
 
-- Audit records are written through the active [Session Store](../contracts/Session-Store).
+- Audit records are written through the active [Session Store](Session-Store).
 - The store owns retention. The filesystem bundled store retains for the life of the session file on disk.
 - Audit records **must** be written before the logical effect propagates where possible. E.g., a `ToolCallApproved` record is written before the tool begins executing. If the store fails to persist, the approval fails per the store's error policy.
 
@@ -95,7 +95,7 @@ flowchart LR
 
 Many events map to audit records; not all. `ToolInvocationProposed` (an informational event) has no audit counterpart; `ToolCallApproved` (a decision) does.
 
-A logger that wants **durability** subscribes as a Logger that marks its class `audit` (see [Loggers](../contracts/Loggers)). Core's own audit path uses the Session Store, which ships bundled.
+A logger that wants **durability** subscribes as a Logger that marks its class `audit` (see [Loggers](Loggers)). Core's own audit path uses the Session Store, which ships bundled.
 
 ---
 
@@ -109,7 +109,7 @@ Audit records store **references** to sensitive values:
 - Resources → `resourceId`.
 - User interaction answers → `requestId`, `decision` (e.g., `approved`), never the answer text.
 
-This invariant is repeated across [LLM Context Isolation](../security/LLM-Context-Isolation), [Secrets Hygiene](../security/Secrets-Hygiene), and [Session Manifest](../core/Session-Manifest).
+This invariant is repeated across [LLM Context Isolation](LLM-Context-Isolation), [Secrets Hygiene](Secrets-Hygiene), and [Session Manifest](Session-Manifest).
 
 ---
 
@@ -128,7 +128,7 @@ The Session Store decides retention. Filesystem sessions keep everything for as 
 
 ## Audit during reload
 
-A reload emits a dedicated correlation ID. All records from the reload (validation diagnostics, capability negotiations, extension registrations, ordering-manifest rewrites, trust re-prompts) share it. See [Extension Reloading](../runtime/Extension-Reloading).
+A reload emits a dedicated correlation ID. All records from the reload (validation diagnostics, capability negotiations, extension registrations, ordering-manifest rewrites, trust re-prompts) share it. See [Extension Reloading](Extension-Reloading).
 
 ---
 
@@ -149,12 +149,12 @@ Audit is for the operator question "what happened, why, and who decided it." The
 ## Related pages
 
 - [Observability](Observability)
-- [Event Bus](../core/Event-Bus)
-- [Session Store (contract)](../contracts/Session-Store)
-- [Session Manifest](../core/Session-Manifest)
-- [State Machines](../contracts/State-Machines)
-- [Security Modes](../security/Security-Modes)
-- [Tool Approvals](../security/Tool-Approvals)
-- [LLM Context Isolation](../security/LLM-Context-Isolation)
-- [Secrets Hygiene](../security/Secrets-Hygiene)
-- [Extension Reloading](../runtime/Extension-Reloading)
+- [Event Bus](Event-Bus)
+- [Session Store (contract)](Session-Store)
+- [Session Manifest](Session-Manifest)
+- [State Machines](State-Machines)
+- [Security Modes](Security-Modes)
+- [Tool Approvals](Tool-Approvals)
+- [LLM Context Isolation](LLM-Context-Isolation)
+- [Secrets Hygiene](Secrets-Hygiene)
+- [Extension Reloading](Extension-Reloading)

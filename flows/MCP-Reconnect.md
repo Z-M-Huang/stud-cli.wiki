@@ -10,7 +10,7 @@ An MCP server that disconnects during an active session. How stud-cli reacts, ho
 - On session start, `s1` completed its handshake; its tools are in the tool registry; the LLM has seen them.
 - Mid-session, the connection drops.
 
-See [MCP](../integrations/MCP) for the contract.
+See [MCP](MCP) for the contract.
 
 ---
 
@@ -89,7 +89,7 @@ A tool from a disconnected server is **visible in context** as disabled. Attempt
 
 The LLM can propose an alternative tool, skip the step, or wait — it cannot force a reconnect.
 
-Some sessions prefer to **remove** disconnected-server tools from the context entirely rather than showing them as unavailable. That is configurable per [MCP § Tool visibility policy](../integrations/MCP) (set `hideDisconnectedTools: true`).
+Some sessions prefer to **remove** disconnected-server tools from the context entirely rather than showing them as unavailable. That is configurable per [MCP § Tool visibility policy](MCP) (set `hideDisconnectedTools: true`).
 
 ---
 
@@ -135,10 +135,10 @@ If the user ends the session while a reconnect is pending, the pending attempt i
 
 ## Related pages
 
-- [MCP](../integrations/MCP)
-- [MCP Trust](../security/MCP-Trust)
+- [MCP](MCP)
+- [MCP Trust](MCP-Trust)
 - [MCP Remote Tool Call](MCP-Remote-Tool-Call)
 - [MCP-Prompt-Consume](MCP-Prompt-Consume)
 - [MCP-Resource-Bind](MCP-Resource-Bind)
-- [Error Model](../core/Error-Model)
-- [Platform Integration § Subprocess invocation](../runtime/Platform-Integration#subprocess-invocation)
+- [Error Model](Error-Model)
+- [Platform Integration § Subprocess invocation](Platform-Integration#subprocess-invocation)

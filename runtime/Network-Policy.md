@@ -61,7 +61,7 @@ The `/network-policy` reference command renders the merged allowlist returned by
 
 ## Related pages
 
-- [Settings Shape](../contracts/Settings-Shape)
-- [Security Modes](../security/Security-Modes)
-- [OpenAI-Compatible](../providers/OpenAI-Compatible)
-- [Protocol Adapters](../providers/Protocol-Adapters)
+- [Settings Shape](Settings-Shape)
+- [Security Modes](Security-Modes)
+- [OpenAI-Compatible](OpenAI-Compatible)
+- [Protocol Adapters](Protocol-Adapters)

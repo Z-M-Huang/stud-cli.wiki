@@ -1,6 +1,6 @@
 # Validation Pipeline
 
-The load-time checks every extension passes through before it becomes `Loaded`. This is the gate between [discovery](../runtime/Extension-Discovery) and the [Extension Lifecycle](../core/Extension-Lifecycle).
+The load-time checks every extension passes through before it becomes `Loaded`. This is the gate between [discovery](Extension-Discovery) and the [Extension Lifecycle](Extension-Lifecycle).
 
 > `contractVersion`: **1.0.0**
 
@@ -58,7 +58,7 @@ If the pipeline itself cannot run — for example, the contract ships an invalid
 
 ### 5. Register
 
-A fully validated extension is registered into the loaded set, becomes eligible for downstream dependency resolution and lifecycle work, and is surfaced via [Extension Discovery](../runtime/Extension-Discovery), `/tools` / `/providers` / `/health`, and the event stream with its origin layer. The slim [session manifest](../core/Session-Manifest) does not persist the loaded set or origin layers.
+A fully validated extension is registered into the loaded set, becomes eligible for downstream dependency resolution and lifecycle work, and is surfaced via [Extension Discovery](Extension-Discovery), `/tools` / `/providers` / `/health`, and the event stream with its origin layer. The slim [session manifest](Session-Manifest) does not persist the loaded set or origin layers.
 
 ---
 
@@ -112,7 +112,7 @@ These diagnostics are published to the process-local startup outcome registrar c
 
 ## Ordering
 
-Validation runs **per extension**, not as a bulk pass. Candidate order is the [Extension Discovery](../runtime/Extension-Discovery) order: bundled → global → project.
+Validation runs **per extension**, not as a bulk pass. Candidate order is the [Extension Discovery](Extension-Discovery) order: bundled → global → project.
 
 That ordering matters for override fallback: a project override can only fall back to a matching global extension that already validated earlier in discovery order.
 
@@ -139,10 +139,10 @@ A reload re-runs validation for the affected extensions. The same disabled-with-
 
 - [Contract Pattern](Contract-Pattern)
 - [Versioning and Compatibility](Versioning-and-Compatibility)
-- [Configuration Scopes](../runtime/Configuration-Scopes)
-- [Extension Discovery](../runtime/Extension-Discovery)
-- [Extension Lifecycle](../core/Extension-Lifecycle)
-- [Health and Diagnostics](../operations/Health-and-Diagnostics)
+- [Configuration Scopes](Configuration-Scopes)
+- [Extension Discovery](Extension-Discovery)
+- [Extension Lifecycle](Extension-Lifecycle)
+- [Health and Diagnostics](Health-and-Diagnostics)
 
 ---
 

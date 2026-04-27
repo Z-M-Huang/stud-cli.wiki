@@ -77,7 +77,7 @@ complete picture, call `submit_review` with a structured review.
 Do not propose edits. Do not run shell commands. This stage is read-only.
 ```
 
-Mutating tools (`Edit`, `Write`, shelling out to `git commit`) are not in `allowedTools`, so Ralph blocks them by construction — even in `yolo` mode. See the safety-critical [precedence invariant](../contracts/State-Machines#precedence-invariants).
+Mutating tools (`Edit`, `Write`, shelling out to `git commit`) are not in `allowedTools`, so Ralph blocks them by construction — even in `yolo` mode. See the safety-critical [precedence invariant](State-Machines#precedence-invariants).
 
 ---
 
@@ -133,7 +133,7 @@ The one-stage Ralph above is sufficient for most review workflows. Teams that wa
 - **Parallel stages.** `plan → (test-impact | security | style) → consolidate`. Each sibling reviews one angle; a `join` stage consolidates.
 - **Human-in-the-loop.** A stage that uses `grantStageTool` to request a one-shot `AskUser` call for reviewer confirmation before moving on.
 
-The one-stage template is a good starting point; additional stages are additive. See [State Machine Workflow](../flows/State-Machine-Workflow) for the multi-stage template.
+The one-stage template is a good starting point; additional stages are additive. See [State Machine Workflow](State-Machine-Workflow) for the multi-stage template.
 
 ---
 
@@ -143,7 +143,7 @@ The one-stage template is a good starting point; additional stages are additive.
 - **Not a replacement for commands.** Commands (`/save`, `/reload`, `/model`, `/tools`) are orthogonal and still work while Ralph runs.
 - **Not a filter on the LLM's text.** Ralph's `Assert` reads the parsed `completionSchema` payload, not the prose. The workflow author writes deterministic Assert code.
 
-See [State Machines contract](../contracts/State-Machines).
+See [State Machines contract](State-Machines).
 
 ---
 
@@ -153,7 +153,7 @@ See [State Machines contract](../contracts/State-Machines).
 - The LLM is less "creative" in this stage. That is the point.
 - Determinism is not absolute — the LLM still produces non-deterministic prose inside the schema, compaction may still fire, tools may read a changing filesystem. Ralph's determinism is **of process**, not of output.
 
-See [Determinism and Ordering](../runtime/Determinism-and-Ordering).
+See [Determinism and Ordering](Determinism-and-Ordering).
 
 ---
 
@@ -171,10 +171,10 @@ Ralph is one SM. A team may ship many — onboarding walkthrough, release-note d
 
 ## Related pages
 
-- [State Machines contract](../contracts/State-Machines)
-- [SM Stage Lifecycle](../contracts/SM-Stage-Lifecycle)
-- [Stage Definitions](../contracts/Stage-Definitions)
-- [State Machine Workflow flow](../flows/State-Machine-Workflow)
+- [State Machines contract](State-Machines)
+- [SM Stage Lifecycle](SM-Stage-Lifecycle)
+- [Stage Definitions](Stage-Definitions)
+- [State Machine Workflow flow](State-Machine-Workflow)
 - [LLM vs SM Orchestration](LLM-vs-SM-Orchestration)
-- [Determinism and Ordering](../runtime/Determinism-and-Ordering)
-- [Tool Approvals](../security/Tool-Approvals)
+- [Determinism and Ordering](Determinism-and-Ordering)
+- [Tool Approvals](Tool-Approvals)

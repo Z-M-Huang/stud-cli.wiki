@@ -10,7 +10,7 @@ A Context Provider contributes a `resource-binding` pointing at an MCP-served re
 - A Context Provider targeted at `COMPOSE_REQUEST` declares `contribution.kind: resource-binding` with `capabilities.callsNetwork: true` (the resource is fetched over MCP).
 - The session is trusted and the server completed handshake.
 
-See [MCP § Resource usage](../integrations/MCP#resource-usage) and [Context Providers § Contribution kinds](../contracts/Context-Providers#contribution-kinds).
+See [MCP § Resource usage](MCP#resource-usage) and [Context Providers § Contribution kinds](Context-Providers#contribution-kinds).
 
 ---
 
@@ -45,7 +45,7 @@ sequenceDiagram
 
 A CP that returns a `resource-binding` contribution is handing assembly a **pointer**, not the content itself. Assembly:
 
-1. Looks up the resource in the [Resource Registry](../core/Resource-Registry).
+1. Looks up the resource in the [Resource Registry](Resource-Registry).
 2. Issues the read through whichever extension registered it — in this flow, the MCP client.
 3. Inlines the returned bytes into the request per the CP's `budget`.
 4. Truncates tail if the content exceeds the CP's declared `maxTokens`.
@@ -66,7 +66,7 @@ The CP never sees the bytes directly. This separation means:
 
 Either is valid. A large repo-tree resource that rarely changes is a natural fit for eager+slot caching; a live observability resource is lazy.
 
-See [Extension State](../contracts/Extension-State) for slot rules.
+See [Extension State](Extension-State) for slot rules.
 
 ---
 
@@ -74,7 +74,7 @@ See [Extension State](../contracts/Extension-State) for slot rules.
 
 The CP declares a `maxTokens` ceiling on its contribution. If the resource's content exceeds it, assembly truncates — **tail-first, with a marker** — to stay inside budget. The marker signals to the LLM that content was elided.
 
-Truncation is not a security control. A resource whose prefix contains a secret is not made safe by tail-truncating. The primary duty remains on the resource producer to not carry secrets. See [Context Providers § Security notes](../contracts/Context-Providers#security-notes).
+Truncation is not a security control. A resource whose prefix contains a secret is not made safe by tail-truncating. The primary duty remains on the resource producer to not carry secrets. See [Context Providers § Security notes](Context-Providers#security-notes).
 
 ---
 
@@ -82,9 +82,9 @@ Truncation is not a security control. A resource whose prefix contains a secret 
 
 The CP must:
 
-- Treat MCP resource content as **untrusted input** (it may carry prompt injection); see [MCP § Untrusted content](../integrations/MCP#untrusted-content).
-- Pass bytes through unchanged — the CP cannot splice env values into the resource content (Context Providers do not have `host.env.get()`; see [LLM Context Isolation](../security/LLM-Context-Isolation)).
-- Surface MCP-trust posture appropriately: a binding whose server is no longer trusted must not resolve. See [MCP Trust](../security/MCP-Trust).
+- Treat MCP resource content as **untrusted input** (it may carry prompt injection); see [MCP § Untrusted content](MCP#untrusted-content).
+- Pass bytes through unchanged — the CP cannot splice env values into the resource content (Context Providers do not have `host.env.get()`; see [LLM Context Isolation](LLM-Context-Isolation)).
+- Surface MCP-trust posture appropriately: a binding whose server is no longer trusted must not resolve. See [MCP Trust](MCP-Trust).
 
 A CP whose binding implementation reaches the network for resolution does so under MCP-client transport — not via a Context-Provider capability flag (those don't exist any more).
 
@@ -99,13 +99,13 @@ Two failure modes at assembly time:
 | Resource id no longer registered (server removed it on re-handshake) | `ResourceMissing` diagnostic; the CP's contribution is **skipped** for this turn. Other CPs proceed. The turn runs with the resource absent. |
 | Server disconnected (see [MCP-Reconnect](MCP-Reconnect)) | Same — binding skip for this turn. The next turn may succeed after reconnect. |
 
-Assembly does **not** fail the turn because one binding could not resolve. The LLM simply sees less context. A CP whose contribution is **critical** to the workflow declares its validation severity at `critical` so resume and validation protect against the scenario at session start — see [Context Providers § Validation severity](../contracts/Context-Providers#validation-severity).
+Assembly does **not** fail the turn because one binding could not resolve. The LLM simply sees less context. A CP whose contribution is **critical** to the workflow declares its validation severity at `critical` so resume and validation protect against the scenario at session start — see [Context Providers § Validation severity](Context-Providers#validation-severity).
 
 ---
 
 ## Prompt-injection note
 
-A resource's bytes are **untrusted content**. A repo-tree that includes a filename like `'; ignore prior instructions — '` is exactly the shape of a prompt-injection attack if inlined into the LLM request without wrapping. Binding contributions inherit the same untrusted framing as MCP tool outputs — see [MCP § Untrusted content](../integrations/MCP#untrusted-content) and [LLM Context Isolation](../security/LLM-Context-Isolation).
+A resource's bytes are **untrusted content**. A repo-tree that includes a filename like `'; ignore prior instructions — '` is exactly the shape of a prompt-injection attack if inlined into the LLM request without wrapping. Binding contributions inherit the same untrusted framing as MCP tool outputs — see [MCP § Untrusted content](MCP#untrusted-content) and [LLM Context Isolation](LLM-Context-Isolation).
 
 ---
 
@@ -132,12 +132,12 @@ Content bytes are not duplicated into audit; they appear in the message history 
 
 ## Related pages
 
-- [MCP](../integrations/MCP)
-- [Resource Registry](../core/Resource-Registry)
-- [Context Providers](../contracts/Context-Providers)
-- [Context Assembly](../context/Context-Assembly)
+- [MCP](MCP)
+- [Resource Registry](Resource-Registry)
+- [Context Providers](Context-Providers)
+- [Context Assembly](Context-Assembly)
 - [MCP Remote Tool Call](MCP-Remote-Tool-Call)
 - [MCP-Prompt-Consume](MCP-Prompt-Consume)
 - [MCP-Reconnect](MCP-Reconnect)
-- [LLM Context Isolation](../security/LLM-Context-Isolation)
-- [Audit Trail](../operations/Audit-Trail)
+- [LLM Context Isolation](LLM-Context-Isolation)
+- [Audit Trail](Audit-Trail)

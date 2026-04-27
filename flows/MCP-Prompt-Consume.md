@@ -7,10 +7,10 @@ A Command that looks up an MCP-contributed prompt and renders it for the LLM. Th
 ## Setup
 
 - Session has an MCP server `s1` that advertises a prompt `"review-checklist"`.
-- The prompt registered as `mcp:s1:review-checklist` in the [Prompt Registry](../core/Prompt-Registry).
+- The prompt registered as `mcp:s1:review-checklist` in the [Prompt Registry](Prompt-Registry).
 - A Command named `/review` is configured to render that prompt into the next LLM request.
 
-See [MCP § Prompt usage](../integrations/MCP#prompt-usage).
+See [MCP § Prompt usage](MCP#prompt-usage).
 
 ---
 
@@ -53,7 +53,7 @@ A Command **cannot** mutate the LLM request directly — it is outside the turn 
 | Command invokes a Context Provider that reads the prompt on next `COMPOSE_REQUEST`. | Typical for prompts that should apply to **one** subsequent turn. |
 | Command injects the prompt as user input for the next turn. | When the prompt should be visible to the user as what they "said". |
 
-Either way, the content ends up in message history or the system-prompt layer per the [Context Assembly](../context/Context-Assembly) rules. The Command itself is a [control-plane action](../core/Command-Model), not a content source.
+Either way, the content ends up in message history or the system-prompt layer per the [Context Assembly](Context-Assembly) rules. The Command itself is a [control-plane action](Command-Model), not a content source.
 
 ---
 
@@ -63,10 +63,10 @@ MCP prompts may declare metadata about what their content references:
 
 | Hint | Meaning for stud-cli |
 |---|---|
-| References env values | The prompt content references env names. The hard ban applies — env values cannot enter the LLM via any prompt path (see [LLM Context Isolation](../security/LLM-Context-Isolation)). The CP that consumes the prompt is responsible for ensuring no env material lands in a fragment; if it does, assembly rejects the fragment with `Validation/ContextContainsForbiddenSource`. |
-| References resource content | The prompt may reference a resource by id; the CP resolves the binding through the [Resource Registry](../core/Resource-Registry). |
+| References env values | The prompt content references env names. The hard ban applies — env values cannot enter the LLM via any prompt path (see [LLM Context Isolation](LLM-Context-Isolation)). The CP that consumes the prompt is responsible for ensuring no env material lands in a fragment; if it does, assembly rejects the fragment with `Validation/ContextContainsForbiddenSource`. |
+| References resource content | The prompt may reference a resource by id; the CP resolves the binding through the [Resource Registry](Resource-Registry). |
 
-A prompt that arrives without declared hints is treated as **opaque content** — text that enters the LLM. Prompt-injection attacks are a known risk for any content sourced from an external server; see [MCP § Untrusted content](../integrations/MCP#untrusted-content).
+A prompt that arrives without declared hints is treated as **opaque content** — text that enters the LLM. Prompt-injection attacks are a known risk for any content sourced from an external server; see [MCP § Untrusted content](MCP#untrusted-content).
 
 ---
 
@@ -85,7 +85,7 @@ The server is responsible for argument handling; core does not interpose. A malf
 
 ## Reload / re-handshake
 
-A server whose advertised prompts change (added, removed, renamed) triggers [MCP § Reload and re-handshake](../integrations/MCP#reload-and-re-handshake). A Command that referenced a removed prompt surfaces `PromptMissing` at invocation time; the user sees a diagnostic rather than a silent no-op.
+A server whose advertised prompts change (added, removed, renamed) triggers [MCP § Reload and re-handshake](MCP#reload-and-re-handshake). A Command that referenced a removed prompt surfaces `PromptMissing` at invocation time; the user sees a diagnostic rather than a silent no-op.
 
 ---
 
@@ -112,11 +112,11 @@ The prompt's **content** is not duplicated into the audit record — the audit s
 
 ## Related pages
 
-- [MCP](../integrations/MCP)
-- [Prompt Registry](../core/Prompt-Registry)
-- [Context Providers](../contracts/Context-Providers)
-- [Context Assembly](../context/Context-Assembly)
-- [Command Model](../core/Command-Model)
+- [MCP](MCP)
+- [Prompt Registry](Prompt-Registry)
+- [Context Providers](Context-Providers)
+- [Context Assembly](Context-Assembly)
+- [Command Model](Command-Model)
 - [MCP Remote Tool Call](MCP-Remote-Tool-Call)
 - [MCP-Resource-Bind](MCP-Resource-Bind)
-- [Audit Trail](../operations/Audit-Trail)
+- [Audit Trail](Audit-Trail)

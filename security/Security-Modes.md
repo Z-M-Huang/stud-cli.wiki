@@ -24,7 +24,7 @@ The mode is chosen at session start from `settings.json` (global or project) or 
 
 **Why:** changing the mode mid-session is a trust event. If the user wants different behavior, they start a new session. This keeps the security posture of a running session auditable and deterministic. A "mid-session switch to yolo" path would be the exact thing a prompt-injection attack would want.
 
-See [CLAUDE.md](../CLAUDE) rule in the Never list: **Do not imply runtime mode switching exists.**
+See [CLAUDE.md](CLAUDE) rule in the Never list: **Do not imply runtime mode switching exists.**
 
 ---
 
@@ -56,7 +56,7 @@ flowchart TD
 
 The SM has authority over the turn; mode is the default policy when no SM is attached. When an SM is attached, the mode gate does **not** see out-of-envelope proposals — they route through `grantStageTool`, not through `ask` / `yolo` / `allowlist`.
 
-The attached SM's approval posture is its current stage's `allowedTools` plus any active one-shot [`grantStageTool`](../core/Interaction-Protocol#grantstagetool) grant. There is no per-call stage-author callback and no "defer" verdict the SM emits per proposal. The detailed stage-level mechanism lives in [State Machines](../contracts/State-Machines#precedence-invariants); this page does not restate it.
+The attached SM's approval posture is its current stage's `allowedTools` plus any active one-shot [`grantStageTool`](Interaction-Protocol#grantstagetool) grant. There is no per-call stage-author callback and no "defer" verdict the SM emits per proposal. The detailed stage-level mechanism lives in [State Machines](State-Machines#precedence-invariants); this page does not restate it.
 
 ---
 
@@ -68,7 +68,7 @@ Every tool call triggers an interactor prompt with:
 - Arguments (sensitive-argument fields shown by reference, not value, where the tool contract supports this).
 - The sensitivity tier (read / mutate / network / shell).
 
-If no interactor is attached and no SM is answering, the session errors at the first approval need. See [Headless and Interactor](../runtime/Headless-and-Interactor).
+If no interactor is attached and no SM is answering, the session errors at the first approval need. See [Headless and Interactor](Headless-and-Interactor).
 
 Parallel tool-call approvals are **serialized** through the interactor in tool-call order. The user sees one prompt at a time. See [Tool Approvals](Tool-Approvals).
 
@@ -88,7 +88,7 @@ No interactor prompt. Tools run as proposed after any SM decision.
 
 ## `allowlist` mode
 
-A list of **approval-key patterns** runs freely; everything else behaves like `ask`. Q-8 rescoped allowlist entries from tool IDs to approval-key patterns derived by each tool's `deriveApprovalKey(args)` (see [Tools — Approval model](../contracts/Tools#approval-model) and [Tool Approvals — Approval-key derivation](Tool-Approvals#approval-key-derivation)).
+A list of **approval-key patterns** runs freely; everything else behaves like `ask`. Q-8 rescoped allowlist entries from tool IDs to approval-key patterns derived by each tool's `deriveApprovalKey(args)` (see [Tools — Approval model](Tools#approval-model) and [Tool Approvals — Approval-key derivation](Tool-Approvals#approval-key-derivation)).
 
 ### Pattern syntax
 
@@ -153,7 +153,7 @@ Resolution order (highest wins):
 3. Global `settings.json`.
 4. Default `ask`.
 
-The resolved mode is recorded in the session manifest. See [Session Manifest](../core/Session-Manifest).
+The resolved mode is recorded in the session manifest. See [Session Manifest](Session-Manifest).
 
 ---
 
@@ -173,7 +173,7 @@ This is a direct consequence of [Extension Isolation](Extension-Isolation) — v
 
 ## Interaction with SMs and Context Providers
 
-- **SMs** — see the precedence diagram; SM is authoritative over mode. The attached SM's per-stage `allowedTools` defines the coarse policy; per-call argument-sensitive policy belongs in guard hooks (see below). The SM contract and hook contract are orthogonal surfaces, specified in [State Machines](../contracts/State-Machines#sm-authority-vs-hook-authority).
+- **SMs** — see the precedence diagram; SM is authoritative over mode. The attached SM's per-stage `allowedTools` defines the coarse policy; per-call argument-sensitive policy belongs in guard hooks (see below). The SM contract and hook contract are orthogonal surfaces, specified in [State Machines](State-Machines#sm-authority-vs-hook-authority).
 - **Context Providers** — mode has no direct effect on context assembly. Context Providers carry no capability flags (env / settings / credentials / secrets are hard-banned from any fragment per [LLM Context Isolation](LLM-Context-Isolation)); a Context Provider whose `provide()` reaches the network does so under its own discipline, and the mode gate plays no role.
 - **Hooks** — `guard` sub-kind hooks can block a tool call independently of mode. A guard hook denying a tool call results in the same outcome as a mode-gate deny (blocked, audited, surfaced to the SM).
 
@@ -187,20 +187,20 @@ Every approval decision audits:
 - `ToolCallDenied` — `decider`: `interactor` (user denied), `mode` (mode-gate block), `headless` (no interactor), or `guardHook` (guard-deny). `grantStageTool` denials also populate `grantProposalId`. See [Tool Approvals — Denial shapes](Tool-Approvals#denial-shapes) for the full code / decider mapping.
 - `ToolCallModeInvoked` — records which gate produced the decision. Only emitted when the mode gate actually ran (no attached SM).
 
-See [Audit Trail](../operations/Audit-Trail).
+See [Audit Trail](Audit-Trail).
 
 ---
 
 ## Related pages
 
 - [Tool Approvals](Tool-Approvals)
-- [State Machines](../contracts/State-Machines)
-- [Headless and Interactor](../runtime/Headless-and-Interactor)
+- [State Machines](State-Machines)
+- [Headless and Interactor](Headless-and-Interactor)
 - [Sandboxing](Sandboxing)
-- [Tools (contract)](../contracts/Tools)
-- [Hooks (contract)](../contracts/Hooks)
-- [Session Manifest](../core/Session-Manifest)
-- [Audit Trail](../operations/Audit-Trail)
+- [Tools (contract)](Tools)
+- [Hooks (contract)](Hooks)
+- [Session Manifest](Session-Manifest)
+- [Audit Trail](Audit-Trail)
 
 ---
 

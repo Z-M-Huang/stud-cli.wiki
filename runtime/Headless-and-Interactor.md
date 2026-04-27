@@ -52,10 +52,10 @@ The SM does **not** answer individual approval requests. The stage's `allowedToo
 An attached SM's current stage owns the approval posture through its declared `allowedTools`:
 
 - A proposal matching `allowedTools` runs without prompt — the stage's declared envelope is approve-by-construction for those tools.
-- A proposal outside `allowedTools` auto-issues `grantStageTool` (see [Interaction Protocol](../core/Interaction-Protocol#grantstagetool)). Without an interactor — and without `--yolo` — the request **emit-and-halts** uniformly with every other Interaction Protocol kind: core emits `HeadlessInteractionRequired` carrying the full request shape, and the turn pauses. The caller resolves by re-launching with `--yolo` or with the missing approval already in place.
+- A proposal outside `allowedTools` auto-issues `grantStageTool` (see [Interaction Protocol](Interaction-Protocol#grantstagetool)). Without an interactor — and without `--yolo` — the request **emit-and-halts** uniformly with every other Interaction Protocol kind: core emits `HeadlessInteractionRequired` carrying the full request shape, and the turn pauses. The caller resolves by re-launching with `--yolo` or with the missing approval already in place.
 - Guard hooks still run on every executed call; a guard deny blocks in any mode.
 
-Headless workflows that pre-declare every needed tool inside the stage's `allowedTools` (or run with `--yolo`) terminate without halting. Workflows that propose out-of-envelope tools without `--yolo` halt at the first such proposal. See [State Machines](../contracts/State-Machines), [SM Stage Lifecycle](../contracts/SM-Stage-Lifecycle), [Security Modes](../security/Security-Modes).
+Headless workflows that pre-declare every needed tool inside the stage's `allowedTools` (or run with `--yolo`) terminate without halting. Workflows that propose out-of-envelope tools without `--yolo` halt at the first such proposal. See [State Machines](State-Machines), [SM Stage Lifecycle](SM-Stage-Lifecycle), [Security Modes](Security-Modes).
 
 ---
 
@@ -83,7 +83,7 @@ This is a valid configuration for strictly scripted workflows: the allowlist is 
 
 ## Interactor registration at session start
 
-A session may have **multiple active interactors concurrently** (see [UI contract — `roles` array](../contracts/UI), [Interaction Protocol — multiple interactors](../core/Interaction-Protocol#multiple-interactors)). Each Interaction Protocol request fans out to every active interactor; the first to respond wins (`InteractionAnswered` is broadcast; late responses receive `Session/InteractionAlreadyAnswered`).
+A session may have **multiple active interactors concurrently** (see [UI contract — `roles` array](UI), [Interaction Protocol — multiple interactors](Interaction-Protocol#multiple-interactors)). Each Interaction Protocol request fans out to every active interactor; the first to respond wins (`InteractionAnswered` is broadcast; late responses receive `Session/InteractionAlreadyAnswered`).
 
 Interactor activation:
 
@@ -102,7 +102,7 @@ In a headless session:
 - The attached SM's stage `allowedTools` is the sole decision-maker for tool approvals.
 - Compaction / auth / model-pick questions that would ordinarily ask the user either resolve via SM or fail deterministically.
 
-`Auth.DeviceCode` interaction is **not** headless-safe without an interactor — the device code flow requires a human to complete the OAuth step. A headless session relying on device-code auth will fail unless credentials are pre-provisioned through [Env Provider](../core/Env-Provider).
+`Auth.DeviceCode` interaction is **not** headless-safe without an interactor — the device code flow requires a human to complete the OAuth step. A headless session relying on device-code auth will fail unless credentials are pre-provisioned through [Env Provider](Env-Provider).
 
 ---
 
@@ -136,7 +136,7 @@ The `--yolo` CLI flag is the escape valve when headless workflows **must** auto-
 
 ### No API key via argv
 
-Credentials are **never** passed as command-line arguments. There is no `--api-key`, `--token`, `--password`, or equivalent flag. Credentials are pre-provisioned through the [Env Provider](../core/Env-Provider) — OS env or `settings.json` (`env` section) — and resolved by their declared name at request time. A headless session that depends on provider auth requires the provider's `apiKeyRef` to point to an env name that resolves at startup.
+Credentials are **never** passed as command-line arguments. There is no `--api-key`, `--token`, `--password`, or equivalent flag. Credentials are pre-provisioned through the [Env Provider](Env-Provider) — OS env or `settings.json` (`env` section) — and resolved by their declared name at request time. A headless session that depends on provider auth requires the provider's `apiKeyRef` to point to an env name that resolves at startup.
 
 ### Pre-configured provider/model required
 
@@ -148,7 +148,7 @@ See [Launch Arguments](Launch-Arguments) for the full flag set.
 
 ## Serialized parallel approvals
 
-When multiple tool calls fan out and need approval, they are **serialized** through the interactor. For each proposed call, SM precedence runs first: calls in the stage's `allowedTools` (or covered by a matching one-shot grant token) are SM-approved; out-of-envelope calls cause core to auto-issue a `grantStageTool` interaction that the interactor prompts for in sequence. See [Tool Approvals](../security/Tool-Approvals), [Parallel Tool Approvals](../flows/Parallel-Tool-Approvals).
+When multiple tool calls fan out and need approval, they are **serialized** through the interactor. For each proposed call, SM precedence runs first: calls in the stage's `allowedTools` (or covered by a matching one-shot grant token) are SM-approved; out-of-envelope calls cause core to auto-issue a `grantStageTool` interaction that the interactor prompts for in sequence. See [Tool Approvals](Tool-Approvals), [Parallel Tool Approvals](Parallel-Tool-Approvals).
 
 ---
 
@@ -177,22 +177,22 @@ The session terminates cleanly with a non-zero exit code. Audit records `Session
 
 See:
 
-- [Default Chat](../flows/Default-Chat) — interactive, no SM.
-- [Headless Run](../flows/Headless-Run) — three variations of the headless matrix.
-- [State Machine Workflow](../flows/State-Machine-Workflow) — SM-driven, headless-safe.
+- [Default Chat](Default-Chat) — interactive, no SM.
+- [Headless Run](Headless-Run) — three variations of the headless matrix.
+- [State Machine Workflow](State-Machine-Workflow) — SM-driven, headless-safe.
 
 ---
 
 ## Related pages
 
-- [UI (contract)](../contracts/UI)
-- [State Machines](../contracts/State-Machines)
-- [Security Modes](../security/Security-Modes)
-- [Tool Approvals](../security/Tool-Approvals)
-- [Interaction Protocol](../core/Interaction-Protocol)
-- [Session Lifecycle](../core/Session-Lifecycle)
+- [UI (contract)](UI)
+- [State Machines](State-Machines)
+- [Security Modes](Security-Modes)
+- [Tool Approvals](Tool-Approvals)
+- [Interaction Protocol](Interaction-Protocol)
+- [Session Lifecycle](Session-Lifecycle)
 - [Launch Arguments](Launch-Arguments)
-- [Health and Diagnostics](../operations/Health-and-Diagnostics)
+- [Health and Diagnostics](Health-and-Diagnostics)
 
 ---
 

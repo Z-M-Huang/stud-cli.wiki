@@ -20,7 +20,7 @@ See [Trust Model](Trust-Model), [Project Trust](Project-Trust).
 The Tools contract is a local-executor-shaped surface. MCP tools are remote — the executor runs in a separate process (or a separate host entirely). That means:
 
 - An MCP server **path** or **URL** is an attack surface separate from the extension that wraps it.
-- MCP servers contribute not just tools but also **prompts** (into [Prompt Registry](../core/Prompt-Registry)) and **resources** (into [Resource Registry](../core/Resource-Registry)).
+- MCP servers contribute not just tools but also **prompts** (into [Prompt Registry](Prompt-Registry)) and **resources** (into [Resource Registry](Resource-Registry)).
 - Content from MCP (tool outputs, prompt text, resource payloads) is untrusted and may carry prompt injection.
 
 ---
@@ -74,7 +74,7 @@ After the user grants trust and core connects to an MCP server, the server adver
 
 - Tool names and descriptions may carry prompt injection — see [LLM Context Isolation](LLM-Context-Isolation).
 - A server may advertise tools that did not exist at trust time. Core emits a `MCPServerAddedTools` event; behavior is otherwise unchanged (no re-prompt by default).
-- Resource content arrives lazily — see [Resource Registry](../core/Resource-Registry).
+- Resource content arrives lazily — see [Resource Registry](Resource-Registry).
 
 ---
 
@@ -96,7 +96,7 @@ Network-based MCP servers reach an external endpoint:
 
 - The URL is visible in the trust prompt.
 - TLS verification is on by default; there is no flag to disable it (see [Secure Default Configuration](https://raw.githubusercontent.com/Z-M-Huang/vcp/main/standards/core-secure-defaults.md)).
-- Credentials (bearer tokens) come through the [Env Provider](../core/Env-Provider) — the server config declares env names, not values.
+- Credentials (bearer tokens) come through the [Env Provider](Env-Provider) — the server config declares env names, not values.
 - Outbound traffic is not gated by [Security Modes](Security-Modes); mode gates tool calls, not the MCP client's handshake.
 
 ---
@@ -107,11 +107,11 @@ MCP routes into three distinct core destinations, not one:
 
 | MCP surface | Core destination                                      |
 | ----------- | ----------------------------------------------------- |
-| Tools       | [Tools](../contracts/Tools) (with `executor: remote`) |
-| Prompts     | [Prompt Registry](../core/Prompt-Registry)            |
-| Resources   | [Resource Registry](../core/Resource-Registry)        |
+| Tools       | [Tools](Tools) (with `executor: remote`) |
+| Prompts     | [Prompt Registry](Prompt-Registry)            |
+| Resources   | [Resource Registry](Resource-Registry)        |
 
-Each destination applies its own trust and gating semantics. See [MCP](../integrations/MCP).
+Each destination applies its own trust and gating semantics. See [MCP](MCP).
 
 ---
 
@@ -132,7 +132,7 @@ On session close:
 - stdio servers receive SIGTERM, then SIGKILL after a grace period.
 - Network servers get a protocol-level close (if the protocol supports it) before connection teardown.
 
-See [Extension Lifecycle](../core/Extension-Lifecycle).
+See [Extension Lifecycle](Extension-Lifecycle).
 
 ---
 
@@ -151,13 +151,13 @@ Every MCP lifecycle event is audited:
 
 - [Trust Model](Trust-Model)
 - [Project Trust](Project-Trust)
-- [MCP](../integrations/MCP)
-- [Tools (contract)](../contracts/Tools)
-- [Prompt Registry](../core/Prompt-Registry)
-- [Resource Registry](../core/Resource-Registry)
+- [MCP](MCP)
+- [Tools (contract)](Tools)
+- [Prompt Registry](Prompt-Registry)
+- [Resource Registry](Resource-Registry)
 - [Extension Integrity](Extension-Integrity)
 - [LLM Context Isolation](LLM-Context-Isolation)
-- [Audit Trail](../operations/Audit-Trail)
+- [Audit Trail](Audit-Trail)
 
 ---
 

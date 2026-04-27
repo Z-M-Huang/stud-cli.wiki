@@ -29,7 +29,7 @@ A working configuration example ships under the bundled Gemini reference extensi
 
 ## Capability posture
 
-The Gemini reference provider declares `streaming`, `toolCalling`, and `multimodal` as `hard`; `structuredOutput` as `preferred`; `reasoning`, `promptCaching`, and `contextWindow` as `probed`. See [Model Capabilities](Model-Capabilities) for the seven-vector definition. The values are consumed by [Capability Negotiation](../contracts/Capability-Negotiation).
+The Gemini reference provider declares `streaming`, `toolCalling`, and `multimodal` as `hard`; `structuredOutput` as `preferred`; `reasoning`, `promptCaching`, and `contextWindow` as `probed`. See [Model Capabilities](Model-Capabilities) for the seven-vector definition. The values are consumed by [Capability Negotiation](Capability-Negotiation).
 
 Per-vendor notes: `multimodal` is `hard` because inline image data parts are handled explicitly by the adapter (see [Content-parts handling](#content-parts-handling)). `reasoning` is exposed only where the selected model reports it.
 
@@ -37,7 +37,7 @@ Per-vendor notes: `multimodal` is `hard` because inline image data parts are han
 
 ## Auth
 
-`apiKeyRef` resolves at request time through the [Env Provider](../core/Env-Provider) (or keyring, when `apiKeyRef.kind` is `keyring`). The adapter does not resolve credentials during construction and does not write secrets to manifests, logs, or stream errors.
+`apiKeyRef` resolves at request time through the [Env Provider](Env-Provider) (or keyring, when `apiKeyRef.kind` is `keyring`). The adapter does not resolve credentials during construction and does not write secrets to manifests, logs, or stream errors.
 
 Gemini API-key auth is sent as `x-goog-api-key`. Vertex-style deployments may override `baseURL`; the reference implementation still keeps the credential as a secret reference.
 
@@ -112,11 +112,11 @@ Malformed function-call arguments are not thrown by the Gemini adapter. The shar
 
 - [Protocol Adapters](Protocol-Adapters)
 - [Model Capabilities](Model-Capabilities)
-- [Providers (contract)](../contracts/Providers)
+- [Providers (contract)](Providers)
 - [Anthropic](Anthropic)
 - [OpenAI-Compatible](OpenAI-Compatible)
-- [Error Model](../core/Error-Model)
-- [Env Provider](../core/Env-Provider)
+- [Error Model](Error-Model)
+- [Env Provider](Env-Provider)
 
 ---
 

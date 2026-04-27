@@ -49,7 +49,7 @@ sequenceDiagram
 | 2 | `[{ reason: "ConstraintNotMet", at: attempt1 }]` | same |
 | 3 | `[{ ... }, { ... }]` | same |
 
-`Act` can read the array to compose a retry-aware request: "on attempt 2, mention the constraint that failed." See [SM Stage Lifecycle § StageContext](../contracts/SM-Stage-Lifecycle#stagecontext).
+`Act` can read the array to compose a retry-aware request: "on attempt 2, mention the constraint that failed." See [SM Stage Lifecycle § StageContext](SM-Stage-Lifecycle#stagecontext).
 
 ---
 
@@ -64,7 +64,7 @@ flowchart LR
     Next --> Halt[stage halts or transitions<br/>per stage definition]
 ```
 
-Retry policy is bounded. On exhaustion the stage emits `StageFailed` and consults `Next()` for the on-fail transition. A stage without a declared on-fail transition halts the workflow; see [State Machines § Exit conditions](../contracts/State-Machines).
+Retry policy is bounded. On exhaustion the stage emits `StageFailed` and consults `Next()` for the on-fail transition. A stage without a declared on-fail transition halts the workflow; see [State Machines § Exit conditions](State-Machines).
 
 ---
 
@@ -73,7 +73,7 @@ Retry policy is bounded. On exhaustion the stage emits `StageFailed` and consult
 - Stage-local `Act` transcript between attempts within one stage execution does **not** enter session message history. Only the **final** successful attempt's output lands in history at `Exit`.
 - `ctx.attempts[]` is in-memory and is discarded at stage `Exit`.
 
-A mid-retry crash loses the current stage execution entirely and resumes from the prior stage's `Exit` snapshot per [Persistence and Recovery § What survives a snapshot](../core/Persistence-and-Recovery#what-survives-a-snapshot-and-what-does-not).
+A mid-retry crash loses the current stage execution entirely and resumes from the prior stage's `Exit` snapshot per [Persistence and Recovery § What survives a snapshot](Persistence-and-Recovery#what-survives-a-snapshot-and-what-does-not).
 
 ---
 
@@ -94,8 +94,8 @@ Every retry is auditable:
 
 ## Related pages
 
-- [State Machines](../contracts/State-Machines)
-- [SM Stage Lifecycle](../contracts/SM-Stage-Lifecycle)
-- [Stage Executions](../core/Stage-Executions)
-- [Persistence and Recovery](../core/Persistence-and-Recovery)
+- [State Machines](State-Machines)
+- [SM Stage Lifecycle](SM-Stage-Lifecycle)
+- [Stage Executions](Stage-Executions)
+- [Persistence and Recovery](Persistence-and-Recovery)
 - [State Machine Workflow](State-Machine-Workflow)

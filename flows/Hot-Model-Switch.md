@@ -38,13 +38,13 @@ sequenceDiagram
     end
 ```
 
-Turn-unsafe: if a turn is in flight, the command waits for turn end. See [Event and Command Ordering](../core/Event-and-Command-Ordering).
+Turn-unsafe: if a turn is in flight, the command waits for turn end. See [Event and Command Ordering](Event-and-Command-Ordering).
 
 ---
 
 ## What gets checked
 
-The session's **capability contract** (from extensions) is compared to the new model's **CapabilitySet**. See [Capability Negotiation](../contracts/Capability-Negotiation), [Model Capabilities](../providers/Model-Capabilities).
+The session's **capability contract** (from extensions) is compared to the new model's **CapabilitySet**. See [Capability Negotiation](Capability-Negotiation), [Model Capabilities](Model-Capabilities).
 
 If all `hard` dependencies are satisfied, the switch proceeds. `preferred` dependencies that drop degrade functionality but do not block.
 
@@ -52,7 +52,7 @@ If all `hard` dependencies are satisfied, the switch proceeds. `preferred` depen
 
 ## Revision and audit
 
-The new model and its CapabilitySet are **not persisted** to the [session manifest](../core/Session-Manifest) (the slim manifest does not carry capability probes — see [Session Manifest § What is intentionally absent](../core/Session-Manifest#what-is-intentionally-absent)). The runtime's session-internal `revisionId` counter is bumped so subsequent events thread to the new configuration. The change itself is captured by the `ModelSwitch` audit event.
+The new model and its CapabilitySet are **not persisted** to the [session manifest](Session-Manifest) (the slim manifest does not carry capability probes — see [Session Manifest § What is intentionally absent](Session-Manifest#what-is-intentionally-absent)). The runtime's session-internal `revisionId` counter is bumped so subsequent events thread to the new configuration. The change itself is captured by the `ModelSwitch` audit event.
 
 ---
 
@@ -61,14 +61,14 @@ The new model and its CapabilitySet are **not persisted** to the [session manife
 - `ModelSwitch` audit record with from/to model IDs and the capability deltas.
 - Correlation ID threads the command, the capability check, the `revisionId` bump, and the first request on the new model.
 
-See [Audit Trail](../operations/Audit-Trail).
+See [Audit Trail](Audit-Trail).
 
 ---
 
 ## Related pages
 
 - [Capability-Mismatch-Switch](Capability-Mismatch-Switch)
-- [Capability Negotiation](../contracts/Capability-Negotiation)
-- [Model Capabilities](../providers/Model-Capabilities)
-- [Commands (contract)](../contracts/Commands)
-- [Session Manifest](../core/Session-Manifest)
+- [Capability Negotiation](Capability-Negotiation)
+- [Model Capabilities](Model-Capabilities)
+- [Commands (contract)](Commands)
+- [Session Manifest](Session-Manifest)

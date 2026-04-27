@@ -4,7 +4,7 @@
 
 The single core surface through which extensions resolve **named credentials and environment values**. There is no alternate credential mechanism.
 
-> **Env values never enter the LLM prompt.** This is invariant #2 — the hard ban on env / `settings.json` / credential / secret material reaching the model. The Env Provider returns resolved values to the **declaring extension only**; nothing in the resolution path composes them into a request body, system prompt, tool manifest, or any other LLM-facing surface. See [LLM Context Isolation](../security/LLM-Context-Isolation) for the full enforcement detail.
+> **Env values never enter the LLM prompt.** This is invariant #2 — the hard ban on env / `settings.json` / credential / secret material reaching the model. The Env Provider returns resolved values to the **declaring extension only**; nothing in the resolution path composes them into a request body, system prompt, tool manifest, or any other LLM-facing surface. See [LLM Context Isolation](LLM-Context-Isolation) for the full enforcement detail.
 
 ---
 
@@ -55,7 +55,7 @@ flowchart TD
     B1 -. denied .-> A[Extension A cannot get GITHUB_TOKEN]
 ```
 
-Declaration discipline is load-bearing for [LLM Context Isolation](../security/LLM-Context-Isolation). There is **no Context Provider escape hatch**: env values cannot reach the LLM via any capability flag, opt-in, or Context-Provider-mediated path. Q-6 removed that escape entirely. The only sanctioned path for env-derived material in the LLM prompt is **explicit user input** (the user types it themselves).
+Declaration discipline is load-bearing for [LLM Context Isolation](LLM-Context-Isolation). There is **no Context Provider escape hatch**: env values cannot reach the LLM via any capability flag, opt-in, or Context-Provider-mediated path. Q-6 removed that escape entirely. The only sanctioned path for env-derived material in the LLM prompt is **explicit user input** (the user types it themselves).
 
 ---
 
@@ -73,7 +73,7 @@ Declaration discipline is load-bearing for [LLM Context Isolation](../security/L
 | Form | Meaning |
 |---|---|
 | `"${NAME}"` | Indirection to an OS env var. Recommended. |
-| `"literal-value"` | Literal. **Commit footgun** — a committed `settings.json` with a literal secret is a known incident pattern. See [Secrets Hygiene](../security/Secrets-Hygiene). |
+| `"literal-value"` | Literal. **Commit footgun** — a committed `settings.json` with a literal secret is a known incident pattern. See [Secrets Hygiene](Secrets-Hygiene). |
 
 Project-scope `settings.json` values are particularly dangerous because they are often checked into version control. The secrets-hygiene documentation warns on every occurrence.
 
@@ -83,7 +83,7 @@ Project-scope `settings.json` values are particularly dangerous because they are
 
 - **No bulk read.** There is no `host.env.list()` or `host.env.all()`. An extension cannot enumerate keys.
 - **No write.** Extensions cannot mutate the env. Workflow that requires setting an env var for a subprocess is the caller's responsibility in-process, outside this surface.
-- **No redaction.** Redaction is the logger's / audit surface's responsibility (see [Secrets Hygiene](../security/Secrets-Hygiene)); the Env Provider returns raw values to the caller.
+- **No redaction.** Redaction is the logger's / audit surface's responsibility (see [Secrets Hygiene](Secrets-Hygiene)); the Env Provider returns raw values to the caller.
 - **No caching at the Env Provider level.** Callers that need stable values within a turn should cache them locally; cross-turn caching is the caller's choice and its risk.
 
 ---
@@ -101,13 +101,13 @@ The hard ban on env material reaching the LLM (invariant #2) is enforced by whic
 | Context Provider | **no** | — (no env access at all) | — (the failure mode is structurally impossible). |
 | Hook | no on `COMPOSE_REQUEST` transform; yes for guards / observers that don't author content | Observe / guard on requests. | Inject env values into the composed request body. |
 
-**Result: exactly one sanctioned env-in-prompt path — the user types the value into the input box.** No automated channel exists. A Tool that surfaces env values into its output (so the LLM sees them in a tool-result message) is a non-conformant emission per [LLM Context Isolation § Worked examples](../security/LLM-Context-Isolation#worked-examples), regardless of approval state. Tool approval is permission to *invoke* the tool; it is not permission to leak env into output.
+**Result: exactly one sanctioned env-in-prompt path — the user types the value into the input box.** No automated channel exists. A Tool that surfaces env values into its output (so the LLM sees them in a tool-result message) is a non-conformant emission per [LLM Context Isolation § Worked examples](LLM-Context-Isolation#worked-examples), regardless of approval state. Tool approval is permission to *invoke* the tool; it is not permission to leak env into output.
 
 ---
 
 ## Interaction with the session manifest
 
-The [session manifest](Session-Manifest) **never** stores resolved env values. Provider config that references `api_key` by `${ENV}` is stored as the reference. Slot metadata stores references to env-provider entries, never content. See [Secrets Hygiene](../security/Secrets-Hygiene).
+The [session manifest](Session-Manifest) **never** stores resolved env values. Provider config that references `api_key` by `${ENV}` is stored as the reference. Slot metadata stores references to env-provider entries, never content. See [Secrets Hygiene](Secrets-Hygiene).
 
 ---
 
@@ -136,17 +136,17 @@ There is no capability-declared surfacing path. The Q-6 hard ban means there is 
 
 ## Why this is a core surface
 
-Per the [Extensibility Boundary](../overview/Extensibility-Boundary), the Env Provider is not pluggable. A swap-in credential system would defeat the single-source principle and give extensions a surface to hide behind. Adding a backing source (e.g., a secrets manager) would be a core extension point implemented through the existing Env Provider, not an alternate provider.
+Per the [Extensibility Boundary](Extensibility-Boundary), the Env Provider is not pluggable. A swap-in credential system would defeat the single-source principle and give extensions a surface to hide behind. Adding a backing source (e.g., a secrets manager) would be a core extension point implemented through the existing Env Provider, not an alternate provider.
 
 ---
 
 ## Related pages
 
 - [Host API](Host-API)
-- [Secrets Hygiene](../security/Secrets-Hygiene)
-- [LLM Context Isolation](../security/LLM-Context-Isolation)
-- [Context Providers](../contracts/Context-Providers)
-- [Providers](../contracts/Providers)
+- [Secrets Hygiene](Secrets-Hygiene)
+- [LLM Context Isolation](LLM-Context-Isolation)
+- [Context Providers](Context-Providers)
+- [Providers](Providers)
 - [Session Manifest](Session-Manifest)
 
 ---

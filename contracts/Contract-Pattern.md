@@ -55,7 +55,7 @@ Semver range. The core versions this extension is known to work with. Core refus
 
 ### `lifecycle`
 
-The four lifecycle entry points: `init`, `activate`, `deactivate`, `dispose`. Semantics in [Extension Lifecycle](../core/Extension-Lifecycle).
+The four lifecycle entry points: `init`, `activate`, `deactivate`, `dispose`. Semantics in [Extension Lifecycle](Extension-Lifecycle).
 
 An extension may implement all four or a subset; unimplemented ones default to no-op. `dispose` is always idempotent.
 
@@ -88,17 +88,17 @@ See [Cardinality and Activation](Cardinality-and-Activation) for the precise def
 
 ### `stateSlot`
 
-Optional per-extension state persisted by the active [Session Store](Session-Store) alongside the [session manifest](../core/Session-Manifest) — the manifest records only slot metadata (see [Session Manifest § Shape](../core/Session-Manifest#shape)); the payload itself lives in a separate persistence surface owned by the store. Contract-declared shape; core serializes and restores it. Extensions read/write via `host.session.stateSlot(extId)`. See [Extension State](Extension-State).
+Optional per-extension state persisted by the active [Session Store](Session-Store) alongside the [session manifest](Session-Manifest) — the manifest records only slot metadata (see [Session Manifest § Shape](Session-Manifest#shape)); the payload itself lives in a separate persistence surface owned by the store. Contract-declared shape; core serializes and restores it. Extensions read/write via `host.session.stateSlot(extId)`. See [Extension State](Extension-State).
 
 An extension without a state slot is entirely stateless across resumes. An extension with a state slot declares serialization shape and a version for drift handling.
 
 ### `discoveryRules`
 
-How the extension declares itself to [discovery](../runtime/Extension-Discovery). Category folder, naming expectations, ordering-manifest participation. Implementation details belong to code; this field is about the convention an extension conforms to.
+How the extension declares itself to [discovery](Extension-Discovery). Category folder, naming expectations, ordering-manifest participation. Implementation details belong to code; this field is about the convention an extension conforms to.
 
 ### `reloadBehavior`
 
-Whether the extension can be hot-reloaded mid-session. See [Extension Reloading](../runtime/Extension-Reloading). Options: `in-turn` (can reload at any stage boundary), `between-turns` (only outside a turn), `never` (requires a session restart).
+Whether the extension can be hot-reloaded mid-session. See [Extension Reloading](Extension-Reloading). Options: `in-turn` (can reload at any stage boundary), `between-turns` (only outside a turn), `never` (requires a session restart).
 
 ---
 
@@ -109,7 +109,7 @@ Every per-category contract page in `contracts/` should include, in order:
 1. **Intent** — what the category plugs in and why it is an extension.
 2. **Contract shape** — the fields on top of the meta-shape.
 3. **`contractVersion`** (current) and a **Changelog** section.
-4. **Lifecycle** — anything category-specific beyond what [Extension Lifecycle](../core/Extension-Lifecycle) documents.
+4. **Lifecycle** — anything category-specific beyond what [Extension Lifecycle](Extension-Lifecycle) documents.
 5. **Config schema** — the shape of the extension's config.
 6. **Cardinality** — loaded and active, with rationale.
 7. **State slot** — shape and drift behavior, or "none".

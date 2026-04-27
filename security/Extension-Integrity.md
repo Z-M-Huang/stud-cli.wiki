@@ -41,7 +41,7 @@ flowchart LR
 
 - **Default posture.** No integrity check; extensions load once validation passes.
 - **Opt-in.** The user enables checksums, signature verification, or pinning per extension or globally.
-- **Enforcement.** On mismatch, the [Validation Pipeline](../contracts/Validation-Pipeline) emits a diagnostic. The category's severity rules decide hard-fail vs warn-and-skip.
+- **Enforcement.** On mismatch, the [Validation Pipeline](Validation-Pipeline) emits a diagnostic. The category's severity rules decide hard-fail vs warn-and-skip.
 
 ---
 
@@ -72,7 +72,7 @@ Signatures are **not** a prerequisite for loading an extension in v1. The out-of
 
 ## Version pinning
 
-An extension is declared in user config with a pinned contractVersion. At load, if the discovered version does not match, the [Validation Pipeline](../contracts/Validation-Pipeline) emits `ContractVersionMismatch`. Core does not auto-upgrade.
+An extension is declared in user config with a pinned contractVersion. At load, if the discovered version does not match, the [Validation Pipeline](Validation-Pipeline) emits `ContractVersionMismatch`. Core does not auto-upgrade.
 
 Pinning is the user's tool for preventing an extension from silently upgrading to a breaking contract version.
 
@@ -125,7 +125,7 @@ Every integrity check emits an audit event on success and failure:
 - `IntegrityChecked` with result = `ok | mismatch | missing`.
 - `IntegrityEnforcementFailed` when a mismatch caused a load failure.
 
-See [Audit Trail](../operations/Audit-Trail).
+See [Audit Trail](Audit-Trail).
 
 ---
 
@@ -135,5 +135,5 @@ See [Audit Trail](../operations/Audit-Trail).
 - [Project Trust](Project-Trust)
 - [Extension Isolation](Extension-Isolation)
 - [MCP Trust](MCP-Trust)
-- [Validation Pipeline](../contracts/Validation-Pipeline)
-- [Audit Trail](../operations/Audit-Trail)
+- [Validation Pipeline](Validation-Pipeline)
+- [Audit Trail](Audit-Trail)

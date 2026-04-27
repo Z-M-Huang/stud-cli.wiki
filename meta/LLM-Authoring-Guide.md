@@ -1,6 +1,6 @@
 # LLM Authoring Guide
 
-Guidance for an LLM editor working on this wiki. Complements [CLAUDE.md](../CLAUDE) (which applies to humans and LLMs equally) with LLM-specific habits that help this project stay coherent.
+Guidance for an LLM editor working on this wiki. Complements [CLAUDE.md](CLAUDE) (which applies to humans and LLMs equally) with LLM-specific habits that help this project stay coherent.
 
 Read this before you make changes. Read it again before you make a page-spanning change.
 
@@ -14,7 +14,7 @@ The architecture source of truth for **stud-cli** — a minimalist coding-assist
 
 ## The absolute rules (abbreviated)
 
-The canonical list is in [CLAUDE.md](../CLAUDE). The short form:
+The canonical list is in [CLAUDE.md](CLAUDE). The short form:
 
 1. **Architecture only.** No source code, no implementation paths, no function signatures.
 2. **No duplication** — link across pages. Exception: safety-critical invariants may be restated verbatim. See rule 2 of CLAUDE.md for the list.
@@ -60,7 +60,7 @@ Load-bearing words, listed alphabetically:
 - **loaded** — discovered and registered by the runtime; may or may not be active.
 - **reference** — non-normative example implementation under `reference-extensions/`.
 
-If a term is not here and you are about to introduce it, add it to [Glossary](../overview/Glossary) **first**, then use it.
+If a term is not here and you are about to introduce it, add it to [Glossary](Glossary) **first**, then use it.
 
 ---
 
@@ -82,14 +82,14 @@ flows/         — end-to-end sequences
 meta/          — wiki maintenance, reading paths, this guide
 ```
 
-If you are unsure, [Extensibility Boundary](../overview/Extensibility-Boundary) and [Reading Paths](Reading-Paths) disambiguate.
+If you are unsure, [Extensibility Boundary](Extensibility-Boundary) and [Reading Paths](Reading-Paths) disambiguate.
 
 ---
 
 ## Page shape defaults
 
 - **Concept pages** (core, context, runtime, security, operations): open with the decision or concept in one sentence; then rationale; then consequences; then diagrams where they help.
-- **Contract pages**: use the 13-section template — contract identity, shape, lifecycle, config schema, cardinality, discovery, validation severity, ordering, reload behavior, state slot, audit, related, changelog. See [Contract Pattern](../contracts/Contract-Pattern).
+- **Contract pages**: use the 13-section template — contract identity, shape, lifecycle, config schema, cardinality, discovery, validation severity, ordering, reload behavior, state slot, audit, related, changelog. See [Contract Pattern](Contract-Pattern).
 - **Flow pages**: setup, sequence diagram, what each stage did, audit, related. See any page under `flows/`.
 - **Reference pages**: explicitly note non-normative at top; link to the governing contract; no redefinition of contract fields.
 - **Case studies**: business story, not a reference. Illustrate why a category exists.
@@ -112,7 +112,7 @@ If you are unsure, [Extensibility Boundary](../overview/Extensibility-Boundary) 
 Relative markdown links, no `.md` extension — GitHub wiki resolves without it:
 
 - Same folder: `[Glossary](Glossary)`.
-- Other folder: `[Session Manifest](../core/Session-Manifest)`.
+- Other folder: `[Session Manifest](Session-Manifest)`.
 - Sidebar entries use the same form.
 
 When you add a page: update `_Sidebar.md`, add it to a [Reading Path](Reading-Paths) if it belongs in one, and update any page that should now link to it.
@@ -126,8 +126,8 @@ When a user hands you a change:
 1. **Read the page(s) the change affects.** Read the canonical contract or core page the change refers to.
 2. **Trace inbound references** via grep or sidebar traversal. Any page that references the changed decision must update too.
 3. **If the change affects a safety-critical invariant**, update the canonical page first, then let other pages recite the invariant verbatim from it.
-4. **If the change introduces a term**, add it to the [Glossary](../overview/Glossary) first.
-5. **If the change alters the extension boundary**, update [Extensibility Boundary](../overview/Extensibility-Boundary) **first**. Then update affected contract pages. Then update flows and case studies.
+4. **If the change introduces a term**, add it to the [Glossary](Glossary) first.
+5. **If the change alters the extension boundary**, update [Extensibility Boundary](Extensibility-Boundary) **first**. Then update affected contract pages. Then update flows and case studies.
 6. **Bump `contractVersion`** on any contract change; append a changelog entry.
 7. **Update `_Sidebar.md`** if the tree changed.
 8. **Surface ambiguity as a question.** If the architecture is silent on a case, say "out of scope for v1" rather than inventing a rule.
@@ -136,18 +136,18 @@ When a user hands you a change:
 
 ## Authoring stage definitions
 
-Stage definitions are **authored artifacts**, not wiki pages, but the wiki documents their shape (see [Stage Definitions](../contracts/Stage-Definitions)). When writing an example stage definition inside a case study or reference page:
+Stage definitions are **authored artifacts**, not wiki pages, but the wiki documents their shape (see [Stage Definitions](Stage-Definitions)). When writing an example stage definition inside a case study or reference page:
 
 - **Always use the markdown + YAML-frontmatter format.** Never invent a JSON-only or code-only representation.
-- **Frontmatter fields** — see [Stage Definitions — required frontmatter fields](../contracts/Stage-Definitions#required-frontmatter-fields). Do not restate the list in the meta guide; it will drift.
-- **The body is the system-prompt template** for the stage's fresh LLM transcript. Placeholder semantics are in [Stage Definitions — Body](../contracts/Stage-Definitions#body).
+- **Frontmatter fields** — see [Stage Definitions — required frontmatter fields](Stage-Definitions#required-frontmatter-fields). Do not restate the list in the meta guide; it will drift.
+- **The body is the system-prompt template** for the stage's fresh LLM transcript. Placeholder semantics are in [Stage Definitions — Body](Stage-Definitions#body).
 - **Do not write stage bodies that mutate session state directly.** Bodies prompt the LLM; state mutations happen through tool calls the LLM makes, which pass through `allowedTools`.
-- **Do not treat the completion schema as truth.** The schema is a parse gate — Assert receives the parsed payload *plus* the raw transcript and any parse error, and decides whether to accept. See [SM Stage Lifecycle — Assert](../contracts/SM-Stage-Lifecycle#assert).
-- **Don't describe stages as "child sessions."** They are fresh LLM transcripts inside the orchestrator session. The orchestrator-session invariant is canonical on [Stage Executions](../core/Stage-Executions).
+- **Do not treat the completion schema as truth.** The schema is a parse gate — Assert receives the parsed payload *plus* the raw transcript and any parse error, and decides whether to accept. See [SM Stage Lifecycle — Assert](SM-Stage-Lifecycle#assert).
+- **Don't describe stages as "child sessions."** They are fresh LLM transcripts inside the orchestrator session. The orchestrator-session invariant is canonical on [Stage Executions](Stage-Executions).
 - **`allowedTools` is narrowing, not re-resolving.** It names tools already resolved at session start; it cannot introduce a tool the session didn't load.
 - **Prefer tight `allowedTools` over `grantStageTool`.** Per-call grants are a user-in-the-loop escape hatch — they auto-deny in headless sessions. If a stage routinely needs a tool, list it in `allowedTools`.
 
-If you are demonstrating an SM, show one or two stages inline, then link to [Ralph](../case-studies/Ralph) for a complete worked example rather than re-specifying the full contract.
+If you are demonstrating an SM, show one or two stages inline, then link to [Ralph](Ralph) for a complete worked example rather than re-specifying the full contract.
 
 ---
 
@@ -159,10 +159,10 @@ If you are demonstrating an SM, show one or two stages inline, then link to [Ral
 - **Authority leakage.** Writing a flow where hooks run before SM on a gated tool call. The SM runs first on gated calls — always.
 - **Mode switching.** Writing a page that implies `/mode` or a runtime mode switch exists. It does not. Mode is session-fixed.
 - **Walk-up project root.** Writing "core walks up to find `.stud/`." It does not. Project root is `<cwd>/.stud/` only.
-- **Sandbox implications.** Writing as if v1 extensions are sandboxed. They are not. See [Extension Isolation](../security/Extension-Isolation).
+- **Sandbox implications.** Writing as if v1 extensions are sandboxed. They are not. See [Extension Isolation](Extension-Isolation).
 - **Secrets in manifest.** Writing as if the manifest carries resolved credentials. It never does. Only references.
 - **Ordering-manifest implementation leakage.** Naming a specific file like `index.ts` or `order.json`. The wiki is implementation-free; use the abstract term **ordering manifest**.
-- **Stages described as sessions.** A stage execution is a fresh LLM transcript *inside* the orchestrator session. It is not a child session, not a sub-session, not a nested session. See [Stage Executions](../core/Stage-Executions).
+- **Stages described as sessions.** A stage execution is a fresh LLM transcript *inside* the orchestrator session. It is not a child session, not a sub-session, not a nested session. See [Stage Executions](Stage-Executions).
 - **Old SM vocabulary.** The 6-primitive surface (`onTurnStart`, `onComposeRequest`, `onToolCallProposed`, `onToolCallResult`, `onTurnEnd`, `onApprovalRequest`) is gone. Current vocabulary is the Stage pipeline: `Setup → Init → CheckGate → Act → Assert → Exit → Next`.
 - **`turn stage` vs `stage` confusion.** A `turn stage` is a phase in the message loop (e.g., `COMPOSE_REQUEST`, `TOOL_CALL`). A `stage` is a unit in an SM pipeline. Use the right term.
 - **Overlong pages.** Past ~300 lines, split.
@@ -173,7 +173,7 @@ If you are demonstrating an SM, show one or two stages inline, then link to [Ral
 
 Uncertainty is not a bug. Confabulation is. If the architecture is silent on a case:
 
-- Check the [Glossary](../overview/Glossary), [Extensibility Boundary](../overview/Extensibility-Boundary), and the relevant contract page.
+- Check the [Glossary](Glossary), [Extensibility Boundary](Extensibility-Boundary), and the relevant contract page.
 - If still silent, **say so**: "this case is not specified in v1" or "out of scope for v1."
 - If the user expects a decision, ask them — do not invent one and propagate it across pages.
 
@@ -190,8 +190,8 @@ Uncertainty is not a bug. Confabulation is. If the architecture is silent on a c
 
 ## Related pages
 
-- [CLAUDE.md](../CLAUDE)
-- [Glossary](../overview/Glossary)
-- [Extensibility Boundary](../overview/Extensibility-Boundary)
+- [CLAUDE.md](CLAUDE)
+- [Glossary](Glossary)
+- [Extensibility Boundary](Extensibility-Boundary)
 - [Reading Paths](Reading-Paths)
-- [Contract Pattern](../contracts/Contract-Pattern)
+- [Contract Pattern](Contract-Pattern)

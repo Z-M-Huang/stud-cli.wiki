@@ -112,7 +112,7 @@ Config cannot relax an active store to optional.
 
 ## Discovery path
 
-Session Stores live in a `session-stores/` folder under each [configuration scope](../runtime/Configuration-Scopes) layer:
+Session Stores live in a `session-stores/` folder under each [configuration scope](Configuration-Scopes) layer:
 
 | Layer | Location |
 |---|---|
@@ -147,13 +147,13 @@ A conforming store provides:
 
 Different stores implement these differently. The filesystem store uses a journal-plus-snapshot pattern. Remote stores may rely on their backend's guarantees. The contract is durability; the mechanism is not.
 
-See [Persistence and Recovery](../core/Persistence-and-Recovery).
+See [Persistence and Recovery](Persistence-and-Recovery).
 
 ---
 
 ## Interaction with core
 
-A Session Store reads and writes only through the [Host API](../core/Host-API), plus the **session persistence surface** core exposes to the active store:
+A Session Store reads and writes only through the [Host API](Host-API), plus the **session persistence surface** core exposes to the active store:
 
 - `host.session.persistenceSurface` — the interface core uses to hand over serialized snapshots, slot payloads, and to request reads on resume.
 - `host.env.get(name)` — credentials for remote stores (by reference).
@@ -168,21 +168,21 @@ A store never:
 
 ## Security notes
 
-- **Stores must never persist resolved secrets.** Session manifests and state slots pass through the store as opaque blobs, but they never contain resolved secrets in the first place — the [session manifest](../core/Session-Manifest) and [Extension State](Extension-State) forbid it. The store's duty is to not introduce secrets of its own (e.g., an access token) into what it persists.
-- **Stores may be network-attached.** A remote store reaches the network at every snapshot. Network failure classes are part of [Error Model](../core/Error-Model).
-- **Resume is a trust event.** Resuming a session trusts that the stored manifest matches what core expects. Drift handling (see [Session Resume flow](../flows/Session-Resume)) is the safeguard.
+- **Stores must never persist resolved secrets.** Session manifests and state slots pass through the store as opaque blobs, but they never contain resolved secrets in the first place — the [session manifest](Session-Manifest) and [Extension State](Extension-State) forbid it. The store's duty is to not introduce secrets of its own (e.g., an access token) into what it persists.
+- **Stores may be network-attached.** A remote store reaches the network at every snapshot. Network failure classes are part of [Error Model](Error-Model).
+- **Resume is a trust event.** Resuming a session trusts that the stored manifest matches what core expects. Drift handling (see [Session Resume flow](Session-Resume)) is the safeguard.
 - **Durability has a cost.** A store with synchronous fsync per snapshot is safer but slower. Configuration exposes the tradeoff; defaults favor durability.
 
 ---
 
 ## Related pages
 
-- [Persistence and Recovery](../core/Persistence-and-Recovery)
-- [Session Lifecycle](../core/Session-Lifecycle)
-- [Session Manifest](../core/Session-Manifest)
+- [Persistence and Recovery](Persistence-and-Recovery)
+- [Session Lifecycle](Session-Lifecycle)
+- [Session Manifest](Session-Manifest)
 - [Extension State](Extension-State)
-- [Session Resume flow](../flows/Session-Resume)
-- Filesystem store reference: [reference-extensions/session-stores/Filesystem](../reference-extensions/session-stores/Filesystem)
+- [Session Resume flow](Session-Resume)
+- Filesystem store reference: [reference-extensions/session-stores/Filesystem](Filesystem)
 
 ---
 

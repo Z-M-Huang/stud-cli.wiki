@@ -60,7 +60,7 @@ sequenceDiagram
 | TOOL_CALL | Not invoked here. |
 | RENDER | Final formatting / post-response hooks. |
 
-See [Message Loop](../core/Message-Loop).
+See [Message Loop](Message-Loop).
 
 ---
 
@@ -83,20 +83,20 @@ The event bus sees:
 - `ProviderRequestCompleted`
 - `SessionTurnEnd`
 
-Audit for this turn is minimal — no approvals, no switches, no trust decisions. Just the turn lifecycle. See [Audit Trail](../operations/Audit-Trail).
+Audit for this turn is minimal — no approvals, no switches, no trust decisions. Just the turn lifecycle. See [Audit Trail](Audit-Trail).
 
 ---
 
 ## Persistence
 
-The Session Store snapshots at turn end. The turn is now durable; crash recovery would resume cleanly with this exchange in history. See [Persistence and Recovery](../core/Persistence-and-Recovery).
+The Session Store snapshots at turn end. The turn is now durable; crash recovery would resume cleanly with this exchange in history. See [Persistence and Recovery](Persistence-and-Recovery).
 
 ---
 
 ## Related pages
 
-- [Message Loop](../core/Message-Loop)
-- [Execution Model](../core/Execution-Model)
-- [Context Assembly](../context/Context-Assembly)
-- [Default TUI](../reference-extensions/ui/Default-TUI)
+- [Message Loop](Message-Loop)
+- [Execution Model](Execution-Model)
+- [Context Assembly](Context-Assembly)
+- [Default TUI](Default-TUI)
 - [Tool-Call-Cycle](Tool-Call-Cycle)

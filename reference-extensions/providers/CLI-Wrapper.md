@@ -2,7 +2,7 @@
 
 A **reference** Provider extension that talks to an LLM **through a subprocess** instead of an HTTP endpoint. The canonical use case is a subscription CLI the user has already authenticated — e.g., a vendor's own `claude` or `codex` command-line tool — where the user wants stud-cli to orchestrate conversations that bill against that subscription rather than a separate API key.
 
-This page is a **reference extension** — it describes one way a Provider extension can work, not a normative contract. The normative surface is [Providers (contract)](../../contracts/Providers). A CLI-wrapper is not bundled with stud-cli in v1.
+This page is a **reference extension** — it describes one way a Provider extension can work, not a normative contract. The normative surface is [Providers (contract)](Providers). A CLI-wrapper is not bundled with stud-cli in v1.
 
 ---
 
@@ -36,7 +36,7 @@ The adapter translates core's request shape into a subprocess invocation, reads 
 
 ## Shape
 
-The adapter's provider config might look like this (conceptually — exact field names follow [Providers](../../contracts/Providers)):
+The adapter's provider config might look like this (conceptually — exact field names follow [Providers](Providers)):
 
 | Field | Meaning |
 |---|---|
@@ -68,7 +68,7 @@ A subscription CLI typically declares a **reduced** capability set compared to t
 | `reasoning` | Vendor-dependent. |
 | `parallelToolCalls` | False by default. |
 
-A session that depends on `toolCalling: strict` cannot switch to a CLI-wrapper whose models declare `toolCalling: false` — the switch fails fast per [Capability-Mismatch-Switch](../../flows/Capability-Mismatch-Switch). This is the point: the user sees the mismatch before a turn silently degrades.
+A session that depends on `toolCalling: strict` cannot switch to a CLI-wrapper whose models declare `toolCalling: false` — the switch fails fast per [Capability-Mismatch-Switch](Capability-Mismatch-Switch). This is the point: the user sees the mismatch before a turn silently degrades.
 
 ---
 
@@ -96,7 +96,7 @@ Tool-call translation is **out of scope** for simple CLI-wrappers. A CLI that em
 | Re-auth prompts | The CLI may print an auth-needed message to stderr. The adapter surfaces it as a `ProviderTerminal` / `AuthFailure`; the session does not auto-resolve — the user runs the CLI's auth command manually. |
 | stud-cli's `env` surface | Not used. The CLI reads its own config. |
 
-See [First Run](../../flows/First-Run) — the CLI-wrapper's first-run experience is "install and authenticate the vendor CLI first," then add the provider to `settings.json`.
+See [First Run](First-Run) — the CLI-wrapper's first-run experience is "install and authenticate the vendor CLI first," then add the provider to `settings.json`.
 
 ---
 
@@ -107,12 +107,12 @@ See [First Run](../../flows/First-Run) — the CLI-wrapper's first-run experienc
 | Exit 0, non-empty stdout | Success. |
 | Exit 0, empty stdout | `ProviderTerminal` / `EmptyResponse`. |
 | Non-zero exit with stderr "not authenticated" | `ProviderTerminal` / `AuthFailure`. User must run CLI auth. |
-| Non-zero exit with stderr "rate limited" / "quota" | `ProviderTransient` / `RateLimited`. Adapter honors the [core default retry schedule](../../core/Error-Model#core-default-on-ratelimited) unless vendor guidance suggests otherwise. |
+| Non-zero exit with stderr "rate limited" / "quota" | `ProviderTransient` / `RateLimited`. Adapter honors the [core default retry schedule](Error-Model#core-default-on-ratelimited) unless vendor guidance suggests otherwise. |
 | Non-zero exit, generic | `ProviderTerminal` / `SubprocessFailed`. Details in audit. |
-| Subprocess exceeded `timeoutMs` | `ProviderTransient` / `NetworkTimeout`. Subprocess is sent a terminate signal per [Platform Integration § Signal handling](../../runtime/Platform-Integration#signal-handling). |
+| Subprocess exceeded `timeoutMs` | `ProviderTransient` / `NetworkTimeout`. Subprocess is sent a terminate signal per [Platform Integration § Signal handling](Platform-Integration#signal-handling). |
 | Command not on PATH | Fails adapter `init`; session does not start with this provider; diagnostic emitted. |
 
-Retry policy mirrors HTTP adapters: transient classes retry under [Error Model](../../core/Error-Model); terminal classes do not.
+Retry policy mirrors HTTP adapters: transient classes retry under [Error Model](Error-Model); terminal classes do not.
 
 ---
 
@@ -132,7 +132,7 @@ A long-running subprocess is **not** kept across turns in the reference design. 
 
 ## Security considerations
 
-- **Subprocess inherits stud-cli's env by default.** Per [Platform Integration § Subprocess invocation](../../runtime/Platform-Integration#subprocess-invocation), core does not filter. A CLI-wrapper extension is trusted not to leak env to its wrapped CLI in harmful ways.
+- **Subprocess inherits stud-cli's env by default.** Per [Platform Integration § Subprocess invocation](Platform-Integration#subprocess-invocation), core does not filter. A CLI-wrapper extension is trusted not to leak env to its wrapped CLI in harmful ways.
 - **The wrapped CLI runs with the user's privileges.** A malicious CLI in `PATH` would have the same blast radius as running it manually. Trust is the user's problem to have solved before adding the provider.
 - **Prompt injection surface.** The adapter builds a prompt from core's assembled request. If the wrapped CLI supports magic strings that escape the prompt (some do), those strings can reach the subscription LLM. The reference adapter **disallows** unescaped control sequences and rejects prompts that contain them with a diagnostic rather than silently forwarding.
 - **No shell wrapping.** The adapter invokes `command` directly, not through a shell, to avoid shell-injection footguns. A CLI that needs shell semantics opts in explicitly in `argsTemplate`.
@@ -180,7 +180,7 @@ Flag names are illustrative; check each vendor's CLI for current flags.
 
 - You have an API key — use the bundled HTTP adapter. Faster, streaming-ready, tool-call-capable.
 - You need tool calling — most CLIs do not forward tool-use protocol cleanly. The HTTP adapter is more reliable.
-- You need prompt caching — only the HTTP adapter can mark cache breakpoints per [Anthropic § Prompt caching](../../providers/Anthropic#prompt-caching).
+- You need prompt caching — only the HTTP adapter can mark cache breakpoints per [Anthropic § Prompt caching](Anthropic#prompt-caching).
 - You need parallel tool calls — subprocess output rarely conveys them.
 
 The CLI-wrapper is a pragmatic bridge for subscription users. It is not a general-purpose replacement for the HTTP adapter.
@@ -189,10 +189,10 @@ The CLI-wrapper is a pragmatic bridge for subscription users. It is not a genera
 
 ## Related pages
 
-- [Providers (contract)](../../contracts/Providers)
-- [Protocol Adapters](../../providers/Protocol-Adapters)
-- [OpenAI-Compatible](../../providers/OpenAI-Compatible)
-- [Anthropic](../../providers/Anthropic)
-- [Error Model](../../core/Error-Model)
-- [Platform Integration § Subprocess invocation](../../runtime/Platform-Integration#subprocess-invocation)
-- [Capability-Mismatch-Switch](../../flows/Capability-Mismatch-Switch)
+- [Providers (contract)](Providers)
+- [Protocol Adapters](Protocol-Adapters)
+- [OpenAI-Compatible](OpenAI-Compatible)
+- [Anthropic](Anthropic)
+- [Error Model](Error-Model)
+- [Platform Integration § Subprocess invocation](Platform-Integration#subprocess-invocation)
+- [Capability-Mismatch-Switch](Capability-Mismatch-Switch)

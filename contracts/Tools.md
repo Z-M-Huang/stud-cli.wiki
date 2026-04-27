@@ -45,15 +45,15 @@ See [Contract Pattern](Contract-Pattern).
 
 Tools use **flat names** — no origin prefix, no scope qualifier. Allowlist entries match on the flat name. Projects may **shadow** a bundled or global tool by declaring a tool with the same name.
 
-Origin layer for each loaded tool is reported by [Extension Discovery](../runtime/Extension-Discovery) and surfaced via `/tools` and the audit/event stream — not persisted in the slim [session manifest](../core/Session-Manifest). `/tools` inspection is how a user or operator sees which implementation is bound to which name. Shadowing is an intentional tradeoff: simplicity for users, responsibility for the trust model.
+Origin layer for each loaded tool is reported by [Extension Discovery](Extension-Discovery) and surfaced via `/tools` and the audit/event stream — not persisted in the slim [session manifest](Session-Manifest). `/tools` inspection is how a user or operator sees which implementation is bound to which name. Shadowing is an intentional tradeoff: simplicity for users, responsibility for the trust model.
 
 **The primary guards** against malicious shadowing are:
 
-1. First-run [Project Trust](../security/Project-Trust) prompt.
+1. First-run [Project Trust](Project-Trust) prompt.
 2. Hard-fail on validation errors in critical categories.
 3. Audit trail of every tool invocation with its origin layer.
 
-See [Tool Approvals](../security/Tool-Approvals) for how shadowing interacts with allowlists.
+See [Tool Approvals](Tool-Approvals) for how shadowing interacts with allowlists.
 
 ---
 
@@ -64,7 +64,7 @@ A tool's `executor` is one of:
 | Variant | Where it runs |
 |---|---|
 | `local` | In the host process. |
-| `remote` | Proxied to an MCP server via the core MCP client. See [MCP](../integrations/MCP). |
+| `remote` | Proxied to an MCP server via the core MCP client. See [MCP](MCP). |
 
 Remote tools are declared by the MCP client at registration time; extension authors do not write `remote` tool contracts by hand. Both variants appear in the same tool registry and are callable through the same contract.
 
@@ -72,7 +72,7 @@ Remote tools are declared by the MCP client at registration time; extension auth
 
 ## Configuration schema
 
-A tool contract's `configSchema` is **tool-specific**. Bundled tools document their options in [reference-extensions/tools/](../reference-extensions/tools/Catalog). Every tool config schema, however, must accept at minimum:
+A tool contract's `configSchema` is **tool-specific**. Bundled tools document their options in [reference-extensions/tools/](Catalog). Every tool config schema, however, must accept at minimum:
 
 | Field | Meaning |
 |---|---|
@@ -114,7 +114,7 @@ A key approved once is not re-prompted within the same session unless the sessio
 - MUST NOT include per-call noise (timestamps, random IDs, request counters).
 - MUST NOT resolve secrets or make network calls.
 
-Approval posture is entirely driven by `gated` + `deriveApprovalKey` (Q-8). See [Tool Approvals](../security/Tool-Approvals) for the full approval-stack sequence.
+Approval posture is entirely driven by `gated` + `deriveApprovalKey` (Q-8). See [Tool Approvals](Tool-Approvals) for the full approval-stack sequence.
 
 ---
 
@@ -127,7 +127,7 @@ Approval posture is entirely driven by `gated` + `deriveApprovalKey` (Q-8). See 
 | `deactivate` | Drain in-flight invocations; refuse new calls. |
 | `dispose` | Release resources. Idempotent. |
 
-A tool that needs to prompt during `init` (e.g., an OAuth-guarded remote tool) drives the [Interaction Protocol](../core/Interaction-Protocol). Tools never prompt outside the Interaction Protocol.
+A tool that needs to prompt during `init` (e.g., an OAuth-guarded remote tool) drives the [Interaction Protocol](Interaction-Protocol). Tools never prompt outside the Interaction Protocol.
 
 ---
 
@@ -153,7 +153,7 @@ Tools that are stateless across turns and resumes declare `stateSlot: none`. See
 
 ## Discovery path
 
-Tools live in a `tools/` folder under each [configuration scope](../runtime/Configuration-Scopes) layer:
+Tools live in a `tools/` folder under each [configuration scope](Configuration-Scopes) layer:
 
 | Layer | Location |
 |---|---|
@@ -173,19 +173,19 @@ Tools are an **unordered** category. Tools do not have an order of invocation �
 
 ## Reload behavior
 
-`reloadBehavior: between-turns`. A tool may be reloaded only when no turn is active. The in-flight guard in [Extension Reloading](../runtime/Extension-Reloading) holds reloads until the current turn completes or is cancelled.
+`reloadBehavior: between-turns`. A tool may be reloaded only when no turn is active. The in-flight guard in [Extension Reloading](Extension-Reloading) holds reloads until the current turn completes or is cancelled.
 
 ---
 
 ## Interaction with core
 
-A tool reads and writes only through the [Host API](../core/Host-API):
+A tool reads and writes only through the [Host API](Host-API):
 
 - Input validation and output emission.
 - Cancellation tokens (`host.cancel.tool`) — a turn-level cancel aborts running tools.
 - Audit events (`ToolInvocationStarted`, `ToolInvocationSucceeded`, `ToolInvocationFailed`).
-- [Interaction Protocol](../core/Interaction-Protocol) for tools that must prompt (e.g., Ask-User).
-- [Env Provider](../core/Env-Provider) for credentials declared in their config schema — no bulk read.
+- [Interaction Protocol](Interaction-Protocol) for tools that must prompt (e.g., Ask-User).
+- [Env Provider](Env-Provider) for credentials declared in their config schema — no bulk read.
 
 A tool never reads another tool's state slot, another extension's config, or env values it did not declare.
 
@@ -193,23 +193,23 @@ A tool never reads another tool's state slot, another extension's config, or env
 
 ## Security notes
 
-- A tool's **`gated` flag and `deriveApprovalKey` implementation are load-bearing.** Declaring `gated: false` on a tool with side-effects bypasses the approval stack entirely. The [Project Trust](../security/Project-Trust) prompt gates review of project-scoped tools precisely because of this risk.
+- A tool's **`gated` flag and `deriveApprovalKey` implementation are load-bearing.** Declaring `gated: false` on a tool with side-effects bypasses the approval stack entirely. The [Project Trust](Project-Trust) prompt gates review of project-scoped tools precisely because of this risk.
 - **Tool input is untrusted.** The LLM produces arguments; a tool that dispatches to a subprocess or URL must validate its own input, not trust the model.
-- **Tool output is untrusted context.** A tool that returns the contents of a network fetch may carry injected LLM instructions. See [LLM Context Isolation](../security/LLM-Context-Isolation).
-- **Flat-name shadowing is a real risk.** See [Tool Approvals](../security/Tool-Approvals) for the approval interaction, [Project Trust](../security/Project-Trust) for first-entry guarding, and `/tools` for post-hoc inspection.
+- **Tool output is untrusted context.** A tool that returns the contents of a network fetch may carry injected LLM instructions. See [LLM Context Isolation](LLM-Context-Isolation).
+- **Flat-name shadowing is a real risk.** See [Tool Approvals](Tool-Approvals) for the approval interaction, [Project Trust](Project-Trust) for first-entry guarding, and `/tools` for post-hoc inspection.
 
 ---
 
 ## Related pages
 
-- [Tool Approvals](../security/Tool-Approvals)
-- [Security Modes](../security/Security-Modes)
+- [Tool Approvals](Tool-Approvals)
+- [Security Modes](Security-Modes)
 - [State Machines](State-Machines) — SM precedence on tool calls.
-- [Project Trust](../security/Project-Trust)
-- [MCP](../integrations/MCP)
-- [Tool Call Cycle flow](../flows/Tool-Call-Cycle)
-- [Parallel Tool Approvals flow](../flows/Parallel-Tool-Approvals)
-- Bundled tools: see [Catalog](../reference-extensions/tools/Catalog).
+- [Project Trust](Project-Trust)
+- [MCP](MCP)
+- [Tool Call Cycle flow](Tool-Call-Cycle)
+- [Parallel Tool Approvals flow](Parallel-Tool-Approvals)
+- Bundled tools: see [Catalog](Catalog).
 
 ---
 

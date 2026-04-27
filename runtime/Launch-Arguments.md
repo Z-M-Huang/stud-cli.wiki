@@ -6,7 +6,7 @@ The canonical list of CLI flags stud-cli accepts at session start. Launch argume
 
 Flags listed below are referenced across the wiki. Anything not listed here does not exist as a launch argument.
 
-> **Launch arguments are runtime-mode toggles only.** Nothing about extension, provider, model, or project identity is settable on the command line — that all lives in [`settings.json`](../contracts/Settings-Shape). The project root is always `<cwd>/.stud` (see [Project Root](Project-Root)); to target a different project, change directory before launching.
+> **Launch arguments are runtime-mode toggles only.** Nothing about extension, provider, model, or project identity is settable on the command line — that all lives in [`settings.json`](Settings-Shape). The project root is always `<cwd>/.stud` (see [Project Root](Project-Root)); to target a different project, change directory before launching.
 
 ---
 
@@ -48,7 +48,7 @@ Starts the session with no interactor attached.
 | Type | boolean (presence = true). |
 | Default | False. |
 | Example | `stud --headless` |
-| Effects | Any [Interaction Protocol](../core/Interaction-Protocol) request emits a structured `permission required` result and halts the turn. Headless requires a pre-configured default provider + model via `settings.json` or env. |
+| Effects | Any [Interaction Protocol](Interaction-Protocol) request emits a structured `permission required` result and halts the turn. Headless requires a pre-configured default provider + model via `settings.json` or env. |
 
 ### `--yolo`
 
@@ -63,7 +63,7 @@ Enables prompt-free execution.
 
 ### `--mode <ask\|yolo\|allowlist>`
 
-Selects the [security mode](../security/Security-Modes) for a new session.
+Selects the [security mode](Security-Modes) for a new session.
 
 | | |
 |---|---|
@@ -75,7 +75,7 @@ Selects the [security mode](../security/Security-Modes) for a new session.
 
 ### `--sm <id>`
 
-Attaches the named [State Machine](../contracts/State-Machines) at session start.
+Attaches the named [State Machine](State-Machines) at session start.
 
 | | |
 |---|---|
@@ -134,12 +134,12 @@ The launch parser is pure. The shell wrapper acts on the parsed result and, for 
 ## Related pages
 
 - [Headless and Interactor](Headless-and-Interactor)
-- [Security Modes](../security/Security-Modes)
-- [Session Manifest](../core/Session-Manifest)
-- [Session Lifecycle](../core/Session-Lifecycle)
-- [Persistence and Recovery](../core/Persistence-and-Recovery)
-- [Session Resume](../flows/Session-Resume)
-- [Secrets Hygiene](../security/Secrets-Hygiene)
+- [Security Modes](Security-Modes)
+- [Session Manifest](Session-Manifest)
+- [Session Lifecycle](Session-Lifecycle)
+- [Persistence and Recovery](Persistence-and-Recovery)
+- [Session Resume](Session-Resume)
+- [Secrets Hygiene](Secrets-Hygiene)
 
 ---
 

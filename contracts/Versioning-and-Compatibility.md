@@ -121,7 +121,7 @@ Breaking-change entries append a `### 2.0.0` heading with a migration subsection
 
 ## Drift between code and wiki
 
-CI compares the contract shape declared in code to the `contractVersion` and changelog declared on the matching wiki page (see [Wiki-as-Spec](../meta/Wiki-as-Spec)). Each version-meta block carries:
+CI compares the contract shape declared in code to the `contractVersion` and changelog declared on the matching wiki page (see [Wiki-as-Spec](Wiki-as-Spec)). Each version-meta block carries:
 
 | Field | Purpose |
 |---|---|
@@ -150,15 +150,15 @@ See the full [Deprecation Policy](Deprecation-Policy). Short version:
 2. Core emits a load-time diagnostic for any extension still using the deprecated surface.
 3. At the major bump, the surface is removed.
 
-The wiki never silently drops a term. A deprecated term stays in the [Glossary](../overview/Glossary) with a "Deprecated in 2.0; use X." line.
+The wiki never silently drops a term. A deprecated term stays in the [Glossary](Glossary) with a "Deprecated in 2.0; use X." line.
 
 ---
 
 ## Runtime capability compatibility
 
-Contract version compatibility is **load-time**. There is a second axis at **session time**: [capability](../providers/Model-Capabilities) compatibility.
+Contract version compatibility is **load-time**. There is a second axis at **session time**: [capability](Model-Capabilities) compatibility.
 
-A `/model` or `/provider` switch that would drop a capability the session depends on fails fast — this is enforced by [Capability Negotiation](Capability-Negotiation), not by the version matrix. See [Capability Mismatch Switch flow](../flows/Capability-Mismatch-Switch).
+A `/model` or `/provider` switch that would drop a capability the session depends on fails fast — this is enforced by [Capability Negotiation](Capability-Negotiation), not by the version matrix. See [Capability Mismatch Switch flow](Capability-Mismatch-Switch).
 
 ---
 
@@ -172,7 +172,7 @@ When an extension major-bumps its own internal version, the **contract version**
 
 The session manifest records both the extension version and the contract version. A resume sees both and can warn if either drifted.
 
-See [Session Manifest](../core/Session-Manifest) for the exact fields recorded.
+See [Session Manifest](Session-Manifest) for the exact fields recorded.
 
 ---
 

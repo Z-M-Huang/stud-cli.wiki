@@ -1,8 +1,8 @@
 # Default TUI
 
-Bundled reference UI — the terminal-user-interface that ships with stud-cli. It is a **subscriber + interactor** per [UI (contract)](../../contracts/UI): renders events from the bus and handles Interaction Protocol requests.
+Bundled reference UI — the terminal-user-interface that ships with stud-cli. It is a **subscriber + interactor** per [UI (contract)](UI): renders events from the bus and handles Interaction Protocol requests.
 
-Reference only. Normative UI contract in [UI](../../contracts/UI).
+Reference only. Normative UI contract in [UI](UI).
 
 ---
 
@@ -83,14 +83,14 @@ The TUI may adopt a host-terminal integration (e.g., adding an indicator to the 
 
 ## Headless
 
-The TUI **is not** the headless path. Headless sessions either attach an SM or run in `yolo`. See [Headless and Interactor](../../runtime/Headless-and-Interactor).
+The TUI **is not** the headless path. Headless sessions either attach an SM or run in `yolo`. See [Headless and Interactor](Headless-and-Interactor).
 
 ---
 
 ## Related pages
 
-- [UI (contract)](../../contracts/UI)
-- [Interaction Protocol](../../core/Interaction-Protocol)
-- [Event Bus](../../core/Event-Bus)
-- [Headless and Interactor](../../runtime/Headless-and-Interactor)
-- [Commands (contract)](../../contracts/Commands)
+- [UI (contract)](UI)
+- [Interaction Protocol](Interaction-Protocol)
+- [Event Bus](Event-Bus)
+- [Headless and Interactor](Headless-and-Interactor)
+- [Commands (contract)](Commands)

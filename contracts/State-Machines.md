@@ -1,6 +1,6 @@
 # State Machines
 
-State Machine (SM) extensions are **authoritative workflow engines**. When attached, an SM drives the workflow as a **stage pipeline** — a deterministic sequence of named stages (e.g., `Plan → Build → Review`), each running as a fresh LLM transcript inside the [orchestrator session](../overview/Glossary#orchestrator-session). stud-cli's deterministic-workflow pitch rests on this contract.
+State Machine (SM) extensions are **authoritative workflow engines**. When attached, an SM drives the workflow as a **stage pipeline** — a deterministic sequence of named stages (e.g., `Plan → Build → Review`), each running as a fresh LLM transcript inside the [orchestrator session](Glossary#orchestrator-session). stud-cli's deterministic-workflow pitch rests on this contract.
 
 > `contractVersion`: **1.0.0**
 >
@@ -71,11 +71,11 @@ flowchart LR
     Join --> Stop((exit))
 ```
 
-Each stage runs the lifecycle `Setup → Init → CheckGate → Act → Assert → Exit`, then `Next()` produces a [`NextResult`](../overview/Glossary#nextresult) that names successor stages and their execution mode (`sequential` or `parallel`) plus an optional `join` stage. The lifecycle is specified once in [SM Stage Lifecycle](SM-Stage-Lifecycle).
+Each stage runs the lifecycle `Setup → Init → CheckGate → Act → Assert → Exit`, then `Next()` produces a [`NextResult`](Glossary#nextresult) that names successor stages and their execution mode (`sequential` or `parallel`) plus an optional `join` stage. The lifecycle is specified once in [SM Stage Lifecycle](SM-Stage-Lifecycle).
 
-A stage execution runs **inside the orchestrator session** — same session manifest, same `revisionId`, same store, same interactor, same provider. Stages are **not** sessions; they are fresh-LLM-transcript blocks within the orchestrator session. This invariant is owned by [Stage Executions](../core/Stage-Executions), which also specifies extension-set inheritance, consent inheritance, and the `grantStageTool` one-shot grant flow.
+A stage execution runs **inside the orchestrator session** — same session manifest, same `revisionId`, same store, same interactor, same provider. Stages are **not** sessions; they are fresh-LLM-transcript blocks within the orchestrator session. This invariant is owned by [Stage Executions](Stage-Executions), which also specifies extension-set inheritance, consent inheritance, and the `grantStageTool` one-shot grant flow.
 
-The SM contract is silent on any additional sessions an extension's script may create through the [Host API](../core/Host-API) for its own purposes. Those are not stages and are not governed by this contract.
+The SM contract is silent on any additional sessions an extension's script may create through the [Host API](Host-API) for its own purposes. Those are not stages and are not governed by this contract.
 
 ---
 
@@ -87,11 +87,11 @@ These are load-bearing and repeat across the wiki where a reader may land cold:
 - **SM-approve → tool runs in any mode.** A proposal matching `allowedTools` or consuming a matching grant token is SM-approved. The security mode does not re-veto; the mode gate is bypassed. Guard hooks still run.
 - **SM-deny → tool blocked in any mode.** An out-of-envelope proposal whose auto-issued `grantStageTool` returns `deny` / `defer` (or is headless auto-denied) is blocked. `yolo` does not override.
 - **No SM attached → mode gate applies.** The mode gate is the fallback, not a co-equal. When an SM is attached, out-of-envelope proposals route through `grantStageTool` — **not** through `ask` / `yolo` / `allowlist`.
-- **SM is orthogonal to commands.** Commands act on the orchestrator session; SM does not gate commands; commands do not gate SM. See [Command Model](../core/Command-Model).
+- **SM is orthogonal to commands.** Commands act on the orchestrator session; SM does not gate commands; commands do not gate SM. See [Command Model](Command-Model).
 
 The SM does not have a per-call "defer" verdict; there is no stage-author callback invoked per proposal. Its only levers are `allowedTools` at definition time and the interactor's response to the core-auto-issued `grantStageTool` interaction.
 
-See [Security Modes](../security/Security-Modes) and [Tool Approvals](../security/Tool-Approvals).
+See [Security Modes](Security-Modes) and [Tool Approvals](Tool-Approvals).
 
 ---
 
@@ -141,12 +141,12 @@ Plus SM-specific options (entry stage override, threshold values, workflow data)
 |---|---|
 | `init` | Validate config; load the stage registry from disk or code; verify stage definitions parse; verify `entryStage` resolves in the `stageRegistry`. A missing `entryStage` fails `init` — the SM cannot reach `Active`. Successor and `join` stage IDs produced at runtime by `Next()` are not checkable here; a `Next()`-returned ID that does not resolve surfaces as a `StageInitFailed` at the next stage's `Setup`. See [SM Stage Lifecycle § StageInitFailed](SM-Stage-Lifecycle#stageinitfailed--authoring-diagnostics-before-act). |
 | `activate` | Engaged as an available SM in the session. **Does not become attached by activation alone.** |
-| `attach` | Called when the SM becomes the attached SM. Restore state from its state slot or initialize entry state. On session resume, `attach` is ordered **after** state-slot delivery so the slot is already populated — see [Persistence and Recovery § Resume](../core/Persistence-and-Recovery#resume). |
+| `attach` | Called when the SM becomes the attached SM. Restore state from its state slot or initialize entry state. On session resume, `attach` is ordered **after** state-slot delivery so the slot is already populated — see [Persistence and Recovery § Resume](Persistence-and-Recovery#resume). |
 | `detach` | Called when the SM loses attachment (user ran `/sm attach <other>` or session ends). Drain its state slot. |
 | `deactivate` | Disengaged; cannot be attached. |
 | `dispose` | Release resources. Idempotent. |
 
-`attach` / `detach` are SM-specific lifecycle phases beyond the common [Extension Lifecycle](../core/Extension-Lifecycle). An SM may be attached once per session's lifetime or multiple times (swap back and forth between turns).
+`attach` / `detach` are SM-specific lifecycle phases beyond the common [Extension Lifecycle](Extension-Lifecycle). An SM may be attached once per session's lifetime or multiple times (swap back and forth between turns).
 
 ---
 
@@ -172,7 +172,7 @@ Mid-turn swaps are **forbidden**. See [Cardinality and Activation](Cardinality-a
 **Not stored** in the state slot:
 
 - The in-flight stage execution's transcript or `ctx.attempts[]` — these are in-memory per execution and do not survive a crash.
-- Resolved secrets (see [Secrets Hygiene](../security/Secrets-Hygiene)).
+- Resolved secrets (see [Secrets Hygiene](Secrets-Hygiene)).
 
 Slot version is independent of `contractVersion`. The SM owns migrations on slot version bumps. See [Extension State](Extension-State).
 
@@ -195,7 +195,7 @@ Config cannot relax an attached SM to optional.
 
 ## Discovery path
 
-SMs live in a `sm/` folder under each [configuration scope](../runtime/Configuration-Scopes) layer:
+SMs live in a `sm/` folder under each [configuration scope](Configuration-Scopes) layer:
 
 | Layer | Location |
 |---|---|
@@ -231,18 +231,18 @@ Stage executions follow **strict cancellation**:
 - Any stage failure aborts its siblings; the workflow ends; aborted stages do **not** run `Exit`.
 - There is no finalizer phase in v1. Stage authors keep `Act` idempotent so a re-run after a crash does not double-apply side effects.
 
-The full rules (including concurrency caps on parallel fan-out) are specified once in [Concurrency and Cancellation](../core/Concurrency-and-Cancellation).
+The full rules (including concurrency caps on parallel fan-out) are specified once in [Concurrency and Cancellation](Concurrency-and-Cancellation).
 
 ---
 
 ## Interaction with core
 
-An SM reads and writes only through the [Host API](../core/Host-API):
+An SM reads and writes only through the [Host API](Host-API):
 
 - `host.session.stateSlot(ownId)` — its own state slot (required).
 - `host.events.subscribe(…)` — observe the orchestrator session.
 - `host.audit` — every stage transition, gate outcome, and one-shot grant is audited.
-- `host.interaction.request(…)` — an SM may drive the [Interaction Protocol](../core/Interaction-Protocol) through the orchestrator's interactor for kinds the SM category owns (e.g., `Confirm`, `Select`, `Ask`). `grantStageTool` is **not** SM-invocable: core auto-issues it when the LLM proposes a tool call that falls outside the current stage's `allowedTools`. The stage's only levers over grants are `allowedTools` at definition time and `Assert`'s view of `grants[]` after the fact.
+- `host.interaction.request(…)` — an SM may drive the [Interaction Protocol](Interaction-Protocol) through the orchestrator's interactor for kinds the SM category owns (e.g., `Confirm`, `Select`, `Ask`). `grantStageTool` is **not** SM-invocable: core auto-issues it when the LLM proposes a tool call that falls outside the current stage's `allowedTools`. The stage's only levers over grants are `allowedTools` at definition time and `Assert`'s view of `grants[]` after the fact.
 
 An SM does not:
 
@@ -255,16 +255,16 @@ An SM does not:
 
 ## Headless behavior
 
-Headless (no-interactor) behavior for the orchestrator session, including how `allowedTools` and one-shot `grantStageTool` requests resolve without an interactor, is specified once in [Headless and Interactor](../runtime/Headless-and-Interactor).
+Headless (no-interactor) behavior for the orchestrator session, including how `allowedTools` and one-shot `grantStageTool` requests resolve without an interactor, is specified once in [Headless and Interactor](Headless-and-Interactor).
 
 ---
 
 ## Security notes
 
-- **SM authority is trusted code.** A malicious SM can declare `allowedTools` that include every dangerous tool. Project-scope trust (see [Project Trust](../security/Project-Trust)) is the guard.
-- **SM decisions are audited, always.** Stage entry, gate outcomes, `grantStageTool` requests and responses, retry attempts, joins, and workflow exit all land in the [Audit Trail](../operations/Audit-Trail).
-- **SM state slots may not store resolved secrets.** References to the env provider are the right shape; see [Secrets Hygiene](../security/Secrets-Hygiene).
-- **SMs do not bypass LLM context isolation.** A stage definition's body is a system-prompt template and is subject to the same isolation rules — it cannot reach for secrets directly. See [LLM Context Isolation](../security/LLM-Context-Isolation).
+- **SM authority is trusted code.** A malicious SM can declare `allowedTools` that include every dangerous tool. Project-scope trust (see [Project Trust](Project-Trust)) is the guard.
+- **SM decisions are audited, always.** Stage entry, gate outcomes, `grantStageTool` requests and responses, retry attempts, joins, and workflow exit all land in the [Audit Trail](Audit-Trail).
+- **SM state slots may not store resolved secrets.** References to the env provider are the right shape; see [Secrets Hygiene](Secrets-Hygiene).
+- **SMs do not bypass LLM context isolation.** A stage definition's body is a system-prompt template and is subject to the same isolation rules — it cannot reach for secrets directly. See [LLM Context Isolation](LLM-Context-Isolation).
 
 ---
 
@@ -272,16 +272,16 @@ Headless (no-interactor) behavior for the orchestrator session, including how `a
 
 - [SM Stage Lifecycle](SM-Stage-Lifecycle)
 - [Stage Definitions](Stage-Definitions)
-- [Stage Executions](../core/Stage-Executions)
-- [Concurrency and Cancellation](../core/Concurrency-and-Cancellation)
-- [Interaction Protocol](../core/Interaction-Protocol)
-- [Command Model](../core/Command-Model)
+- [Stage Executions](Stage-Executions)
+- [Concurrency and Cancellation](Concurrency-and-Cancellation)
+- [Interaction Protocol](Interaction-Protocol)
+- [Command Model](Command-Model)
 - [Hooks contract](Hooks)
-- [Security Modes](../security/Security-Modes)
-- [Tool Approvals](../security/Tool-Approvals)
-- [State Machine Workflow flow](../flows/State-Machine-Workflow)
-- [Case study: Ralph](../case-studies/Ralph)
-- [Case study: LLM vs SM Orchestration](../case-studies/LLM-vs-SM-Orchestration)
+- [Security Modes](Security-Modes)
+- [Tool Approvals](Tool-Approvals)
+- [State Machine Workflow flow](State-Machine-Workflow)
+- [Case study: Ralph](Ralph)
+- [Case study: LLM vs SM Orchestration](LLM-vs-SM-Orchestration)
 
 ---
 
@@ -308,7 +308,7 @@ Stage definition fields:
 `NextResult` fields: `nextStages: ReadonlyArray<StageId>`, `execution: 'sequential' | 'parallel'`, `join?: StageId`.
 
 Stage lifecycle sequence: **Setup → Init → CheckGate → Act → Assert → Exit → Next**.
-Specified once in [SM Stage Lifecycle](SM-Stage-Lifecycle); sequential/parallel execution semantics in [Stage Executions](../core/Stage-Executions).
+Specified once in [SM Stage Lifecycle](SM-Stage-Lifecycle); sequential/parallel execution semantics in [Stage Executions](Stage-Executions).
 
 SM contract cardinality: `loadedCardinality: 'unlimited'`; `activeCardinality: 'one-attached'`. State slot required (non-null). Reload: `between-turns`.
 

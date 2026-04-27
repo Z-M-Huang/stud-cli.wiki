@@ -51,9 +51,9 @@ sequenceDiagram
 
 ## Ordering within stage × position
 
-Order determined by the [ordering manifest](../runtime/Configuration-Scopes) of each layer. In this example, transform runs before guard (transforms prepare the arguments the guard inspects). Observers run last, after the tool.
+Order determined by the [ordering manifest](Configuration-Scopes) of each layer. In this example, transform runs before guard (transforms prepare the arguments the guard inspects). Observers run last, after the tool.
 
-Within a position (e.g., `pre-TOOL_CALL`), the declared sequence is deterministic. See [Hooks (contract)](../contracts/Hooks).
+Within a position (e.g., `pre-TOOL_CALL`), the declared sequence is deterministic. See [Hooks (contract)](Hooks).
 
 ---
 
@@ -82,7 +82,7 @@ The observer is **not** called because the tool never ran. Only hooks whose posi
 
 Some post-TOOL_CALL observation needs to happen but cannot sit in the sync path — posting to an analytics endpoint, emitting an external audit event, firing a webhook. These observers declare `firing: async`. Core schedules them on a detached task; the stage does not await. The turn continues while the observer runs in the background.
 
-Async observers are observer-only. They carry an `asyncTimeoutMs`; core cancels them on turn cancellation or session close. Failures audit as `HookAsyncFailed` and never affect the turn. See [Hooks contract §Firing mode](../contracts/Hooks#firing-mode) for the full rules.
+Async observers are observer-only. They carry an `asyncTimeoutMs`; core cancels them on turn cancellation or session close. Failures audit as `HookAsyncFailed` and never affect the turn. See [Hooks contract §Firing mode](Hooks#firing-mode) for the full rules.
 
 ---
 
@@ -92,14 +92,14 @@ Async observers are observer-only. They carry an `asyncTimeoutMs`; core cancels 
 - `ToolCallDenied` with `decider=guardHook` when denied.
 - Observer hook's own log file is an extension-maintained artifact, not part of the audit trail.
 
-See [Audit Trail](../operations/Audit-Trail).
+See [Audit Trail](Audit-Trail).
 
 ---
 
 ## Related pages
 
-- [Hooks (contract)](../contracts/Hooks)
+- [Hooks (contract)](Hooks)
 - [Tool-Call-Cycle](Tool-Call-Cycle)
-- [Hook Taxonomy](../core/Hook-Taxonomy)
-- [Configuration Scopes](../runtime/Configuration-Scopes)
-- [Tool Approvals](../security/Tool-Approvals)
+- [Hook Taxonomy](Hook-Taxonomy)
+- [Configuration Scopes](Configuration-Scopes)
+- [Tool Approvals](Tool-Approvals)

@@ -40,7 +40,7 @@ An extension reports health as typed events on the bus:
 
 Extensions **must** fire `HealthReady` before they are routed to. Core treats the registered-but-not-ready window as "do not route" for the relevant category (providers, session stores, context providers).
 
-Health events are bus projections. The authoritative "ready to use" signal is the extension's activation returning successfully through the [Extension Lifecycle](../core/Extension-Lifecycle). Health reports refine that during the session.
+Health events are bus projections. The authoritative "ready to use" signal is the extension's activation returning successfully through the [Extension Lifecycle](Extension-Lifecycle). Health reports refine that during the session.
 
 ---
 
@@ -62,7 +62,7 @@ Core emits diagnostics during session start before the first turn. They are also
 | `MCPServerAbsolutePath` | Warn. |
 | `MissingInteractor` | Warn (errors at first approval need). |
 
-See [Validation Pipeline](../contracts/Validation-Pipeline) for the full categorization.
+See [Validation Pipeline](Validation-Pipeline) for the full categorization.
 
 ---
 
@@ -105,7 +105,7 @@ A second form:
 
 Adds the extension's last diagnostic (if any), its dependency list, and its reload behavior.
 
-See [Commands (contract)](../contracts/Commands), [Commands Built-ins](../reference-extensions/commands/Built-ins).
+See [Commands (contract)](Commands), [Bundled commands](Bundled).
 
 ---
 
@@ -127,7 +127,7 @@ A hard-fail at session start (e.g., missing dependency for a critical Provider) 
 - A suggested fix where known (e.g., "MCP server `linear` failed handshake; check path").
 - A non-zero exit code for CI.
 
-The session does not load partially past a hard-fail in a critical category. See [Validation Pipeline](../contracts/Validation-Pipeline).
+The session does not load partially past a hard-fail in a critical category. See [Validation Pipeline](Validation-Pipeline).
 
 ---
 
@@ -145,7 +145,7 @@ The user can run `/health` to see the skipped extension's state and `/diagnostic
 
 ## Observability contract
 
-Diagnostics are first-class events on the bus. Loggers wanting alerting subscribe to `minSeverity = warn`. See [Loggers (contract)](../contracts/Loggers).
+Diagnostics are first-class events on the bus. Loggers wanting alerting subscribe to `minSeverity = warn`. See [Loggers (contract)](Loggers).
 
 Diagnostics are **not** control flow — a subscriber reacting to a `DeprecationWarning` cannot prevent the load. Mitigation is by user / operator action, not by event-driven logic.
 
@@ -153,17 +153,17 @@ Diagnostics are **not** control flow — a subscriber reacting to a `Deprecation
 
 ## Health and SM
 
-An SM observing `HealthDegraded` on a provider may respond through its stage's `Assert` (fail the attempt and retry) or `Next()` (route to a repair or abort stage). The bus event is an input to the SM's workflow logic, not a command to core. See [State Machines](../contracts/State-Machines) and [SM Stage Lifecycle](../contracts/SM-Stage-Lifecycle).
+An SM observing `HealthDegraded` on a provider may respond through its stage's `Assert` (fail the attempt and retry) or `Next()` (route to a repair or abort stage). The bus event is an input to the SM's workflow logic, not a command to core. See [State Machines](State-Machines) and [SM Stage Lifecycle](SM-Stage-Lifecycle).
 
 ---
 
 ## Related pages
 
 - [Observability](Observability)
-- [Event Bus](../core/Event-Bus)
+- [Event Bus](Event-Bus)
 - [Audit Trail](Audit-Trail)
-- [Validation Pipeline](../contracts/Validation-Pipeline)
-- [Dependency Resolution](../contracts/Dependency-Resolution)
-- [Capability Negotiation](../contracts/Capability-Negotiation)
-- [Extension Lifecycle](../core/Extension-Lifecycle)
-- [Commands Built-ins](../reference-extensions/commands/Built-ins)
+- [Validation Pipeline](Validation-Pipeline)
+- [Dependency Resolution](Dependency-Resolution)
+- [Capability Negotiation](Capability-Negotiation)
+- [Extension Lifecycle](Extension-Lifecycle)
+- [Bundled commands](Bundled)

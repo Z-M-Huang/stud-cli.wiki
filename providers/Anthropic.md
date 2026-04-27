@@ -29,7 +29,7 @@ Notes:
 
 ## Capability posture
 
-The Anthropic reference provider declares `streaming` and `toolCalling` as `hard`; `structuredOutput`, `multimodal`, and `reasoning` as `preferred`; `promptCaching` and `contextWindow` as `probed`. See [Model Capabilities](Model-Capabilities) for the seven-vector definition and the meaning of each level. The values are consumed by [Capability Negotiation](../contracts/Capability-Negotiation) at session start and on every `/model` / `/provider` switch.
+The Anthropic reference provider declares `streaming` and `toolCalling` as `hard`; `structuredOutput`, `multimodal`, and `reasoning` as `preferred`; `promptCaching` and `contextWindow` as `probed`. See [Model Capabilities](Model-Capabilities) for the seven-vector definition and the meaning of each level. The values are consumed by [Capability Negotiation](Capability-Negotiation) at session start and on every `/model` / `/provider` switch.
 
 ---
 
@@ -38,7 +38,7 @@ The Anthropic reference provider declares `streaming` and `toolCalling` as `hard
 The provider resolves `apiKeyRef` lazily when a request is made:
 
 - construction/load time does not resolve secrets
-- request time resolves the credential through the [Env Provider](../core/Env-Provider) (or keyring, when `apiKeyRef.kind` is `keyring`)
+- request time resolves the credential through the [Env Provider](Env-Provider) (or keyring, when `apiKeyRef.kind` is `keyring`)
 - resolved secret material must not be written into the manifest or surfaced in error strings
 
 ---
@@ -112,8 +112,8 @@ Thinking blocks have their own `content_block_start` / `content_block_stop` brac
 
 - [Protocol Adapters](Protocol-Adapters)
 - [Model Capabilities](Model-Capabilities)
-- [Providers (contract)](../contracts/Providers)
-- [Capability Negotiation](../contracts/Capability-Negotiation)
+- [Providers (contract)](Providers)
+- [Capability Negotiation](Capability-Negotiation)
 
 ---
 

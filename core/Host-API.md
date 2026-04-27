@@ -91,9 +91,9 @@ Access to environment values routed through the core [env provider](Env-Provider
 | `get(name)` | Returns the value or `undefined`. |
 | `require(name)` | Returns the value or throws a load-time error if missing. |
 
-There is **no bulk-read API**. Listing all env names is not exposed. See [LLM Context Isolation](../security/LLM-Context-Isolation) and Risk F6 in the plan.
+There is **no bulk-read API**. Listing all env names is not exposed. See [LLM Context Isolation](LLM-Context-Isolation) and Risk F6 in the plan.
 
-Values resolved through EnvReader may be used inside the extension. They may **not** enter the LLM request except via a [Context Provider](../contracts/Context-Providers) that has declared the capability.
+Values resolved through EnvReader may be used inside the extension. They may **not** enter the LLM request except via a [Context Provider](Context-Providers) that has declared the capability.
 
 ---
 
@@ -120,10 +120,10 @@ An extension publishing a custom event must declare the event's schema in its co
 
 ## `audit` — AuditLogger
 
-Records a durable audit event. Audit is distinct from logs: audit is a structured record of authoritative actions (approvals, forced prompts, compaction fires, model/provider switches, extension-set reloads, trust decisions, SM transitions). See [Audit Trail](../operations/Audit-Trail).
+Records a durable audit event. Audit is distinct from logs: audit is a structured record of authoritative actions (approvals, forced prompts, compaction fires, model/provider switches, extension-set reloads, trust decisions, SM transitions). See [Audit Trail](Audit-Trail).
 
 Audit records:
-- Never contain resolved secrets (see [Secrets Hygiene](../security/Secrets-Hygiene)).
+- Never contain resolved secrets (see [Secrets Hygiene](Secrets-Hygiene)).
 - Always carry the correlation ID.
 - Are immutable after write.
 
@@ -142,7 +142,7 @@ Only certain contexts are allowed to request interactions:
 
 `grantStageTool` is **core-only**. It is auto-issued when an LLM proposal inside a driving SM stage falls outside `allowedTools`; no extension category — SM included — may invoke it through `interaction.request(...)`. See [Interaction Protocol § grantStageTool](Interaction-Protocol#grantstagetool).
 
-Hooks and Context Providers may **not** drive the Interaction Protocol — see [Hooks contract § a hook may not](../contracts/Hooks) and [Context Providers contract](../contracts/Context-Providers). An extension that calls `interaction.request(...)` when it should not fails at the contract level — the validation pipeline disallows interaction requests from categories that do not own the kind.
+Hooks and Context Providers may **not** drive the Interaction Protocol — see [Hooks contract § a hook may not](Hooks) and [Context Providers contract](Context-Providers). An extension that calls `interaction.request(...)` when it should not fails at the contract level — the validation pipeline disallows interaction requests from categories that do not own the kind.
 
 ---
 
@@ -162,7 +162,7 @@ Read/append to the session. The session's **shape** is core-owned (see [Session 
 |---|---|
 | `read()` | Read the current session view (respects scope). |
 | `append(record)` | Append a record attributed to the caller. |
-| `stateSlot(extId)` | Read/write the caller's own [state slot](../contracts/Extension-State). |
+| `stateSlot(extId)` | Read/write the caller's own [state slot](Extension-State). |
 
 An extension cannot read another extension's state slot. Cross-extension communication rides events, commands, or contracts.
 
@@ -176,7 +176,7 @@ Read-only surface for paths and IDs.
 
 | Field | Meaning |
 |---|---|
-| `projectRoot` | Always `<cwd>/.stud/` — no walk-up. See [Project Root](../runtime/Project-Root). |
+| `projectRoot` | Always `<cwd>/.stud/` — no walk-up. See [Project Root](Project-Root). |
 | `globalRoot` | `~/.stud/`. |
 | `correlationId` | Current turn's correlation ID, if inside a turn. |
 | `sessionId` | Current session ID. |
@@ -211,13 +211,13 @@ Context Providers are the primary consumers. Resources are reference-only — an
 
 ## `context` — ContextContributor
 
-Available to [Context Providers](../contracts/Context-Providers) only. The contributor hands a fragment to the core context-assembly subsystem at the declared target stage.
+Available to [Context Providers](Context-Providers) only. The contributor hands a fragment to the core context-assembly subsystem at the declared target stage.
 
 | Call | Semantics |
 |---|---|
 | `contribute(fragment)` | Submit a context fragment (prompt text, reference pointer, or system message) for this turn. |
 
-Fragments are subject to per-provider budget, capability-flag enforcement, and provenance labeling. See [Context Assembly](../context/Context-Assembly).
+Fragments are subject to per-provider budget, capability-flag enforcement, and provenance labeling. See [Context Assembly](Context-Assembly).
 
 ---
 
@@ -226,13 +226,13 @@ Fragments are subject to per-provider budget, capability-flag enforcement, and p
 - **Not a replacement for contracts.** A UI extension does not call the Host API to become a Tool. Category identity is fixed at load.
 - **Not a bulk data API.** There is no `env.listAll`, no `session.readEverything`, no `config.readAll`. Scoped access is a security property.
 - **Not a way to reach another extension.** There is no `host.callExtension(name)`. Inter-extension behavior rides core-mediated contracts (events, commands, registries).
-- **Not replaceable.** Host API is core-only per [Extensibility Boundary](../overview/Extensibility-Boundary).
+- **Not replaceable.** Host API is core-only per [Extensibility Boundary](Extensibility-Boundary).
 
 ---
 
 ## Versioning
 
-Host API is versioned alongside core. An extension declares its `requiredCoreVersion` range in its [contract](../contracts/Contract-Pattern); core refuses to load extensions that need a newer Host API than it ships. Host API deprecations follow the [Deprecation Policy](../contracts/Deprecation-Policy).
+Host API is versioned alongside core. An extension declares its `requiredCoreVersion` range in its [contract](Contract-Pattern); core refuses to load extensions that need a newer Host API than it ships. Host API deprecations follow the [Deprecation Policy](Deprecation-Policy).
 
 ---
 

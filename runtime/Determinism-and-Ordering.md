@@ -50,8 +50,8 @@ Resume starts a fresh event bus and continues from persisted session state. Relo
 
 ## Related pages
 
-- [Event and Command Ordering](../core/Event-and-Command-Ordering)
+- [Event and Command Ordering](Event-and-Command-Ordering)
 - [Extension Discovery](Extension-Discovery)
-- [Command Model](../core/Command-Model)
-- [Persistence and Recovery](../core/Persistence-and-Recovery)
-- [Compaction and Memory](../context/Compaction-and-Memory)
+- [Command Model](Command-Model)
+- [Persistence and Recovery](Persistence-and-Recovery)
+- [Compaction and Memory](Compaction-and-Memory)

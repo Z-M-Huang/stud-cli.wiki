@@ -40,7 +40,7 @@ When a State Machine is attached, the stage pipeline governs failure recovery:
 
 - A failed tool call surfaces into the stage's `Act` loop as a typed error; the stage may `Assert` a failed attempt and let `Next()` route to a repair stage or a retry.
 - A failed `COMPOSE_REQUEST` inside a stage execution fails the attempt; the stage's `retryPolicy` decides whether to retry from `Setup` or surface the failure to `Next()`.
-- An unrecoverable stage returns a terminal failure from `Exit`; `Next()` resolves per the stage's [resolution policy](../contracts/SM-Stage-Lifecycle#resolution-policy) — `skip`, `retry-later`, or `abort-workflow`.
+- An unrecoverable stage returns a terminal failure from `Exit`; `Next()` resolves per the stage's [resolution policy](SM-Stage-Lifecycle#resolution-policy) — `skip`, `retry-later`, or `abort-workflow`.
 
 Without an attached SM, core falls back to default class behavior:
 
@@ -105,7 +105,7 @@ A provider adapter may override, but core ships a default for `ProviderTransient
 
 Rationale: users ran out of patience before they ran out of retries in pre-v1 experiments — an explicit, bounded default is easier to reason about than an open-ended one. No token budget or cost cap is imposed on top of the retry schedule in v1.
 
-Bundled provider adapters may declare their own retry policy that overrides this default. See [OpenAI-Compatible](../providers/OpenAI-Compatible) and [Anthropic](../providers/Anthropic) for adapter-specific overrides.
+Bundled provider adapters may declare their own retry policy that overrides this default. See [OpenAI-Compatible](OpenAI-Compatible) and [Anthropic](Anthropic) for adapter-specific overrides.
 
 ### Other retryable classes
 
@@ -115,7 +115,7 @@ Bundled provider adapters may declare their own retry policy that overrides this
 | `ToolTransient / ExecutionTimeout`, `ResourceBusy` | Policy set by the tool's contract. Core does not impose a default here — tools know their own cost. |
 | `Session / StoreUnavailable` | Three attempts; linear backoff `2 → 4 → 6` seconds. After failure, the session errors. |
 
-The SM's stage-level `retryPolicy` (see [SM Stage Lifecycle](../contracts/SM-Stage-Lifecycle)) sits **on top** of these defaults — the SM decides whether a failed tool call re-enters `Act`, not the class-level retry. The class-level retry governs transport-level redo; the SM's retry governs workflow-level redo.
+The SM's stage-level `retryPolicy` (see [SM Stage Lifecycle](SM-Stage-Lifecycle)) sits **on top** of these defaults — the SM decides whether a failed tool call re-enters `Act`, not the class-level retry. The class-level retry governs transport-level redo; the SM's retry governs workflow-level redo.
 
 ---
 
@@ -127,7 +127,7 @@ A user may be asked to choose a recovery path:
 - "Provide a replacement input?" → `Ask`.
 - "Authenticate again?" → `Auth.DeviceCode`.
 
-Every Interaction Protocol exchange on an error path is audited — see [Audit Trail](../operations/Audit-Trail).
+Every Interaction Protocol exchange on an error path is audited — see [Audit Trail](Audit-Trail).
 
 ---
 
@@ -146,8 +146,8 @@ Tools **must not** blend errors into a success-shaped output. The LLM is cheapes
 
 - [Execution Model](Execution-Model)
 - [Message Loop](Message-Loop)
-- [State Machines](../contracts/State-Machines)
+- [State Machines](State-Machines)
 - [Persistence and Recovery](Persistence-and-Recovery)
-- [Audit Trail](../operations/Audit-Trail)
-- [Validation Pipeline](../contracts/Validation-Pipeline)
+- [Audit Trail](Audit-Trail)
+- [Validation Pipeline](Validation-Pipeline)
 - [Concurrency and Cancellation](Concurrency-and-Cancellation)

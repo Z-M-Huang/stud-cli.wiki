@@ -14,9 +14,9 @@ The core rule that keeps credentials, environment values, and `settings.json` in
 
 1. **The user types a value directly** into the input box or an approved prompt. The input is audited like any other user message.
 
-There is **no** Context Provider capability path for env surfacing. The legacy capability flags described in earlier versions of this page and the [Context Providers contract](../contracts/Context-Providers) have been removed by Q-6 resolution. Any extension that attempts to include env, settings, credential, or secret material in a context fragment receives a `Validation/ContextContainsForbiddenSource` error at assembly time.
+There is **no** Context Provider capability path for env surfacing. The legacy capability flags described in earlier versions of this page and the [Context Providers contract](Context-Providers) have been removed by Q-6 resolution. Any extension that attempts to include env, settings, credential, or secret material in a context fragment receives a `Validation/ContextContainsForbiddenSource` error at assembly time.
 
-There is **no bulk-read-env API** that would let an extension dump the environment into context. The [Env Provider](../core/Env-Provider) is name-scoped per extension.
+There is **no bulk-read-env API** that would let an extension dump the environment into context. The [Env Provider](Env-Provider) is name-scoped per extension.
 
 ---
 
@@ -87,8 +87,8 @@ The general rule: **a source-to-sink trace from `process.env` or `settings.json`
 | Context Provider fragment includes an env value | Rejected at assembly: `Validation/ContextContainsForbiddenSource`. |
 | Hook inlines `process.env.API_KEY` into a transformed request | Non-conformant; hook contract does not grant this. |
 | Tool returns `{secret: envValue}` in its output | Non-conformant; tools must not blend env reads into outputs. |
-| Session manifest stores resolved secret values | Forbidden; the manifest stores **references**, never values. See [Session Manifest](../core/Session-Manifest). |
-| A "bulk read all env" Host API call | Does not exist. The [Env Provider](../core/Env-Provider) is name-scoped per extension. |
+| Session manifest stores resolved secret values | Forbidden; the manifest stores **references**, never values. See [Session Manifest](Session-Manifest). |
+| A "bulk read all env" Host API call | Does not exist. The [Env Provider](Env-Provider) is name-scoped per extension. |
 | Logger writes the full environment to disk | Permitted only if the logger advertises un-redacted writes **and** is not the session's audit sink. |
 | Capability-flagged env surfacing on a Context Provider contract | Field does not exist. The Q-6 resolution removed any such opt-in entirely. |
 | `allowSurfacingEnv` session config | Config field does not exist. The consent path was removed with the capability enum. |
@@ -124,19 +124,19 @@ Log redaction is **not** the primary control. It is a backstop for the case wher
 
 ## What the session manifest stores
 
-The [Session Manifest](../core/Session-Manifest) **never** stores resolved secret values. It stores:
+The [Session Manifest](Session-Manifest) **never** stores resolved secret values. It stores:
 
 - The env **name** an extension declared (e.g., `ANTHROPIC_API_KEY`).
 - A reference indicating the name resolved to a value (or did not) at session start.
 - Never the bytes.
 
-This is repeated across [Secrets Hygiene](Secrets-Hygiene) and [Session Manifest](../core/Session-Manifest) because a reader arriving at either cold must not miss it.
+This is repeated across [Secrets Hygiene](Secrets-Hygiene) and [Session Manifest](Session-Manifest) because a reader arriving at either cold must not miss it.
 
 ---
 
 ## Interaction Protocol and secrets
 
-The user may paste a secret into an [Interaction Protocol](../core/Interaction-Protocol) answer (e.g., to answer an `Ask` request). That is Path A (user input). The answer:
+The user may paste a secret into an [Interaction Protocol](Interaction-Protocol) answer (e.g., to answer an `Ask` request). That is Path A (user input). The answer:
 
 - Does enter the LLM request if the SM / hook that received the answer uses it.
 - Is **not** inlined into the audit trail by default; the audit record references the request and the user's decision, not the answer content.
@@ -153,13 +153,13 @@ MCP resource content flows via MCP trust (Q-10). It is not exempt from the hard 
 
 ## Related pages
 
-- [Env Provider](../core/Env-Provider)
+- [Env Provider](Env-Provider)
 - [Secrets Hygiene](Secrets-Hygiene)
-- [Session Manifest](../core/Session-Manifest)
-- [Context Providers (contract)](../contracts/Context-Providers)
-- [Context Providers (concept)](../context/Context-Providers)
-- [Prompt Registry](../core/Prompt-Registry)
-- [Audit Trail](../operations/Audit-Trail)
+- [Session Manifest](Session-Manifest)
+- [Context Providers (contract)](Context-Providers)
+- [Context Providers (concept)](Context-Providers-Overview)
+- [Prompt Registry](Prompt-Registry)
+- [Audit Trail](Audit-Trail)
 - [Trust Model](Trust-Model)
 
 ---

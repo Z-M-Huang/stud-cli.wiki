@@ -41,13 +41,13 @@ flowchart LR
 | Layer | Location | Typical use |
 |---|---|---|
 | Global | `~/.stud/<category>/<name>/` | User-level tools, personal hooks, shared across every project on the machine. |
-| Project | `<cwd>/.stud/<category>/<name>/` | Project-specific extensions checked in alongside the repo. Subject to [Project Trust](../security/Project-Trust). |
+| Project | `<cwd>/.stud/<category>/<name>/` | Project-specific extensions checked in alongside the repo. Subject to [Project Trust](Project-Trust). |
 
 There is no bundled-layer install path — bundled is immutable at runtime.
 
 ### Required folder contents
 
-The wiki does not prescribe on-disk shape. What the discovery pipeline needs is covered in [Extension Discovery § Convention over configuration](Extension-Discovery#convention-over-configuration). The extension's own [contract](../contracts/Contract-Pattern) specifies what its folder must provide.
+The wiki does not prescribe on-disk shape. What the discovery pipeline needs is covered in [Extension Discovery § Convention over configuration](Extension-Discovery#convention-over-configuration). The extension's own [contract](Contract-Pattern) specifies what its folder must provide.
 
 ### Activation
 
@@ -71,9 +71,9 @@ flowchart LR
 
 | Concern | Handling |
 |---|---|
-| In-flight state | The extension's [state slot](../contracts/Extension-State) rides across update if the `slotVersion` is compatible. Drift handling is defined at slot delivery time. |
-| Contract version | If the update advances `contractVersion` beyond core's supported range, the [Validation Pipeline](../contracts/Validation-Pipeline) emits `ContractVersionMismatch`. Severity is per-category. |
-| Integrity | If checksums / signatures / pins are enabled, see [Extension Integrity](../security/Extension-Integrity). A replaced folder fails checksum unless re-accepted. |
+| In-flight state | The extension's [state slot](Extension-State) rides across update if the `slotVersion` is compatible. Drift handling is defined at slot delivery time. |
+| Contract version | If the update advances `contractVersion` beyond core's supported range, the [Validation Pipeline](Validation-Pipeline) emits `ContractVersionMismatch`. Severity is per-category. |
+| Integrity | If checksums / signatures / pins are enabled, see [Extension Integrity](Extension-Integrity). A replaced folder fails checksum unless re-accepted. |
 | Ordering manifest | Hooks whose order was rewritten by a manifest keep their declared position; an update does not silently re-order. |
 
 Core does not auto-update. The user is the one who replaces the folder.
@@ -95,7 +95,7 @@ flowchart LR
 | Concern | Handling |
 |---|---|
 | Session in progress | The running session keeps the loaded extension for the remainder of the session. Removal takes effect at next discovery. |
-| State slot payload | The [Session Store](../contracts/Session-Store) keeps the payload until it is GC'd per the store's retention policy; see [Persistence and Recovery](../core/Persistence-and-Recovery). Uninstalling does not erase the stored payload. |
+| State slot payload | The [Session Store](Session-Store) keeps the payload until it is GC'd per the store's retention policy; see [Persistence and Recovery](Persistence-and-Recovery). Uninstalling does not erase the stored payload. |
 | Pins / integrity entries | A stale pin or checksum entry emits a `PinDangling` / `ChecksumDangling` diagnostic on the next session start. The user may clear them. |
 | Cross-references | Hooks that referenced the uninstalled extension's slot by name emit `SlotMissing`. |
 
@@ -121,9 +121,9 @@ Prefer `disable` when you want to temporarily remove an extension from the activ
 | Scenario | Prompt? |
 |---|---|
 | Drop into `~/.stud/` (global) | No. Global scope is trusted on install-time acceptance; see [Configuration Scopes § The three layers](Configuration-Scopes#the-three-layers). |
-| Drop into `<cwd>/.stud/` for the first time in that project | Yes — [Project Trust](../security/Project-Trust) prompt on next session start. |
-| Drop into an already-trusted `<cwd>/.stud/` | No. The trust decision covered the project's `.stud/` surface as a whole. See [Project Trust § Re-prompt triggers](../security/Project-Trust#re-prompt-triggers). |
-| Drop an executable-launching MCP server into `<cwd>/.stud/mcp.json` of a trusted project | Yes — re-prompts. See [MCP Trust](../security/MCP-Trust). |
+| Drop into `<cwd>/.stud/` for the first time in that project | Yes — [Project Trust](Project-Trust) prompt on next session start. |
+| Drop into an already-trusted `<cwd>/.stud/` | No. The trust decision covered the project's `.stud/` surface as a whole. See [Project Trust § Re-prompt triggers](Project-Trust#re-prompt-triggers). |
+| Drop an executable-launching MCP server into `<cwd>/.stud/mcp.json` of a trusted project | Yes — re-prompts. See [MCP Trust](MCP-Trust). |
 
 ---
 
@@ -135,7 +135,7 @@ Manual install produces no audit event of its own — the file system records it
 - `ExtensionRemoved` — on the first session after the folder is deleted.
 - `IntegrityChecksumMismatch`, `ContractVersionMismatch`, `PinDangling` — as applicable.
 
-See [Audit Trail](../operations/Audit-Trail) and [Extension Discovery § Discovery diagnostics](Extension-Discovery#discovery-diagnostics).
+See [Audit Trail](Audit-Trail) and [Extension Discovery § Discovery diagnostics](Extension-Discovery#discovery-diagnostics).
 
 ---
 
@@ -149,7 +149,7 @@ A future release may support `stud-cli install <package>` against a package regi
 - The registry URL becomes configuration; shadowing by a project-scope config is a supply-chain concern.
 - Integrity controls (checksums, signatures) become load-bearing rather than opt-in.
 
-No implementation shape is specified here. See [Extension Integrity](../security/Extension-Integrity) for the controls that will carry the weight.
+No implementation shape is specified here. See [Extension Integrity](Extension-Integrity) for the controls that will carry the weight.
 
 ### Shareable setup descriptor
 
@@ -157,8 +157,8 @@ A future release may support a shareable JSON descriptor that lists a set of ext
 
 When descriptor-based install ships, it must:
 
-- Run the same [Project Trust](../security/Project-Trust) prompt on the set, not per-extension.
-- Respect [Extension Integrity](../security/Extension-Integrity) for every listed extension.
+- Run the same [Project Trust](Project-Trust) prompt on the set, not per-extension.
+- Respect [Extension Integrity](Extension-Integrity) for every listed extension.
 - Refuse to pull any extension that does not pass pin / signature checks when those controls are enabled.
 
 Until those gates exist, setup descriptors are out of v1 scope.
@@ -170,7 +170,7 @@ Until those gates exist, setup descriptors are out of v1 scope.
 - [Configuration Scopes](Configuration-Scopes) — layers and merge rules.
 - [Extension Discovery](Extension-Discovery) — how installed folders become active.
 - [Extension Reloading](Extension-Reloading) — what changes mid-session vs next-session.
-- [Extension Integrity](../security/Extension-Integrity) — checksums, signatures, pins.
-- [Project Trust](../security/Project-Trust) — first-entry prompt for a new project.
-- [MCP Trust](../security/MCP-Trust) — MCP executable-launch trust.
-- [Validation Pipeline](../contracts/Validation-Pipeline) — what fails when a folder is bad.
+- [Extension Integrity](Extension-Integrity) — checksums, signatures, pins.
+- [Project Trust](Project-Trust) — first-entry prompt for a new project.
+- [MCP Trust](MCP-Trust) — MCP executable-launch trust.
+- [Validation Pipeline](Validation-Pipeline) — what fails when a folder is bad.

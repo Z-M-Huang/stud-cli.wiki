@@ -1,6 +1,6 @@
 # Observer hook (reference)
 
-A minimal reference observer. Demonstrates the canonical shape of an `observer` hook that records tool-call activity without affecting the turn. **Reference only** — normative shape and rules live in [Hooks (contract)](../../contracts/Hooks).
+A minimal reference observer. Demonstrates the canonical shape of an `observer` hook that records tool-call activity without affecting the turn. **Reference only** — normative shape and rules live in [Hooks (contract)](Hooks).
 
 ---
 
@@ -18,11 +18,11 @@ This example counts tool invocations per tool name across the session. The count
 |---|---|
 | Kind | `Hook`. |
 | `subKind` | `observer`. |
-| Attachment | [`TOOL_CALL/post`](../../core/Hook-Taxonomy#canonical-hook-points). |
+| Attachment | [`TOOL_CALL/post`](Hook-Taxonomy#canonical-hook-points). |
 | Firing | `sync` or `async`. This example declares `async` because the counter write is I/O-bound and the turn should not wait for it. |
-| `asyncTimeoutMs` | `1000`. Required for async observers per [Hooks § Firing mode](../../contracts/Hooks#firing-mode). |
-| Validation severity | **Optional** by default per [Hooks § Validation severity](../../contracts/Hooks#validation-severity). |
-| State slot | Used for per-tool counters. See [Extension State](../../contracts/Extension-State). |
+| `asyncTimeoutMs` | `1000`. Required for async observers per [Hooks § Firing mode](Hooks#firing-mode). |
+| Validation severity | **Optional** by default per [Hooks § Validation severity](Hooks#validation-severity). |
+| State slot | Used for per-tool counters. See [Extension State](Extension-State). |
 
 ---
 
@@ -41,9 +41,9 @@ flowchart LR
 Observer rules visible in the flow:
 
 1. **Async dispatch does not gate the turn.** The turn stage continues immediately. If the counter write is slow, the session is not slowed.
-2. **The counter lives in this observer's own state slot.** An observer may not read or write another extension's slot per [Hooks § Interaction with core](../../contracts/Hooks#interaction-with-core).
+2. **The counter lives in this observer's own state slot.** An observer may not read or write another extension's slot per [Hooks § Interaction with core](Hooks#interaction-with-core).
 3. **Failures do not affect the turn.** A write error emits a `HookAsyncFailed` audit record but the turn is already past.
-4. **Timeout is enforced by core.** If the counter write takes longer than `asyncTimeoutMs`, core cancels the task and audits `HookAsyncTimedOut`. See [Hooks § Firing mode — Cancellation](../../contracts/Hooks#firing-mode).
+4. **Timeout is enforced by core.** If the counter write takes longer than `asyncTimeoutMs`, core cancels the task and audits `HookAsyncTimedOut`. See [Hooks § Firing mode — Cancellation](Hooks#firing-mode).
 
 ---
 
@@ -60,7 +60,7 @@ Observer rules visible in the flow:
 ## What this observer does not do
 
 - **It does not decide anything.** A result arrives, the observer records, the turn proceeds. That is the entire role. A hook that tries to "observe and then block on certain conditions" is two hooks: an observer plus a guard.
-- **It does not read env.** Observers participate in [LLM Context Isolation](../../security/LLM-Context-Isolation) the same way transforms do — they cannot splice env into LLM-visible payload. This observer doesn't touch LLM payload at all.
+- **It does not read env.** Observers participate in [LLM Context Isolation](LLM-Context-Isolation) the same way transforms do — they cannot splice env into LLM-visible payload. This observer doesn't touch LLM payload at all.
 - **It does not call tools.** Only the message loop calls tools.
 - **It does not drive the Interaction Protocol.** An observer that wanted to ask the user something is the wrong pattern — use a tool that prompts, or an SM stage.
 
@@ -77,8 +77,8 @@ Async observers carry the **same** capability set as sync observers. Non-blockin
 Do not use an observer for:
 
 - Anything that affects the turn — use a transform (reshape) or a guard (block).
-- Durable analytics that must never be dropped — write a [Logger](../../contracts/Loggers) sink instead; loggers have bounded queues and drop policy, but they also carry audit records which are never dropped.
-- Long-running background processing — that is a [Command](../../core/Command-Model) or a separate process, not a hook.
+- Durable analytics that must never be dropped — write a [Logger](Loggers) sink instead; loggers have bounded queues and drop policy, but they also carry audit records which are never dropped.
+- Long-running background processing — that is a [Command](Command-Model) or a separate process, not a hook.
 
 ---
 
@@ -99,9 +99,9 @@ Choose `sync` when the observer is cheap and deterministic ordering matters; cho
 
 ## Related pages
 
-- [Hooks (contract)](../../contracts/Hooks)
-- [Hook Taxonomy § Canonical hook points](../../core/Hook-Taxonomy#canonical-hook-points)
+- [Hooks (contract)](Hooks)
+- [Hook Taxonomy § Canonical hook points](Hook-Taxonomy#canonical-hook-points)
 - [Guard hook (reference)](Guard-Example)
 - [Transform hook (reference)](Transform-Example)
-- [Extension State](../../contracts/Extension-State)
-- [Loggers (contract)](../../contracts/Loggers)
+- [Extension State](Extension-State)
+- [Loggers (contract)](Loggers)

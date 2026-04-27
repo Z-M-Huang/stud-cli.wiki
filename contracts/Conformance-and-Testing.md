@@ -18,7 +18,7 @@ A conforming extension:
 - Accepts its declared `configSchema` and rejects config that violates it.
 - Implements the lifecycle entry points it advertises; omitted entries default to no-op (but `dispose` is always idempotent).
 - Persists only declared state in its state slot, and declares no state slot if it holds none.
-- Uses only the [Host API](../core/Host-API) for interaction with core.
+- Uses only the [Host API](Host-API) for interaction with core.
 - Audits the actions its contract requires (guard-hook denies, SM decisions, provider auth exchanges, commands that mutate session state).
 - Respects the category's cardinality rules and reload behavior.
 - Conforms to its category's security notes.
@@ -83,7 +83,7 @@ Assert, per the category's security notes:
 
 - Secrets are never persisted in a state slot.
 - Secret-shaped fields never appear in emitted events.
-- Declared behavior matches actual behavior: a tool declared `read` must not write; a Context Provider must not call `host.env.get(name)` (the API is not present in its Host API surface — see [Env Provider § Per-category Host-API scoping](../core/Env-Provider#per-category-host-api-scoping-the-actual-ban)).
+- Declared behavior matches actual behavior: a tool declared `read` must not write; a Context Provider must not call `host.env.get(name)` (the API is not present in its Host API surface — see [Env Provider § Per-category Host-API scoping](Env-Provider#per-category-host-api-scoping-the-actual-ban)).
 - Audit records fire where the contract requires.
 
 ---
@@ -121,7 +121,7 @@ Extensions that advertise a deterministic profile must be replay-safe:
 - Given the same session history and the same config, the same inputs produce the same outputs.
 - Wall-clock, randomness, and environment reads outside the declared env references are not allowed.
 
-Non-deterministic surfaces (compaction, LLM sampling, retries) are a core concern — see [Determinism and Ordering](../runtime/Determinism-and-Ordering). An extension that claims determinism but depends on a non-deterministic surface upstream is non-conformant.
+Non-deterministic surfaces (compaction, LLM sampling, retries) are a core concern — see [Determinism and Ordering](Determinism-and-Ordering). An extension that claims determinism but depends on a non-deterministic surface upstream is non-conformant.
 
 ---
 
@@ -181,8 +181,8 @@ This is the `idempotent-dispose` check. It applies to every extension category, 
 
 - [Contract Pattern](Contract-Pattern)
 - [Validation Pipeline](Validation-Pipeline)
-- [Extension Lifecycle](../core/Extension-Lifecycle)
+- [Extension Lifecycle](Extension-Lifecycle)
 - [Extension State](Extension-State)
 - [Deprecation Policy](Deprecation-Policy)
-- [Host API](../core/Host-API)
-- [Determinism and Ordering](../runtime/Determinism-and-Ordering)
+- [Host API](Host-API)
+- [Determinism and Ordering](Determinism-and-Ordering)

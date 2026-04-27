@@ -33,7 +33,7 @@ Reload is not a session restart. Session state (conversation history, state slot
 
 ## What reload does **not** do
 
-- **Does not re-prompt for project trust unless the project changed materially.** A trusted project remains trusted across reloads. See [Project Trust](../security/Project-Trust).
+- **Does not re-prompt for project trust unless the project changed materially.** A trusted project remains trusted across reloads. See [Project Trust](Project-Trust).
 - **Does not re-run compaction or rewrite session history.**
 - **Does not break correlation IDs of ongoing operations.**
 
@@ -89,19 +89,19 @@ The user must close and re-open the session with the new store config. Pre-exist
 
 ## Manifest revisions
 
-Every reload appends a **revision** to the [Session Manifest](../core/Session-Manifest):
+Every reload appends a **revision** to the [Session Manifest](Session-Manifest):
 
 - Previous revision is preserved for history.
 - New revision records the active extension set, origin layers, and timestamp.
 - Correlation ID for the reload ties all diagnostic / lifecycle events to the revision.
 
-Subscribers that need revision-aware behavior (e.g., a UI that highlights newly active extensions) subscribe to `ManifestRevised` on the event bus. See [Event Bus](../core/Event-Bus).
+Subscribers that need revision-aware behavior (e.g., a UI that highlights newly active extensions) subscribe to `ManifestRevised` on the event bus. See [Event Bus](Event-Bus).
 
 ---
 
 ## Validation on reload
 
-Reload runs the full [Validation Pipeline](../contracts/Validation-Pipeline). The same severity rules apply:
+Reload runs the full [Validation Pipeline](Validation-Pipeline). The same severity rules apply:
 
 - Critical-category validation failures → reload aborts; previous active set remains.
 - Warn-and-skip failures → affected extensions skip; other changes apply.
@@ -119,7 +119,7 @@ When reload removes an extension:
 2. State slot preserved in the manifest for the removed extension (in case it returns on a subsequent reload).
 3. References to the extension in dependent extensions are unresolved — diagnostics emit for each dangling reference.
 
-Extensions explicitly unloaded (via a `/reload --drop NAME` form) have their state slots dropped per the extension's `slotLifetime`. See [Extension State](../contracts/Extension-State).
+Extensions explicitly unloaded (via a `/reload --drop NAME` form) have their state slots dropped per the extension's `slotLifetime`. See [Extension State](Extension-State).
 
 ---
 
@@ -132,7 +132,7 @@ New extensions in the reloaded set go through the full lifecycle:
 3. First `HealthReady` event.
 4. Ready to route.
 
-Dependent extensions (those with `dependsOn` or `optionalCapabilities` pointing at the new one) re-evaluate their capabilities. Capability changes may trigger [Capability Negotiation](../contracts/Capability-Negotiation) re-negotiation.
+Dependent extensions (those with `dependsOn` or `optionalCapabilities` pointing at the new one) re-evaluate their capabilities. Capability changes may trigger [Capability Negotiation](Capability-Negotiation) re-negotiation.
 
 ---
 
@@ -159,7 +159,7 @@ Prints:
 - Diagnostics (severity-sorted).
 - New session-internal `revisionId`.
 
-Scripted reloads go through the same path — `/reload` is UI-agnostic per the [Commands](../contracts/Commands) contract.
+Scripted reloads go through the same path — `/reload` is UI-agnostic per the [Commands](Commands) contract.
 
 ---
 
@@ -170,9 +170,9 @@ Scripted reloads go through the same path — `/reload` is UI-agnostic per the [
 | Session lifecycle | Same session, new revision. | New session instance loaded from store. |
 | Event bus | Continues. | Fresh. |
 | In-flight turn | Held / completed first. | N/A (no session was live). |
-| Trust prompt | Only if project changed materially. | Per [Project Trust](../security/Project-Trust). |
+| Trust prompt | Only if project changed materially. | Per [Project Trust](Project-Trust). |
 
-See [Session Lifecycle](../core/Session-Lifecycle), [Persistence and Recovery](../core/Persistence-and-Recovery).
+See [Session Lifecycle](Session-Lifecycle), [Persistence and Recovery](Persistence-and-Recovery).
 
 ---
 
@@ -180,11 +180,11 @@ See [Session Lifecycle](../core/Session-Lifecycle), [Persistence and Recovery](.
 
 - [Extension Discovery](Extension-Discovery)
 - [Configuration Scopes](Configuration-Scopes)
-- [Extension Lifecycle](../core/Extension-Lifecycle)
-- [Session Manifest](../core/Session-Manifest)
-- [Event Bus](../core/Event-Bus)
-- [Validation Pipeline](../contracts/Validation-Pipeline)
-- [Dependency Resolution](../contracts/Dependency-Resolution)
-- [Capability Negotiation](../contracts/Capability-Negotiation)
-- [Extension State](../contracts/Extension-State)
-- [Audit Trail](../operations/Audit-Trail)
+- [Extension Lifecycle](Extension-Lifecycle)
+- [Session Manifest](Session-Manifest)
+- [Event Bus](Event-Bus)
+- [Validation Pipeline](Validation-Pipeline)
+- [Dependency Resolution](Dependency-Resolution)
+- [Capability Negotiation](Capability-Negotiation)
+- [Extension State](Extension-State)
+- [Audit Trail](Audit-Trail)

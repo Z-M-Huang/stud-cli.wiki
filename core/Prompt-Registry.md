@@ -59,7 +59,7 @@ flowchart LR
 ```
 
 - **Bundled.** Ship with the package. Available to every session.
-- **MCP.** The core MCP client registers every prompt exposed by a trusted MCP server. See [MCP](../integrations/MCP).
+- **MCP.** The core MCP client registers every prompt exposed by a trusted MCP server. See [MCP](MCP).
 - **Context Providers.** A Context Provider may register prompts for other Commands / Providers to compose. Useful for project-defined templates.
 
 ---
@@ -86,13 +86,13 @@ Prompt IDs are **namespaced by source**:
 | MCP | `mcp:<serverId>:<name>` |
 | Context Provider | `cp:<extId>:<name>` |
 
-A rename of a prompt is a breaking change for its source and follows [Deprecation Policy](../contracts/Deprecation-Policy). Scope layering at the config level can disable a bundled prompt but not rename it.
+A rename of a prompt is a breaking change for its source and follows [Deprecation Policy](Deprecation-Policy). Scope layering at the config level can disable a bundled prompt but not rename it.
 
 ---
 
 ## No env-surfacing capability
 
-The registry **does not** distinguish prompts that surface env or settings values — there is no such capability flag. Per [LLM Context Isolation](../security/LLM-Context-Isolation), env / `settings.json` / credentials / secrets cannot enter the LLM request via any prompt; the only sanctioned path is the user typing the value into the input. A prompt whose rendered output would contain forbidden material is rejected at assembly with `Validation/ContextContainsForbiddenSource`, the same way a Context Provider fragment would be.
+The registry **does not** distinguish prompts that surface env or settings values — there is no such capability flag. Per [LLM Context Isolation](LLM-Context-Isolation), env / `settings.json` / credentials / secrets cannot enter the LLM request via any prompt; the only sanctioned path is the user typing the value into the input. A prompt whose rendered output would contain forbidden material is rejected at assembly with `Validation/ContextContainsForbiddenSource`, the same way a Context Provider fragment would be.
 
 ---
 
@@ -117,22 +117,22 @@ Every render is audited:
 - `PromptRendered` audit record with `{ promptId, extId, argsReferences }`.
 - The rendered **content** is never audit-inlined; only references / arguments are.
 
-See [Audit Trail](../operations/Audit-Trail).
+See [Audit Trail](Audit-Trail).
 
 ---
 
 ## Lifecycle and reload
 
-A reload that removes a prompt (MCP server disappeared; Context Provider unloaded) produces a `PromptRegistryRevised` event and may make a previously-callable command fail — the command emits a `PromptMissing` typed error. See [Extension Reloading](../runtime/Extension-Reloading).
+A reload that removes a prompt (MCP server disappeared; Context Provider unloaded) produces a `PromptRegistryRevised` event and may make a previously-callable command fail — the command emits a `PromptMissing` typed error. See [Extension Reloading](Extension-Reloading).
 
-A reload that introduces a conflicting prompt ID is rejected at registry registration time (two sources claiming the same ID). Registration runs after the [Validation Pipeline](../contracts/Validation-Pipeline) accepts the extension and before it is announced as active. See [Extension Lifecycle](Extension-Lifecycle).
+A reload that introduces a conflicting prompt ID is rejected at registry registration time (two sources claiming the same ID). Registration runs after the [Validation Pipeline](Validation-Pipeline) accepts the extension and before it is announced as active. See [Extension Lifecycle](Extension-Lifecycle).
 
 ---
 
 ## Security notes
 
 - **Prompts are data, not code.** Registered prompts render deterministically and cannot execute arbitrary work.
-- **MCP-provided prompts are untrusted input.** Treat them the same as any MCP surface — gated by [Project Trust](../security/Project-Trust) for project-scope MCP servers and once-at-setup trust for global.
+- **MCP-provided prompts are untrusted input.** Treat them the same as any MCP surface — gated by [Project Trust](Project-Trust) for project-scope MCP servers and once-at-setup trust for global.
 - **Context Provider prompts inherit the env hard ban.** A Context Provider does not have `host.env.get()` access, so it cannot register a prompt whose rendered output contains env material — the failure mode is structurally impossible.
 
 ---
@@ -140,10 +140,10 @@ A reload that introduces a conflicting prompt ID is rejected at registry registr
 ## Related pages
 
 - [Host API](Host-API)
-- [Commands](../contracts/Commands)
-- [Context Providers (contract)](../contracts/Context-Providers)
-- [Context Providers (concept)](../context/Context-Providers)
-- [MCP](../integrations/MCP)
+- [Commands](Commands)
+- [Context Providers (contract)](Context-Providers)
+- [Context Providers (concept)](Context-Providers-Overview)
+- [MCP](MCP)
 - [Resource Registry](Resource-Registry)
-- [LLM Context Isolation](../security/LLM-Context-Isolation)
-- [Audit Trail](../operations/Audit-Trail)
+- [LLM Context Isolation](LLM-Context-Isolation)
+- [Audit Trail](Audit-Trail)

@@ -83,7 +83,7 @@ classDiagram
 
 | Field | Type | Required | Default | Notes |
 |---|---|---|---|---|
-| `path` | string | Yes | — | Absolute, canonicalized (symlinks resolved). See [Project Root § canonicalization](../runtime/Project-Root). |
+| `path` | string | Yes | — | Absolute, canonicalized (symlinks resolved). See [Project Root § canonicalization](Project-Root). |
 | `decision` | `"trusted" \| "declined"` | Yes | — | Trust-once decisions are **not** recorded. |
 | `grantedAt` | ISO 8601 timestamp string | Yes | — | Time of the decision. |
 | `schemaVersion` | int | Yes | `1` | Allows a future core version to invalidate older entries; see [Re-prompt triggers](#re-prompt-triggers). |
@@ -117,13 +117,13 @@ Granting trust for a project path covers:
 - Every extension discovered under `<cwd>/.stud/`.
 - MCP servers declared in `<cwd>/.stud/mcp.json` (see [MCP Trust](MCP-Trust)).
 - The project's ordering-manifest rewrites for ordered extension categories.
-- Override of bundled or global extensions by name (tool shadowing; see [Configuration Scopes](../runtime/Configuration-Scopes)).
+- Override of bundled or global extensions by name (tool shadowing; see [Configuration Scopes](Configuration-Scopes)).
 
 Trust **does not** cover:
 
 - Automatic re-trust when `.stud/` contents change materially. See Re-prompt triggers.
 - Network operations — those remain gated by [Security Modes](Security-Modes) for tool calls.
-- Secrets read access — that stays name-scoped per extension via the [Env Provider](../core/Env-Provider).
+- Secrets read access — that stays name-scoped per extension via the [Env Provider](Env-Provider).
 
 ---
 
@@ -144,13 +144,13 @@ Re-prompt shows the reason for the re-prompt and a diff of the relevant change; 
 
 ## Project root is `<cwd>/.stud/` only
 
-There is **no walk-up**. Starting a session in `project/subdir/` does **not** discover `project/.stud/`. This is load-bearing for trust: a developer working in one repo cannot inadvertently load code from a parent that happens to contain `.stud/`. See [Project Root](../runtime/Project-Root).
+There is **no walk-up**. Starting a session in `project/subdir/` does **not** discover `project/.stud/`. This is load-bearing for trust: a developer working in one repo cannot inadvertently load code from a parent that happens to contain `.stud/`. See [Project Root](Project-Root).
 
 ---
 
 ## Shadowing and trust
 
-Flat tool names allow a project-scope tool to shadow a bundled or global one. That is a deliberate tradeoff documented in [Tools](../contracts/Tools). The primary guard is **this page**: trusting the project is consent to that shadowing. `/tools` reveals origin so the user can audit.
+Flat tool names allow a project-scope tool to shadow a bundled or global one. That is a deliberate tradeoff documented in [Tools](Tools). The primary guard is **this page**: trusting the project is consent to that shadowing. `/tools` reveals origin so the user can audit.
 
 ---
 
@@ -165,7 +165,7 @@ Trust is the main consent surface because v1 does not sandbox extensions. See [E
 - [Trust Model](Trust-Model)
 - [Extension Isolation](Extension-Isolation)
 - [MCP Trust](MCP-Trust)
-- [Configuration Scopes](../runtime/Configuration-Scopes)
-- [Project Root](../runtime/Project-Root)
-- [Tools (contract)](../contracts/Tools)
-- [Audit Trail](../operations/Audit-Trail)
+- [Configuration Scopes](Configuration-Scopes)
+- [Project Root](Project-Root)
+- [Tools (contract)](Tools)
+- [Audit Trail](Audit-Trail)

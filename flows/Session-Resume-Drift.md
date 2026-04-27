@@ -84,9 +84,9 @@ The goal of `--continue` is continuity first. A session with missing optional ex
 ## Related pages
 
 - [Session Resume](Session-Resume)
-- [Session Manifest](../core/Session-Manifest)
-- [Persistence and Recovery](../core/Persistence-and-Recovery)
-- [Session Lifecycle](../core/Session-Lifecycle)
+- [Session Manifest](Session-Manifest)
+- [Persistence and Recovery](Persistence-and-Recovery)
+- [Session Lifecycle](Session-Lifecycle)
 
 ---
 

@@ -5,7 +5,7 @@ The first time a user invokes stud-cli on a fresh machine, they have no global s
 Covers two orthogonal first-run checks:
 
 1. **Provider setup** — global scope has no provider; core cannot compose a request. The bundled TUI walks the user through adding one.
-2. **Project trust** — the user launched inside a directory with `<cwd>/.stud/` and the path is not on the global trust list. Core runs the standard [Project Trust](../security/Project-Trust) prompt.
+2. **Project trust** — the user launched inside a directory with `<cwd>/.stud/` and the path is not on the global trust list. Core runs the standard [Project Trust](Project-Trust) prompt.
 
 Both checks run every startup; the first-run case is when both fire on the same invocation. Subsequent runs usually pass both checks silently.
 
@@ -16,7 +16,7 @@ Both checks run every startup; the first-run case is when both fire on the same 
 - Fresh machine. `~/.stud/` either does not exist or contains no provider config.
 - User invokes `stud-cli` in some working directory.
 - The machine has network access.
-- Core ships with the bundled TUI as the default interactor and a bundled set of Provider extensions (see [Providers contract](../contracts/Providers)).
+- Core ships with the bundled TUI as the default interactor and a bundled set of Provider extensions (see [Providers contract](Providers)).
 
 ---
 
@@ -93,22 +93,22 @@ The TUI lists every provider extension loaded from bundled + global scope. In a 
 
 ### Choosing an auth path
 
-A Provider's config-schema (`api_key` behavior) and `init` code together determine which auth paths make sense for it — see [Providers § Configuration schema](../contracts/Providers#configuration-schema) and [Providers § Lifecycle](../contracts/Providers#lifecycle). The TUI offers only the paths the chosen provider supports; core does not invent an auth path the provider does not handle.
+A Provider's config-schema (`api_key` behavior) and `init` code together determine which auth paths make sense for it — see [Providers § Configuration schema](Providers#configuration-schema) and [Providers § Lifecycle](Providers#lifecycle). The TUI offers only the paths the chosen provider supports; core does not invent an auth path the provider does not handle.
 
 The paths bundled providers use:
 
 | Path | What the TUI collects | What is written to global settings |
 |---|---|---|
-| Env-backed `api_key` | The name of an environment variable the user will export (e.g., `OPENAI_API_KEY`). | An **env reference** — the variable name — resolved at request time via the [Env Provider](../core/Env-Provider). **No literal secret is ever written to settings.** |
-| Literal `api_key` | The key value. | Warned against. Core writes a literal only if the user insists; the warning cites [Secrets Hygiene](../security/Secrets-Hygiene) and recommends the env-backed path. |
-| `Auth.DeviceCode` | Nothing to type; the provider renders a code + URL through the [Interaction Protocol](../core/Interaction-Protocol#request-kinds). | A token **reference** — resolved through the env provider or a provider-owned state slot. Never the literal token. |
+| Env-backed `api_key` | The name of an environment variable the user will export (e.g., `OPENAI_API_KEY`). | An **env reference** — the variable name — resolved at request time via the [Env Provider](Env-Provider). **No literal secret is ever written to settings.** |
+| Literal `api_key` | The key value. | Warned against. Core writes a literal only if the user insists; the warning cites [Secrets Hygiene](Secrets-Hygiene) and recommends the env-backed path. |
+| `Auth.DeviceCode` | Nothing to type; the provider renders a code + URL through the [Interaction Protocol](Interaction-Protocol#request-kinds). | A token **reference** — resolved through the env provider or a provider-owned state slot. Never the literal token. |
 | `Auth.Password` | Password via secure input; the value never echoes and is never logged. | A token **reference**, same rule. |
 
-The driving rule: **the global `settings.json` never stores a resolved secret.** Only references. Same rule the [session manifest](../core/Session-Manifest) follows; see [Secrets Hygiene](../security/Secrets-Hygiene).
+The driving rule: **the global `settings.json` never stores a resolved secret.** Only references. Same rule the [session manifest](Session-Manifest) follows; see [Secrets Hygiene](Secrets-Hygiene).
 
 ### Provider `init`
 
-Providers that need interactive auth drive the [Interaction Protocol](../core/Interaction-Protocol) from their `init` hook — see [Providers § Lifecycle](../contracts/Providers#lifecycle). The TUI answers those requests as the active interactor. A provider that cannot complete `init` (bad key, network failure, backend down) raises a validation diagnostic; the TUI shows it and offers the user a chance to retry or pick a different provider.
+Providers that need interactive auth drive the [Interaction Protocol](Interaction-Protocol) from their `init` hook — see [Providers § Lifecycle](Providers#lifecycle). The TUI answers those requests as the active interactor. A provider that cannot complete `init` (bad key, network failure, backend down) raises a validation diagnostic; the TUI shows it and offers the user a chance to retry or pick a different provider.
 
 ---
 
@@ -116,7 +116,7 @@ Providers that need interactive auth drive the [Interaction Protocol](../core/In
 
 Independent of provider setup. Runs whenever `<cwd>/.stud/` exists and the path is not on the user-global trust list.
 
-The prompt, the decision options, what is shown, and the re-prompt triggers are all **normative on the [Project Trust](../security/Project-Trust) page**. This flow does not restate them; the canonical sequence is [Project First-Run Trust](Project-First-Run-Trust).
+The prompt, the decision options, what is shown, and the re-prompt triggers are all **normative on the [Project Trust](Project-Trust) page**. This flow does not restate them; the canonical sequence is [Project First-Run Trust](Project-First-Run-Trust).
 
 What matters here is the rule a first-run flow must honour:
 
@@ -147,7 +147,7 @@ Provider setup emits:
 
 Project trust emits the records documented in [Project First-Run Trust § Audit](Project-First-Run-Trust#audit).
 
-No audit record contains a resolved secret; see [Audit Trail](../operations/Audit-Trail) and [Secrets Hygiene](../security/Secrets-Hygiene).
+No audit record contains a resolved secret; see [Audit Trail](Audit-Trail) and [Secrets Hygiene](Secrets-Hygiene).
 
 ---
 
@@ -158,17 +158,17 @@ On the next invocation:
 - If the user stays in the same directory, neither prompt fires — the provider is configured and the project is on the trust list.
 - If the user cd's into another fresh project, only the Project-Trust prompt fires.
 - If the user deletes `~/.stud/` or the provider stanza, the provider-setup prompt fires again.
-- Clearing the trust list re-arms the Project-Trust prompt for every project; see [Project Trust § Re-prompt triggers](../security/Project-Trust#re-prompt-triggers).
+- Clearing the trust list re-arms the Project-Trust prompt for every project; see [Project Trust § Re-prompt triggers](Project-Trust#re-prompt-triggers).
 
 ---
 
 ## Related pages
 
-- [Project Trust](../security/Project-Trust)
+- [Project Trust](Project-Trust)
 - [Project First-Run Trust flow](Project-First-Run-Trust)
-- [Providers contract](../contracts/Providers)
-- [Env Provider](../core/Env-Provider)
-- [Secrets Hygiene](../security/Secrets-Hygiene)
-- [Interaction Protocol](../core/Interaction-Protocol)
-- [Default TUI](../reference-extensions/ui/Default-TUI)
-- [Session Lifecycle](../core/Session-Lifecycle)
+- [Providers contract](Providers)
+- [Env Provider](Env-Provider)
+- [Secrets Hygiene](Secrets-Hygiene)
+- [Interaction Protocol](Interaction-Protocol)
+- [Default TUI](Default-TUI)
+- [Session Lifecycle](Session-Lifecycle)

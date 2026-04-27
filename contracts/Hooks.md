@@ -10,7 +10,7 @@ Hook extensions **attach to stages** of the message loop. They transform, observ
 
 Hooks are how an extension participates in a turn stage it did not itself own. A Context Provider picks what to contribute; a hook picks what to do with what the turn stage produced.
 
-This page is the **normative** source for the hook shape, sub-kind semantics, firing mode, ordering, and SM orthogonality. [Hook Taxonomy](../core/Hook-Taxonomy) catalogs the stage × sub-kind matrix — which hook kinds are supported at which turn stage — and defers to this page for everything else. See also [Execution Model](../core/Execution-Model) for turn-stage ownership rules.
+This page is the **normative** source for the hook shape, sub-kind semantics, firing mode, ordering, and SM orthogonality. [Hook Taxonomy](Hook-Taxonomy) catalogs the stage × sub-kind matrix — which hook kinds are supported at which turn stage — and defers to this page for everything else. See also [Execution Model](Execution-Model) for turn-stage ownership rules.
 
 ---
 
@@ -67,7 +67,7 @@ A transform may **not**:
 
 - Produce no output (use a guard to block).
 - Publish authoritative events to change control flow (use a guard, the SM, or an interaction request).
-- Read env/settings values and splice them into payloads routed to the LLM. See [LLM Context Isolation](../security/LLM-Context-Isolation).
+- Read env/settings values and splice them into payloads routed to the LLM. See [LLM Context Isolation](LLM-Context-Isolation).
 
 ### `observer`
 
@@ -75,13 +75,13 @@ An observer fires and returns. It sees the turn stage's payload but cannot chang
 
 An observer may:
 
-- Publish events on the [event bus](../core/Event-Bus).
+- Publish events on the [event bus](Event-Bus).
 - Append to its own state slot (see [Extension State](Extension-State)).
 - Write to a [Logger](Loggers) sink.
 
 An observer may **not**:
 
-- Mutate shared session state. Use a [Command](../core/Command-Model) for that.
+- Mutate shared session state. Use a [Command](Command-Model) for that.
 - Block the loop for user input. Use an interaction request from a tool or the SM.
 
 An observer may declare `firing: async`. Core dispatches it on a detached task and the turn stage does not await. Async observers carry `asyncTimeoutMs` and audit `HookAsyncFailed` / `HookAsyncTimedOut` on failure. The full rules are in the [Firing mode](#firing-mode) section below.
@@ -120,7 +120,7 @@ Async-observer rules:
 - **Cancellation.** Turn-level cancellation (`host.cancel.turn`) propagates to outstanding async observers. Session-close awaits a bounded draining window, then hard-cancels anything remaining.
 - **Failure handling.** An async observer's error never affects the turn. Core audits `HookAsyncFailed` with the extension ID, stage, correlation ID, and error class. An error budget may be enforced per hook; repeated failures deactivate the hook.
 - **Ordering.** Async observers do not participate in the ordering manifest for their stage/position slot. Ordering applies only to hooks the stage awaits. Async observers fire in registration order.
-- **Capabilities.** Async observers may do everything a sync observer may do — publish events, write to their own state slot, write to a Logger sink. They may **not** publish authoritative events that gate control flow, read another extension's state slot, or drive the [Interaction Protocol](../core/Interaction-Protocol).
+- **Capabilities.** Async observers may do everything a sync observer may do — publish events, write to their own state slot, write to a Logger sink. They may **not** publish authoritative events that gate control flow, read another extension's state slot, or drive the [Interaction Protocol](Interaction-Protocol).
 
 ---
 
@@ -180,7 +180,7 @@ Config may escalate an optional hook to critical; config may never demote a crit
 
 ## Discovery path
 
-Hooks live in a `hooks/` folder under each [configuration scope](../runtime/Configuration-Scopes) layer, organized by stage:
+Hooks live in a `hooks/` folder under each [configuration scope](Configuration-Scopes) layer, organized by stage:
 
 | Layer | Location |
 |---|---|
@@ -192,7 +192,7 @@ Hooks live in a `hooks/` folder under each [configuration scope](../runtime/Conf
 
 ## Ordering
 
-Hooks are an **ordered** category. Each `<turn-stage>/<position>` folder carries an ordering manifest that fixes the firing order for that slot. The layering mechanics — how bundled/global/project combine, what emits the `OrderingRewrite` warning event, and why a project reorder is a control-plane action — are specified once in [Extension Discovery — the ordering manifest](../runtime/Extension-Discovery#the-ordering-manifest) and [Configuration Scopes](../runtime/Configuration-Scopes). Trusting a project implicitly trusts any ordering it ships; see [Project Trust](../security/Project-Trust).
+Hooks are an **ordered** category. Each `<turn-stage>/<position>` folder carries an ordering manifest that fixes the firing order for that slot. The layering mechanics — how bundled/global/project combine, what emits the `OrderingRewrite` warning event, and why a project reorder is a control-plane action — are specified once in [Extension Discovery — the ordering manifest](Extension-Discovery#the-ordering-manifest) and [Configuration Scopes](Configuration-Scopes). Trusting a project implicitly trusts any ordering it ships; see [Project Trust](Project-Trust).
 
 ---
 
@@ -204,7 +204,7 @@ Hooks are an **ordered** category. Each `<turn-stage>/<position>` folder carries
 
 ## Interaction with core
 
-A hook reads and writes only through the [Host API](../core/Host-API):
+A hook reads and writes only through the [Host API](Host-API):
 
 - `host.events` for emission.
 - `host.audit` for durable records (guard decisions **must** audit). Core itself audits `HookAsyncFailed` and `HookAsyncTimedOut` for async observers; the hook does not author these events.
@@ -214,7 +214,7 @@ A hook reads and writes only through the [Host API](../core/Host-API):
 A hook may not:
 
 - Call a tool directly (tools are invoked by the message loop, gated by SM and mode).
-- Drive the [Interaction Protocol](../core/Interaction-Protocol) (interactive approvals belong to SM, mode, or explicitly-prompting tools).
+- Drive the [Interaction Protocol](Interaction-Protocol) (interactive approvals belong to SM, mode, or explicitly-prompting tools).
 - Read another extension's state slot.
 
 ---
@@ -235,7 +235,7 @@ See [State Machines — SM authority vs hook authority](State-Machines#sm-author
 
 - **Guard hooks must audit every deny.** Silent blocking is unauditable and dangerous. `host.audit` is not optional in a guard hook's deny path.
 - **Transform hooks must be deterministic.** A transform that depends on wall-clock or randomness breaks replay determinism; declare such hooks `observer` and emit an event instead.
-- **Hooks do not bypass LLM context isolation.** A transform hook on `COMPOSE_REQUEST` that inlines env values is a violation of [LLM Context Isolation](../security/LLM-Context-Isolation). Env surfacing to the LLM must go through a Context Provider with a declared capability.
+- **Hooks do not bypass LLM context isolation.** A transform hook on `COMPOSE_REQUEST` that inlines env values is a violation of [LLM Context Isolation](LLM-Context-Isolation). Env surfacing to the LLM must go through a Context Provider with a declared capability.
 - **Sync observers are not free.** They still block the stage. Heavy sync-observer work belongs behind a Logger sink or an async observer, not inside the sync body.
 - **Async observers inherit the same constraints as sync observers.** Non-blocking is not more permissive. Env / Interaction Protocol / context-isolation rules apply identically. The detached task does not widen capability.
 
@@ -243,12 +243,12 @@ See [State Machines — SM authority vs hook authority](State-Machines#sm-author
 
 ## Related pages
 
-- [Hook Taxonomy](../core/Hook-Taxonomy)
-- [Execution Model](../core/Execution-Model)
-- [Message Loop](../core/Message-Loop)
+- [Hook Taxonomy](Hook-Taxonomy)
+- [Execution Model](Execution-Model)
+- [Message Loop](Message-Loop)
 - [State Machines](State-Machines)
-- [Configuration Scopes](../runtime/Configuration-Scopes)
-- [Hook Interception flow](../flows/Hook-Interception)
+- [Configuration Scopes](Configuration-Scopes)
+- [Hook Interception flow](Hook-Interception)
 
 ---
 

@@ -63,7 +63,7 @@ sequenceDiagram
     Core->>Core: re-assemble next request
 ```
 
-The bundled compaction provider uses the session's active LLM provider with a compaction-specific prompt (from the [Prompt Registry](../core/Prompt-Registry)). Compaction itself is core — see [Extensibility Boundary](../overview/Extensibility-Boundary). Extensions influence it (SM may force or defer; Context Providers may contribute the compaction prompt or ambient context) but cannot replace the subsystem.
+The bundled compaction provider uses the session's active LLM provider with a compaction-specific prompt (from the [Prompt Registry](Prompt-Registry)). Compaction itself is core — see [Extensibility Boundary](Extensibility-Boundary). Extensions influence it (SM may force or defer; Context Providers may contribute the compaction prompt or ambient context) but cannot replace the subsystem.
 
 ---
 
@@ -101,23 +101,23 @@ Either strategy is compatible with v1. The wiki does not pick one; workflows pic
 - A Session Store that persists a "memory" slot can be composed with a Context Provider that reads from it.
 - A third-party extension can ship a memory category — but it is a Context Provider in the v1 taxonomy, not a separate kind.
 
-The wiki does not promise a bundled memory system. See [Extensibility Boundary](../overview/Extensibility-Boundary).
+The wiki does not promise a bundled memory system. See [Extensibility Boundary](Extensibility-Boundary).
 
 ---
 
 ## Compaction and Context Providers
 
-Context Provider contributions are **re-assembled per turn** and are not part of the history that gets compacted. A provider returning the same data each turn pays that token cost each turn. If a provider's content should be part of long-term session memory, the provider itself must handle persistence (via a state slot — see [Extension State](../contracts/Extension-State)).
+Context Provider contributions are **re-assembled per turn** and are not part of the history that gets compacted. A provider returning the same data each turn pays that token cost each turn. If a provider's content should be part of long-term session memory, the provider itself must handle persistence (via a state slot — see [Extension State](Extension-State)).
 
 ---
 
 ## Compaction and SM
 
-The SM does not force compaction directly. Each [stage execution](../core/Stage-Executions) runs a fresh LLM transcript with its own `turnCap` and `allowedTools`, so compaction pressure is bounded per stage. A stage authored to keep transcripts short avoids compaction entirely; a long-running stage with a high `turnCap` will see compaction fire on threshold just like any other composition.
+The SM does not force compaction directly. Each [stage execution](Stage-Executions) runs a fresh LLM transcript with its own `turnCap` and `allowedTools`, so compaction pressure is bounded per stage. A stage authored to keep transcripts short avoids compaction entirely; a long-running stage with a high `turnCap` will see compaction fire on threshold just like any other composition.
 
-Orchestrator-level compaction (outside stage executions) follows the same thresholds and can be invoked by `/compact` per [Commands](../contracts/Commands).
+Orchestrator-level compaction (outside stage executions) follows the same thresholds and can be invoked by `/compact` per [Commands](Commands).
 
-See [State Machines](../contracts/State-Machines) and [Stage Definitions](../contracts/Stage-Definitions).
+See [State Machines](State-Machines) and [Stage Definitions](Stage-Definitions).
 
 ---
 
@@ -130,7 +130,7 @@ Compaction events are audited:
 - `CompactionCompleted` — summary integrated.
 - `CompactionFailed` — compaction errored (e.g., provider unavailable).
 
-The audit records reference the compaction provider used, the token counts before/after, and the correlation ID to the turn that triggered compaction. See [Audit Trail](../operations/Audit-Trail).
+The audit records reference the compaction provider used, the token counts before/after, and the correlation ID to the turn that triggered compaction. See [Audit Trail](Audit-Trail).
 
 ---
 
@@ -152,16 +152,16 @@ Compaction summaries are derived from conversation history, which may contain se
 - Tool outputs have already been redacted per the tool's contract and any post-tool hooks.
 - The summary text, once produced, is treated like any other LLM-generated content (untrusted, possibly prompt-injection-bearing).
 
-See [LLM Context Isolation](../security/LLM-Context-Isolation), [Secrets Hygiene](../security/Secrets-Hygiene).
+See [LLM Context Isolation](LLM-Context-Isolation), [Secrets Hygiene](Secrets-Hygiene).
 
 ---
 
 ## Related pages
 
 - [Context Assembly](Context-Assembly)
-- [Context Providers (concept)](Context-Providers)
-- [Context Providers (contract)](../contracts/Context-Providers)
-- [State Machines](../contracts/State-Machines)
-- [Prompt Registry](../core/Prompt-Registry)
-- [Determinism and Ordering](../runtime/Determinism-and-Ordering)
-- [Audit Trail](../operations/Audit-Trail)
+- [Context Providers (concept)](Context-Providers-Overview)
+- [Context Providers (contract)](Context-Providers)
+- [State Machines](State-Machines)
+- [Prompt Registry](Prompt-Registry)
+- [Determinism and Ordering](Determinism-and-Ordering)
+- [Audit Trail](Audit-Trail)

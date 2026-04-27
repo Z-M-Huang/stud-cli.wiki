@@ -60,9 +60,9 @@ sequenceDiagram
     end
 ```
 
-When an SM is attached, the current stage's `allowedTools` is the SM's entire approval posture — there is no stage-author callback that denies or defers individual calls. A proposal in `allowedTools` (or covered by a matching one-shot [`grantStageTool`](../core/Interaction-Protocol#grantstagetool) token bound by `{stageExecutionId, attempt, proposalId, tool, argsDigest}`) is an SM-approve decision: the **mode gate is bypassed**, guard hooks still run. Out-of-envelope proposals cause core to auto-issue a `grantStageTool` interaction; approving it mints a single-use token that is consumed by the same proposal. Per-call argument-sensitive deny lives in **guard hooks**, not the SM. The detailed mechanism lives in [State Machines](../contracts/State-Machines#sm-authority-vs-hook-authority) and [SM Stage Lifecycle](../contracts/SM-Stage-Lifecycle); this page does not restate it.
+When an SM is attached, the current stage's `allowedTools` is the SM's entire approval posture — there is no stage-author callback that denies or defers individual calls. A proposal in `allowedTools` (or covered by a matching one-shot [`grantStageTool`](Interaction-Protocol#grantstagetool) token bound by `{stageExecutionId, attempt, proposalId, tool, argsDigest}`) is an SM-approve decision: the **mode gate is bypassed**, guard hooks still run. Out-of-envelope proposals cause core to auto-issue a `grantStageTool` interaction; approving it mints a single-use token that is consumed by the same proposal. Per-call argument-sensitive deny lives in **guard hooks**, not the SM. The detailed mechanism lives in [State Machines](State-Machines#sm-authority-vs-hook-authority) and [SM Stage Lifecycle](SM-Stage-Lifecycle); this page does not restate it.
 
-Every decision point audits. See [Audit Trail](../operations/Audit-Trail).
+Every decision point audits. See [Audit Trail](Audit-Trail).
 
 ---
 
@@ -89,13 +89,13 @@ Repeated across pages because a reader may land here cold:
 
 When an SM is attached, out-of-envelope proposals go through `grantStageTool` — **not** the mode gate. The mode gate only fires for sessions without an attached SM.
 
-See [State Machines](../contracts/State-Machines), [Security Modes](Security-Modes).
+See [State Machines](State-Machines), [Security Modes](Security-Modes).
 
 ---
 
 ## Headless and the interactor
 
-A prompt needs an interactor. The SM × mode × interactor decision table and the `MissingInteractor` diagnostic are specified in [Headless and Interactor](../runtime/Headless-and-Interactor).
+A prompt needs an interactor. The SM × mode × interactor decision table and the `MissingInteractor` diagnostic are specified in [Headless and Interactor](Headless-and-Interactor).
 
 ---
 
@@ -120,7 +120,7 @@ Why serialized: race-prone prompts are a UX bug and an attention trap. The inter
 
 An interactor that wishes to batch-approve implements batching **above** the approval request (e.g., a "approve all" button that automates responses) — core does not batch on its behalf.
 
-See [Parallel Tool Approvals](../flows/Parallel-Tool-Approvals).
+See [Parallel Tool Approvals](Parallel-Tool-Approvals).
 
 ---
 
@@ -134,7 +134,7 @@ Use cases:
 - A hook enforcing a per-tool cost budget.
 - A hook enforcing a project-wide policy (e.g., "no tool that writes to `node_modules`").
 
-See [Hooks (contract)](../contracts/Hooks).
+See [Hooks (contract)](Hooks).
 
 ---
 
@@ -151,9 +151,9 @@ A deny at any layer surfaces to the caller (typically the LLM via the tool-resul
 
 With an attached SM, a proposal is either in envelope (runs) or out of envelope (routes through `grantStageTool` — the denial path above). There is no separate "`SMDenied`" code; the stage expresses approval policy through `allowedTools` and the grant-interaction outcome, not through a per-call deny.
 
-All `grantStageTool` denials (interactor `deny`, interactor `defer`, or headless auto-deny) surface to the LLM with the same `GrantDenied` error code; the audit record distinguishes them by `decider` and records the `grantProposalId` so the audit trail links back to the originating proposal. See [Headless and Interactor — grantStageTool auto-deny](../runtime/Headless-and-Interactor#headless-behavior-per-interaction-kind) for the headless rule.
+All `grantStageTool` denials (interactor `deny`, interactor `defer`, or headless auto-deny) surface to the LLM with the same `GrantDenied` error code; the audit record distinguishes them by `decider` and records the `grantProposalId` so the audit trail links back to the originating proposal. See [Headless and Interactor — grantStageTool auto-deny](Headless-and-Interactor#headless-behavior-per-interaction-kind) for the headless rule.
 
-The LLM sees a typed error shape — not a stack trace, not a guard implementation detail. See [Error Model](../core/Error-Model).
+The LLM sees a typed error shape — not a stack trace, not a guard implementation detail. See [Error Model](Error-Model).
 
 ---
 
@@ -235,14 +235,14 @@ Allowlist entries are **approval-key string patterns**, not tool IDs. A pattern 
 ## Related pages
 
 - [Security Modes](Security-Modes)
-- [State Machines](../contracts/State-Machines)
-- [Hooks (contract)](../contracts/Hooks)
-- [Headless and Interactor](../runtime/Headless-and-Interactor)
-- [Interaction Protocol](../core/Interaction-Protocol)
-- [Tools (contract)](../contracts/Tools)
-- [Error Model](../core/Error-Model)
-- [Audit Trail](../operations/Audit-Trail)
-- [Parallel Tool Approvals](../flows/Parallel-Tool-Approvals)
+- [State Machines](State-Machines)
+- [Hooks (contract)](Hooks)
+- [Headless and Interactor](Headless-and-Interactor)
+- [Interaction Protocol](Interaction-Protocol)
+- [Tools (contract)](Tools)
+- [Error Model](Error-Model)
+- [Audit Trail](Audit-Trail)
+- [Parallel Tool Approvals](Parallel-Tool-Approvals)
 
 ---
 

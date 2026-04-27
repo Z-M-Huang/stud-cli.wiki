@@ -2,7 +2,7 @@
 
 Every extension category defines **how many** of its extensions may coexist and **which of them** participate at any time.
 
-Terms come from [Glossary](../overview/Glossary): `loaded`, `active`, `attached`.
+Terms come from [Glossary](Glossary): `loaded`, `active`, `attached`.
 
 > `contractVersion`: **1.0.0**
 
@@ -54,7 +54,7 @@ How many of the loaded extensions participate in session work at once.
 | State Machines | unlimited | **one-attached** | See "Attached" below. `'one-attached'` is the sole use of this value in the cardinality model. |
 | Commands | unlimited | unlimited | Name collision resolved by scope layering |
 | Session Stores | unlimited | **one** | Cross-store resume is not supported |
-| Context Providers | unlimited | unlimited | Budgeted by [Context Assembly](../context/Context-Assembly) |
+| Context Providers | unlimited | unlimited | Budgeted by [Context Assembly](Context-Assembly) |
 
 ---
 
@@ -68,11 +68,11 @@ An SM is **attached** when `/sm attach <name>` (or config at session start) has 
 
 An **attached** SM:
 
-- Drives the session's [stage pipeline](../core/Stage-Executions). An attached SM's stage executions advance the pipeline per `Next()`; see [Stage Executions § Turn boundary and persistence](../core/Stage-Executions#turn-boundary-and-persistence) for how stage executions map to turns.
-- Declares stages whose `allowedTools` and [one-shot grants](../core/Interaction-Protocol#grantstagetool) gate tool calls during the stage's `Act`.
+- Drives the session's [stage pipeline](Stage-Executions). An attached SM's stage executions advance the pipeline per `Next()`; see [Stage Executions § Turn boundary and persistence](Stage-Executions#turn-boundary-and-persistence) for how stage executions map to turns.
+- Declares stages whose `allowedTools` and [one-shot grants](Interaction-Protocol#grantstagetool) gate tool calls during the stage's `Act`.
 - Has state that persists across turns through its [state slot](Extension-State).
 
-**Attachment-handover is an SM-specific lifecycle event.** `/sm attach <name>` fires `detach` on the previous attached SM (which drains the prior SM's state slot) and then `attach` on the new one. Both SMs remain `active` throughout — `activate`/`deactivate` are reserved for load-time enable/disable and hot-reload, not for attachment swaps. Attachment cannot happen mid-workflow (see [Extension Reloading](../runtime/Extension-Reloading)) and the complete phase ordering lives in [State Machines § Lifecycle](State-Machines#lifecycle).
+**Attachment-handover is an SM-specific lifecycle event.** `/sm attach <name>` fires `detach` on the previous attached SM (which drains the prior SM's state slot) and then `attach` on the new one. Both SMs remain `active` throughout — `activate`/`deactivate` are reserved for load-time enable/disable and hot-reload, not for attachment swaps. Attachment cannot happen mid-workflow (see [Extension Reloading](Extension-Reloading)) and the complete phase ordering lives in [State Machines § Lifecycle](State-Machines#lifecycle).
 
 Other loaded SMs are `active` but unattached — in memory, but not driving the pipeline. They are swappable on demand: the user can `/sm attach <name>` between turns and the prev-attached SM's `detach` runs without cycling the `active` state.
 
@@ -122,7 +122,7 @@ The active selection can come from:
 4. A CLI flag at launch — overrides all of the above for the session.
 5. User action at runtime (`/sm attach`, `/interactor`, …) — overrides for the remainder of the session.
 
-The [session manifest](../core/Session-Manifest) records the selected extension plus the source of the selection ("from project config", "from CLI flag `--sm foo`", "user attach at turn 5").
+The [session manifest](Session-Manifest) records the selected extension plus the source of the selection ("from project config", "from CLI flag `--sm foo`", "user attach at turn 5").
 
 ---
 
@@ -139,8 +139,8 @@ Some categories accept an empty loaded set in v1:
 Other categories **require at least one loaded**:
 
 - Providers — a session without a provider cannot send requests.
-- Session Store — exactly one is active per session. The filesystem store is the bundled default; a global or project layer may override by name, but the active cardinality stays at one. See [Persistence and Recovery](../core/Persistence-and-Recovery).
-- UI interactor — **conditionally required** per [Headless and Interactor](../runtime/Headless-and-Interactor).
+- Session Store — exactly one is active per session. The filesystem store is the bundled default; a global or project layer may override by name, but the active cardinality stays at one. See [Persistence and Recovery](Persistence-and-Recovery).
+- UI interactor — **conditionally required** per [Headless and Interactor](Headless-and-Interactor).
 
 ---
 

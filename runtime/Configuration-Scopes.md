@@ -20,7 +20,7 @@ flowchart LR
 |---|---|---|---|
 | Bundled | Inside the stud-cli package | Immutable at runtime | Trusted by install. |
 | Global | `~/.stud/` | User-owned | Trusted by install-time acceptance. |
-| Project | `<cwd>/.stud/` (cwd only — no walk-up) | User-owned per project | Requires [Project Trust](../security/Project-Trust) on first entry. |
+| Project | `<cwd>/.stud/` (cwd only — no walk-up) | User-owned per project | Requires [Project Trust](Project-Trust) on first entry. |
 
 **Later layers override or extend earlier ones.**
 
@@ -59,7 +59,7 @@ Merge rule: **concatenation with ordering-manifest rewrite.**
 - Project hooks append after global.
 - A layer's **ordering manifest** may rewrite the full order for that category — overriding the default concat.
 
-A project ordering-manifest rewrite emits an `OrderingRewrite` warning event and is **control-plane-sensitive** — trusting the project trusts any ordering it ships. See [Project Trust](../security/Project-Trust).
+A project ordering-manifest rewrite emits an `OrderingRewrite` warning event and is **control-plane-sensitive** — trusting the project trusts any ordering it ships. See [Project Trust](Project-Trust).
 
 ---
 
@@ -71,7 +71,7 @@ Common fields:
 
 | Field | Layered? | Special notes |
 |---|---|---|
-| `env` | Yes | Project `env` is a commit footgun for secrets. See [Secrets Hygiene](../security/Secrets-Hygiene). |
+| `env` | Yes | Project `env` is a commit footgun for secrets. See [Secrets Hygiene](Secrets-Hygiene). |
 | `securityMode` | Yes | Session-fixed; resolved at session start. |
 | `securityMode.allowlist` | Yes | Merged lists; project can extend. |
 | `providers` | Yes | Override by `id`. |
@@ -81,7 +81,7 @@ Common fields:
 
 ## `mcp.json` layering
 
-MCP server lists at global (`~/.stud/mcp.json`) and project (`<cwd>/.stud/mcp.json`). Merged as unordered entries by server `id`. Project can override a global server's command; project can disable a global server; project can add new servers. See [MCP](../integrations/MCP) and [MCP Trust](../security/MCP-Trust).
+MCP server lists at global (`~/.stud/mcp.json`) and project (`<cwd>/.stud/mcp.json`). Merged as unordered entries by server `id`. Project can override a global server's command; project can disable a global server; project can add new servers. See [MCP](MCP) and [MCP Trust](MCP-Trust).
 
 ---
 
@@ -95,7 +95,7 @@ See [Project Root](Project-Root).
 
 ## Origin tracking
 
-Every loaded extension's origin layer is reported by [Extension Discovery](Extension-Discovery) and surfaced via `/tools`, `/health`, and the audit/event stream — not persisted in the slim [session manifest](../core/Session-Manifest). Readers (user, audit, `/tools`, `/health`) can see:
+Every loaded extension's origin layer is reported by [Extension Discovery](Extension-Discovery) and surfaced via `/tools`, `/health`, and the audit/event stream — not persisted in the slim [session manifest](Session-Manifest). Readers (user, audit, `/tools`, `/health`) can see:
 
 - Where an extension came from (bundled / global / project).
 - Which layer's configuration is active for it.
@@ -107,7 +107,7 @@ Every loaded extension's origin layer is reported by [Extension Discovery](Exten
 
 When a project-scope extension override fails validation, core validates the override before replacement and retains the global version of the plugin rather than leaving the slot empty:
 
-1. The [Validation Pipeline](../contracts/Validation-Pipeline) validates the project-scope contract.
+1. The [Validation Pipeline](Validation-Pipeline) validates the project-scope contract.
 2. On failure, the override is disabled and its structured outcome is recorded for the TUI startup diagnostics surface.
 3. If a matching global extension was already valid, that global extension remains in the registered set. The project override never replaces it.
 4. If no matching global extension exists, the project extension is simply disabled.
@@ -159,7 +159,7 @@ Resolution:
 | `provider:openai-proxy` | Global | Yes. |
 | `hook:pre-tool-audit` | Project | Yes; ordering-manifest rewrite warning emitted. |
 
-See [Scope Layering flow](../flows/Scope-Layering).
+See [Scope Layering flow](Scope-Layering).
 
 ---
 
@@ -167,12 +167,12 @@ See [Scope Layering flow](../flows/Scope-Layering).
 
 - [Project Root](Project-Root)
 - [Extension Discovery](Extension-Discovery)
-- [Project Trust](../security/Project-Trust)
-- [Session Manifest](../core/Session-Manifest)
-- [Secrets Hygiene](../security/Secrets-Hygiene)
-- [MCP](../integrations/MCP)
-- [Dependency Resolution](../contracts/Dependency-Resolution)
-- [Cardinality and Activation](../contracts/Cardinality-and-Activation)
+- [Project Trust](Project-Trust)
+- [Session Manifest](Session-Manifest)
+- [Secrets Hygiene](Secrets-Hygiene)
+- [MCP](MCP)
+- [Dependency Resolution](Dependency-Resolution)
+- [Cardinality and Activation](Cardinality-and-Activation)
 
 ---
 

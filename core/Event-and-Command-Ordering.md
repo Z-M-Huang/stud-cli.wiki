@@ -51,4 +51,4 @@ Within a command handler, events may be emitted. Those event observations keep t
 - [Command Model](Command-Model)
 - [Interaction Protocol](Interaction-Protocol)
 - [Execution Model](Execution-Model)
-- [Determinism and Ordering](../runtime/Determinism-and-Ordering)
+- [Determinism and Ordering](Determinism-and-Ordering)

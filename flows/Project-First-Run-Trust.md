@@ -53,13 +53,13 @@ sequenceDiagram
 
 ## What the prompt shows
 
-See [Project Trust § What the prompt shows](../security/Project-Trust) for the canonical list of fields and decision options shown in the trust prompt. The prompt quotes the v1 unsandboxed invariant verbatim because once trusted, project code runs with the same access as bundled or global code. See also [Extension Isolation](../security/Extension-Isolation).
+See [Project Trust § What the prompt shows](Project-Trust) for the canonical list of fields and decision options shown in the trust prompt. The prompt quotes the v1 unsandboxed invariant verbatim because once trusted, project code runs with the same access as bundled or global code. See also [Extension Isolation](Extension-Isolation).
 
 ---
 
 ## Trust-list shape
 
-See [Project Trust — The trust list](../security/Project-Trust#the-trust-list) for the canonical field list and semantics. The list is user-global, keyed by canonical absolute path; editing or clearing it takes effect on the next session start.
+See [Project Trust — The trust list](Project-Trust#the-trust-list) for the canonical field list and semantics. The list is user-global, keyed by canonical absolute path; editing or clearing it takes effect on the next session start.
 
 ---
 
@@ -67,13 +67,13 @@ See [Project Trust — The trust list](../security/Project-Trust#the-trust-list)
 
 Project `mcp.json` is **covered by this prompt**. Trusting the project implicitly trusts its MCP server list for startup. Global `mcp.json` is trusted once at install/setup time and is not re-prompted per session.
 
-If a subsequent project change adds an **executable-launching** MCP server (as opposed to a remote URL), the next startup surfaces a **secondary MCP trust prompt** scoped to that server. See [MCP Trust](../security/MCP-Trust).
+If a subsequent project change adds an **executable-launching** MCP server (as opposed to a remote URL), the next startup surfaces a **secondary MCP trust prompt** scoped to that server. See [MCP Trust](MCP-Trust).
 
 ---
 
 ## When re-prompting happens
 
-See [Project Trust — Re-prompt triggers](../security/Project-Trust#re-prompt-triggers). The re-prompt shows the reason; there is no silent re-trust.
+See [Project Trust — Re-prompt triggers](Project-Trust#re-prompt-triggers). The re-prompt shows the reason; there is no silent re-trust.
 
 ---
 
@@ -82,14 +82,14 @@ See [Project Trust — Re-prompt triggers](../security/Project-Trust#re-prompt-t
 - `ProjectTrusted` or `ProjectDeclined` with path, decision, timestamp.
 - `ProjectTrustReprompted` with reason.
 
-See [Audit Trail](../operations/Audit-Trail).
+See [Audit Trail](Audit-Trail).
 
 ---
 
 ## Related pages
 
-- [Project Trust](../security/Project-Trust)
-- [Project Root](../runtime/Project-Root)
-- [MCP Trust](../security/MCP-Trust)
-- [Trust Model](../security/Trust-Model)
-- [Extension Isolation](../security/Extension-Isolation)
+- [Project Trust](Project-Trust)
+- [Project Root](Project-Root)
+- [MCP Trust](MCP-Trust)
+- [Trust Model](Trust-Model)
+- [Extension Isolation](Extension-Isolation)

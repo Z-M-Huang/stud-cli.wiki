@@ -2,7 +2,7 @@
 
 Bundled reference tool. Fetches a URL, converts HTML to Markdown, truncates if oversize. Sensitivity: `network`.
 
-Reference only. Contract in [Tools](../../contracts/Tools).
+Reference only. Contract in [Tools](Tools).
 
 ---
 
@@ -44,7 +44,7 @@ flowchart TD
 
 - Sensitivity `network` — in `ask` mode the prompt shows the URL.
 - In `allowlist`, `WebFetch` on the list means the model can fetch freely; operators usually pair this with a guard hook that restricts to a URL allowlist.
-- Response content is **untrusted** — web pages may carry prompt injection. See [LLM Context Isolation](../../security/LLM-Context-Isolation).
+- Response content is **untrusted** — web pages may carry prompt injection. See [LLM Context Isolation](LLM-Context-Isolation).
 
 ---
 
@@ -70,7 +70,7 @@ flowchart TD
 
 ## Related pages
 
-- [Tools (contract)](../../contracts/Tools)
-- [Tool Approvals](../../security/Tool-Approvals)
-- [LLM Context Isolation](../../security/LLM-Context-Isolation)
-- [Sandboxing](../../security/Sandboxing)
+- [Tools (contract)](Tools)
+- [Tool Approvals](Tool-Approvals)
+- [LLM Context Isolation](LLM-Context-Isolation)
+- [Sandboxing](Sandboxing)

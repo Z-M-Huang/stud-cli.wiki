@@ -2,7 +2,7 @@
 
 Every extension passes through a fixed sequence. Core's Extension Lifecycle manager orchestrates it, handles reload safety, and drains on shutdown.
 
-Terminology from [Glossary](../overview/Glossary): `loaded`, `active`, `attached`.
+Terminology from [Glossary](Glossary): `loaded`, `active`, `attached`.
 
 ---
 
@@ -25,8 +25,8 @@ stateDiagram-v2
 
 | State | Meaning |
 |---|---|
-| `Discovered` | Found during [discovery](../runtime/Extension-Discovery). |
-| `Validated` | Passed shape, contract-version, core-version, config-schema checks. See [Validation Pipeline](../contracts/Validation-Pipeline). |
+| `Discovered` | Found during [discovery](Extension-Discovery). |
+| `Validated` | Passed shape, contract-version, core-version, config-schema checks. See [Validation Pipeline](Validation-Pipeline). |
 | `Inited` | `init()` succeeded. Host API context is available. No session work yet. |
 | `Active` | `activate()` succeeded. Participating in the session. |
 | `Deactivated` | `deactivate()` succeeded. Holds state but is not participating. Can be re-activated (e.g., after a reload). |
@@ -67,7 +67,7 @@ Called when the extension must step out of session work but retain state. Trigge
 - Manual `/disable <extension>` command.
 - Session close preceding `dispose`.
 
-> **SM attachment handover does not fire `deactivate`.** `/sm attach <new>` fires `detach` on the prev-attached SM and `attach` on the new one; both SMs remain `active` across the swap. See [State Machines § Lifecycle](../contracts/State-Machines#lifecycle) and [Cardinality and Activation § "Attached" vs "active"](../contracts/Cardinality-and-Activation#attached-vs-active).
+> **SM attachment handover does not fire `deactivate`.** `/sm attach <new>` fires `detach` on the prev-attached SM and `attach` on the new one; both SMs remain `active` across the swap. See [State Machines § Lifecycle](State-Machines#lifecycle) and [Cardinality and Activation § "Attached" vs "active"](Cardinality-and-Activation#attached-vs-active).
 
 The extension should:
 - Drain in-flight work using cancellation tokens.
@@ -105,7 +105,7 @@ The **loaded** set is fixed at session start (modulo reloads). The **active** se
 | Session Stores | many | **one** | config selects |
 | Context Providers | many | many | config enables |
 
-See [Cardinality and Activation](../contracts/Cardinality-and-Activation) for the precise contract.
+See [Cardinality and Activation](Cardinality-and-Activation) for the precise contract.
 
 ---
 
@@ -139,7 +139,7 @@ Some categories cannot hot-reload:
 | UI interactor | Yes between interactions | The active interactor can be swapped when no request is in flight |
 | Hooks, Loggers, Context Providers, Commands, UI subscribers, Tools | Yes at stage boundary | No turn-critical state |
 
-See [Extension Reloading](../runtime/Extension-Reloading) for the full table and the `revisionId` bump rules.
+See [Extension Reloading](Extension-Reloading) for the full table and the `revisionId` bump rules.
 
 ---
 
@@ -161,13 +161,13 @@ Shutdown has a timeout; exceeding it moves to hard-close (dispose without drain)
 
 | Where it fails | Behavior |
 |---|---|
-| Validation | See [Validation Pipeline](../contracts/Validation-Pipeline) — hard-fail or warn-skip by category |
+| Validation | See [Validation Pipeline](Validation-Pipeline) — hard-fail or warn-skip by category |
 | `init` | Same severity as validation for that category |
 | `activate` | Same severity; failed extension is skipped for optional categories, session fails for critical |
 | Runtime (after activate) | Critical extension crash → session fails; optional extension crash → extension marked `Failed`, an audit event fires, session continues |
 | `deactivate` or `dispose` | Logged, audit event, continue — cannot stop shutdown |
 
-An extension that fails its own `dispose` is not re-attempted; leaks are surfaced in [Health and Diagnostics](../operations/Health-and-Diagnostics).
+An extension that fails its own `dispose` is not re-attempted; leaks are surfaced in [Health and Diagnostics](Health-and-Diagnostics).
 
 ---
 
@@ -175,10 +175,10 @@ An extension that fails its own `dispose` is not re-attempted; leaks are surface
 
 | Page | What it references |
 |---|---|
-| [Extension Reloading](../runtime/Extension-Reloading) | Which categories can/cannot reload in-session |
+| [Extension Reloading](Extension-Reloading) | Which categories can/cannot reload in-session |
 | [Concurrency and Cancellation](Concurrency-and-Cancellation) | Cancellation tokens during deactivate and dispose |
-| [integrations/MCP](../integrations/MCP) | MCP server startup aligns with `activate`; cleanup on `dispose` |
-| [contracts/Loggers](../contracts/Loggers) | Flush on deactivate; drain on dispose |
-| [contracts/UI](../contracts/UI) | Interactor detach on deactivate |
-| [contracts/Providers](../contracts/Providers) | Connection shutdown on deactivate |
-| [contracts/Session-Store](../contracts/Session-Store) | Final fsync / commit on dispose |
+| [integrations/MCP](MCP) | MCP server startup aligns with `activate`; cleanup on `dispose` |
+| [contracts/Loggers](Loggers) | Flush on deactivate; drain on dispose |
+| [contracts/UI](UI) | Interactor detach on deactivate |
+| [contracts/Providers](Providers) | Connection shutdown on deactivate |
+| [contracts/Session-Store](Session-Store) | Final fsync / commit on dispose |

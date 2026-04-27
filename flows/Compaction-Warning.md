@@ -8,9 +8,9 @@ The session's token budget crosses a configured threshold. A warning fires; the 
 
 - Session has been active long enough that message history is large.
 - Compaction thresholds configured (defaults: warn at 80% of model context, require at 95%).
-- The Compaction tool is registered (see [Context-Compaction reference](../reference-extensions/tools/Context-Compaction)).
+- The Compaction tool is registered (see [Context-Compaction reference](Context-Compaction)).
 
-See [Compaction and Memory](../context/Compaction-and-Memory).
+See [Compaction and Memory](Compaction-and-Memory).
 
 ---
 
@@ -52,7 +52,7 @@ sequenceDiagram
 | `warn` | 80% of model context window | Warning banner; audit event; session continues. |
 | `require` | 95% | Session refuses to `COMPOSE_REQUEST` until compacted or the user explicitly overrides. The override records a `CompactionOverridden` audit event. |
 
-Configurable per session in [`settings.json`](../contracts/Settings-Shape). A user who wants to work near the cliff sets `warn` higher; a cautious user sets it lower.
+Configurable per session in [`settings.json`](Settings-Shape). A user who wants to work near the cliff sets `warn` higher; a cautious user sets it lower.
 
 ---
 
@@ -78,7 +78,7 @@ Configurable per session in [`settings.json`](../contracts/Settings-Shape). A us
 
 ## Role of the Compaction tool
 
-The [Context-Compaction reference tool](../reference-extensions/tools/Context-Compaction) is the bundled implementation. An alternative tool with a different summarization strategy (e.g., extractive rather than abstractive) replaces it by the normal extension replacement rules — see [Tools](../contracts/Tools).
+The [Context-Compaction reference tool](Context-Compaction) is the bundled implementation. An alternative tool with a different summarization strategy (e.g., extractive rather than abstractive) replaces it by the normal extension replacement rules — see [Tools](Tools).
 
 Compaction is a **tool**, not a core feature, because strategies differ. Shipping one does not preclude swapping it.
 
@@ -105,8 +105,8 @@ A session that hits `require` with no Compaction tool and no `/reset` refuses `C
 
 ## Related pages
 
-- [Compaction and Memory](../context/Compaction-and-Memory)
-- [Context Assembly](../context/Context-Assembly)
-- [Context-Compaction tool](../reference-extensions/tools/Context-Compaction)
-- [Settings Shape](../contracts/Settings-Shape)
-- [Audit Trail](../operations/Audit-Trail)
+- [Compaction and Memory](Compaction-and-Memory)
+- [Context Assembly](Context-Assembly)
+- [Context-Compaction tool](Context-Compaction)
+- [Settings Shape](Settings-Shape)
+- [Audit Trail](Audit-Trail)

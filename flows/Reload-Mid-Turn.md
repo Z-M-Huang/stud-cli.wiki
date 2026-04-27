@@ -10,7 +10,7 @@ A `/reload` command issued while a turn is in-flight. The reload defers to the t
 - The user edits a project-scope extension file and runs `/reload`.
 - Some extensions declare `reloadBehavior: in-turn` (loggers, the default TUI); others declare `between-turns` (hooks, context providers).
 
-See [Extension Reloading](../runtime/Extension-Reloading) for the contract.
+See [Extension Reloading](Extension-Reloading) for the contract.
 
 ---
 
@@ -49,7 +49,7 @@ sequenceDiagram
 | `in-turn` | Applied immediately. | Next record / next render. |
 | `between-turns` | Queued. | At the next `SessionTurnEnd`. |
 
-A `between-turns` extension that was edited mid-turn continues to run with its pre-edit definition for the current turn. This is an explicit architectural simplification — a mid-turn swap of a hook ordering or a CP contribution would change the turn's output in ways that depend on when the reload landed, and that is not a property the architecture permits. See [Hooks § Reload behavior](../contracts/Hooks#reload-behavior) and [Context Providers § Reload behavior](../contracts/Context-Providers#reload-behavior).
+A `between-turns` extension that was edited mid-turn continues to run with its pre-edit definition for the current turn. This is an explicit architectural simplification — a mid-turn swap of a hook ordering or a CP contribution would change the turn's output in ways that depend on when the reload landed, and that is not a property the architecture permits. See [Hooks § Reload behavior](Hooks#reload-behavior) and [Context Providers § Reload behavior](Context-Providers#reload-behavior).
 
 ---
 
@@ -57,16 +57,16 @@ A `between-turns` extension that was edited mid-turn continues to run with its p
 
 `/reload` is **not** a turn-cancellation signal. A user who wants to cancel the turn issues Ctrl-C. `/reload` alone just changes the extension set for the **next** turn.
 
-See [Concurrency and Cancellation § Cancellation scopes](../core/Concurrency-and-Cancellation#cancellation-scopes).
+See [Concurrency and Cancellation § Cancellation scopes](Concurrency-and-Cancellation#cancellation-scopes).
 
 ---
 
 ## What `/reload` does not do
 
-- **It does not clear message history.** That is a different command. See [Built-ins](../reference-extensions/commands/Built-ins).
+- **It does not clear message history.** That is a different command. See [Bundled commands](Bundled).
 - **It does not re-run [First Run](First-Run).** Extension config changes go through normal load + validate + activate, not first-run auth flows.
-- **It does not change the attached SM.** Changing the SM is `/sm <name>` (detach + attach), not `/reload`. See [State Machines § Lifecycle](../contracts/State-Machines#lifecycle).
-- **It does not bypass project trust.** A newly-edited project-scope extension that lands in a trusted project does not re-prompt. See [Project Trust](../security/Project-Trust).
+- **It does not change the attached SM.** Changing the SM is `/sm <name>` (detach + attach), not `/reload`. See [State Machines § Lifecycle](State-Machines#lifecycle).
+- **It does not bypass project trust.** A newly-edited project-scope extension that lands in a trusted project does not re-prompt. See [Project Trust](Project-Trust).
 
 ---
 
@@ -75,10 +75,10 @@ See [Concurrency and Cancellation § Cancellation scopes](../core/Concurrency-an
 | Condition | Behavior |
 |---|---|
 | New extension fails validation | Reload rejected; old set remains active; diagnostic to the user. |
-| New extension's `contractVersion` is incompatible | Same — reload rejected with a drift diagnostic per [Versioning and Compatibility](../contracts/Versioning-and-Compatibility). |
+| New extension's `contractVersion` is incompatible | Same — reload rejected with a drift diagnostic per [Versioning and Compatibility](Versioning-and-Compatibility). |
 | Reload removes a hook that is currently firing mid-turn | That hook completes per its pre-edit definition; the removal lands at turn boundary. |
 | Reload changes the default provider mid-turn | Provider is `reloadBehavior: between-turns`; the current turn finishes on the old provider. The replacement takes effect on the next turn. |
-| Provider reload would drop a session-required capability | Reload **rejected** per [Providers § Reload behavior](../contracts/Providers#reload-behavior). The old provider stays active; the user sees a `ReloadRejected / CapabilityWouldDrop` diagnostic. |
+| Provider reload would drop a session-required capability | Reload **rejected** per [Providers § Reload behavior](Providers#reload-behavior). The old provider stays active; the user sees a `ReloadRejected / CapabilityWouldDrop` diagnostic. |
 
 ---
 
@@ -95,9 +95,9 @@ See [Concurrency and Cancellation § Cancellation scopes](../core/Concurrency-an
 
 ## Related pages
 
-- [Extension Reloading](../runtime/Extension-Reloading)
-- [Hooks § Reload behavior](../contracts/Hooks#reload-behavior)
-- [Context Providers § Reload behavior](../contracts/Context-Providers#reload-behavior)
-- [Loggers § Reload behavior](../contracts/Loggers#reload-behavior)
-- [Concurrency and Cancellation](../core/Concurrency-and-Cancellation)
-- [Built-ins](../reference-extensions/commands/Built-ins)
+- [Extension Reloading](Extension-Reloading)
+- [Hooks § Reload behavior](Hooks#reload-behavior)
+- [Context Providers § Reload behavior](Context-Providers#reload-behavior)
+- [Loggers § Reload behavior](Loggers#reload-behavior)
+- [Concurrency and Cancellation](Concurrency-and-Cancellation)
+- [Bundled commands](Bundled)

@@ -10,7 +10,7 @@ How core matches a session's **needs** against a provider/model's **capabilities
 
 Provider and model capabilities are not static: a user may switch between a streaming-capable model and a non-streaming one, between a tool-calling model and one that cannot call tools, between a large-context model and a small one. A session depends on capabilities declared by its attached State Machine, configured Context Providers, and active Hooks. A mid-session switch that drops a required capability would silently break the session.
 
-Capability Negotiation is the check that prevents that: every switch is a fail-fast on incompatibility. See [Capability Mismatch Switch flow](../flows/Capability-Mismatch-Switch).
+Capability Negotiation is the check that prevents that: every switch is a fail-fast on incompatibility. See [Capability Mismatch Switch flow](Capability-Mismatch-Switch).
 
 ---
 
@@ -39,7 +39,7 @@ classDiagram
     ModelCapabilities --> MultimodalKinds
 ```
 
-See [Model Capabilities](../providers/Model-Capabilities) for per-capability semantics.
+See [Model Capabilities](Model-Capabilities) for per-capability semantics.
 
 ---
 
@@ -119,7 +119,7 @@ The table below shows every v1 capability against every requirement level and th
 | `/provider` switch                          | Full re-negotiation against the target provider's current choice model.                       |
 | State Machine attach                        | Recompute required set; re-negotiate against current provider/model.                          |
 | Reload adding a new active Context Provider | Recompute required set; re-negotiate.                                                         |
-| Context window exhaustion mid-turn          | Not a negotiation trigger — that is a [Compaction](../context/Compaction-and-Memory) trigger. |
+| Context window exhaustion mid-turn          | Not a negotiation trigger — that is a [Compaction](Compaction-and-Memory) trigger. |
 
 ---
 
@@ -143,13 +143,13 @@ A failed negotiation produces a diagnostic carrying:
 | Previous   | The session's pre-switch provider + model (still in force). |
 | Suggestion | Optional — a target that would satisfy the session.         |
 
-The diagnostic emits on the event bus and into the [Audit Trail](../operations/Audit-Trail).
+The diagnostic emits on the event bus and into the [Audit Trail](Audit-Trail).
 
 ---
 
 ## Security notes
 
-- **Provider-declared capabilities are untrusted input.** A malicious provider may overstate its capabilities. Core treats declarations as hints and verifies them against known values where possible (`contextWindow`, `multimodal`). See [Trust Model](../security/Trust-Model).
+- **Provider-declared capabilities are untrusted input.** A malicious provider may overstate its capabilities. Core treats declarations as hints and verifies them against known values where possible (`contextWindow`, `multimodal`). See [Trust Model](Trust-Model).
 - **Downgrade requests are audited.** A user accepting a switch despite a `preferred` capability loss lands in the audit trail so operators can see when sessions silently degraded.
 - **No automatic fallback.** Core does not pick a "close enough" model when the user's requested one is rejected; the user chooses explicitly.
 
@@ -157,11 +157,11 @@ The diagnostic emits on the event bus and into the [Audit Trail](../operations/A
 
 ## Related pages
 
-- [Model Capabilities](../providers/Model-Capabilities)
+- [Model Capabilities](Model-Capabilities)
 - [Providers](Providers)
 - [State Machines](State-Machines)
-- [Hot Model Switch flow](../flows/Hot-Model-Switch)
-- [Capability Mismatch Switch flow](../flows/Capability-Mismatch-Switch)
+- [Hot Model Switch flow](Hot-Model-Switch)
+- [Capability Mismatch Switch flow](Capability-Mismatch-Switch)
 - [Versioning and Compatibility](Versioning-and-Compatibility)
 
 ---

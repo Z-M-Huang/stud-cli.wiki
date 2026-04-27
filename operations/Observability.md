@@ -19,7 +19,7 @@ flowchart LR
 |---|---|
 | **Correlation ID** | Threads one logical operation (a turn, a tool call, an approval exchange) across many events. |
 | **Span** | Bounded interval with start / end / result used by tracers to reconstruct timing. |
-| **Event** | Typed record published on the [Event Bus](../core/Event-Bus). |
+| **Event** | Typed record published on the [Event Bus](Event-Bus). |
 | **Audit record** | Typed record persisted durably. See [Audit Trail](Audit-Trail). |
 
 Correlation IDs and spans are **core-emitted**. Extensions consume them.
@@ -56,13 +56,13 @@ Spans wrap bounded operations with start and end timestamps:
 
 Spans are visible via their corresponding `…Started` / `…Completed` / `…Failed` events on the bus. There is no separate `SpanRecord` shape in v1; the bus events carry the timing information needed to reconstruct spans externally.
 
-Tracers that want OTLP / OpenTelemetry shape implement that mapping in a [Logger](../contracts/Loggers) extension. Core does not ship an OTLP exporter.
+Tracers that want OTLP / OpenTelemetry shape implement that mapping in a [Logger](Loggers) extension. Core does not ship an OTLP exporter.
 
 ---
 
 ## The event bus as telemetry source
 
-The primary observability surface is the [Event Bus](../core/Event-Bus). Loggers, UIs, and debuggers subscribe to it. Filters let a subscriber take only what it needs:
+The primary observability surface is the [Event Bus](Event-Bus). Loggers, UIs, and debuggers subscribe to it. Filters let a subscriber take only what it needs:
 
 | Subscriber intent | Filter |
 |---|---|
@@ -71,7 +71,7 @@ The primary observability surface is the [Event Bus](../core/Event-Bus). Loggers
 | "Alert on security events" | `kinds = [ProjectTrusted, MCPServerTrusted, ToolCallDenied, ...]` |
 | "Measure tool durations" | `kinds = [ToolInvocationStarted, ToolInvocationSucceeded, ToolInvocationFailed]` |
 
-Filters are declared in the logger's contract. See [Loggers](../contracts/Loggers).
+Filters are declared in the logger's contract. See [Loggers](Loggers).
 
 ---
 
@@ -90,7 +90,7 @@ Events **describe**. Audit **records**. Many events produce an audit record; not
 
 ## Instrumentation that core owns
 
-The set of things core instruments is fixed in v1. Extensions do not add new spans to the kernel; they may emit their own observational events through the [Host API](../core/Host-API):
+The set of things core instruments is fixed in v1. Extensions do not add new spans to the kernel; they may emit their own observational events through the [Host API](Host-API):
 
 | Core-instrumented | Not extensible? |
 |---|---|
@@ -111,13 +111,13 @@ An extension may emit a typed observational event through the Host API:
 - Subject to filter rules on subscribing loggers.
 - Not audited by default — extensions that want durability promote via a Logger, or the core audit emitter with audit class.
 
-Extension events must not imply control. The bus is projection only. See [Event Bus](../core/Event-Bus).
+Extension events must not imply control. The bus is projection only. See [Event Bus](Event-Bus).
 
 ---
 
 ## Redaction
 
-Events and audit records carry **references** to secrets, never values. Loggers with `redactSecrets: true` apply best-effort redaction as a second line of defense. See [Secrets Hygiene](../security/Secrets-Hygiene).
+Events and audit records carry **references** to secrets, never values. Loggers with `redactSecrets: true` apply best-effort redaction as a second line of defense. See [Secrets Hygiene](Secrets-Hygiene).
 
 A logger that wants unredacted output (debug logger on disk) opts in explicitly. That choice is recorded in the session manifest for the logger's origin entry.
 
@@ -127,7 +127,7 @@ A logger that wants unredacted output (debug logger on disk) opts in explicitly.
 
 Correlation IDs and spans are generated at emission time; they are non-deterministic (time-based / random). Workflows relying on deterministic replays should treat observability output as non-essential — the determinism tests cover behavior, not trace content.
 
-See [Determinism and Ordering](../runtime/Determinism-and-Ordering).
+See [Determinism and Ordering](Determinism-and-Ordering).
 
 ---
 
@@ -139,11 +139,11 @@ Extensions report health via [Health and Diagnostics](Health-and-Diagnostics) �
 
 ## Related pages
 
-- [Event Bus](../core/Event-Bus)
-- [Event and Command Ordering](../core/Event-and-Command-Ordering)
+- [Event Bus](Event-Bus)
+- [Event and Command Ordering](Event-and-Command-Ordering)
 - [Audit Trail](Audit-Trail)
 - [Health and Diagnostics](Health-and-Diagnostics)
-- [Loggers (contract)](../contracts/Loggers)
-- [Host API](../core/Host-API)
-- [Secrets Hygiene](../security/Secrets-Hygiene)
-- [Determinism and Ordering](../runtime/Determinism-and-Ordering)
+- [Loggers (contract)](Loggers)
+- [Host API](Host-API)
+- [Secrets Hygiene](Secrets-Hygiene)
+- [Determinism and Ordering](Determinism-and-Ordering)

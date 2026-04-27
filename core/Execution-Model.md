@@ -8,7 +8,7 @@ This page is the *why* and *how-they-relate*. The stage sequence itself lives in
 
 ## The unit of work is the turn
 
-A **turn** is one user-visible pass of the [message loop](Message-Loop): input comes in, a request is composed and dispatched to a [Provider](../contracts/Providers), the response is streamed, tool calls are executed, output is rendered. Turns start and end at clear boundaries.
+A **turn** is one user-visible pass of the [message loop](Message-Loop): input comes in, a request is composed and dispatched to a [Provider](Providers), the response is streamed, tool calls are executed, output is rendered. Turns start and end at clear boundaries.
 
 | Boundary | What triggers it |
 |---|---|
@@ -21,7 +21,7 @@ A session is a sequence of turns. See [Session Lifecycle](Session-Lifecycle).
 
 ## Turn stages
 
-Each turn walks through a fixed sequence of **turn stages**. These are the kernel's ABI for the message loop; extensions attach via [Hooks](../contracts/Hooks).
+Each turn walks through a fixed sequence of **turn stages**. These are the kernel's ABI for the message loop; extensions attach via [Hooks](Hooks).
 
 ```mermaid
 stateDiagram-v2
@@ -58,7 +58,7 @@ Post-stage hooks fire only after the stage body completes. If a stage is blocked
 The attached SM does **not** vote on each turn stage boundary. Its authority is concentrated at two places:
 
 - **Turn definition.** When an SM stage execution is the turn, the stage's rendered body is the system prompt, the tool manifest is `allowedTools` plus the injected completion channel, and `turnCap` bounds how many LLM turns `Act` may issue. See [Stage Executions](Stage-Executions).
-- **Tool-call approval inside `TOOL_CALL`.** The stage's `allowedTools` (plus any matching [`grantStageTool`](Interaction-Protocol#grantstagetool) token) determines whether a proposed call runs, is refused, or auto-issues an interaction request for a grant. This is the **SM precedence** axis in [Tool Approvals](../security/Tool-Approvals). Consuming a grant token is SM-approve; the [security-mode gate](../security/Security-Modes) is bypassed; guard hooks still run.
+- **Tool-call approval inside `TOOL_CALL`.** The stage's `allowedTools` (plus any matching [`grantStageTool`](Interaction-Protocol#grantstagetool) token) determines whether a proposed call runs, is refused, or auto-issues an interaction request for a grant. This is the **SM precedence** axis in [Tool Approvals](Tool-Approvals). Consuming a grant token is SM-approve; the [security-mode gate](Security-Modes) is bypassed; guard hooks still run.
 
 > **Invariant.** For gated tool calls, SM authority runs before the mode gate and before guards (guard-deny still wins in any mode). Hooks observe or transform what core allowed to happen; they do not reorder SM authority.
 
@@ -72,7 +72,7 @@ Most of a turn is sequential. Concurrency appears in a few well-defined places.
 
 The provider may emit multiple tool calls in one response. Core dispatches them with bounded parallelism. Each tool call runs its own pre/post hooks and, where applicable, its own approval prompt.
 
-Approval prompts are **serialized** through the active [interactor](../runtime/Headless-and-Interactor) in tool-call order — the UI never faces two approval dialogs at once. See [Parallel Tool Approvals flow](../flows/Parallel-Tool-Approvals).
+Approval prompts are **serialized** through the active [interactor](Headless-and-Interactor) in tool-call order — the UI never faces two approval dialogs at once. See [Parallel Tool Approvals flow](Parallel-Tool-Approvals).
 
 ### Streaming
 
@@ -80,7 +80,7 @@ Approval prompts are **serialized** through the active [interactor](../runtime/H
 
 ### Hook ordering
 
-Hooks within a stage run in ordering-manifest order (see [Extension Discovery](../runtime/Extension-Discovery)). Transform hooks pass their output to the next transform hook's input. Observer hooks run concurrently with each other and must not mutate state observable to others. Guard hooks run in order and short-circuit on first deny.
+Hooks within a stage run in ordering-manifest order (see [Extension Discovery](Extension-Discovery)). Transform hooks pass their output to the next transform hook's input. Observer hooks run concurrently with each other and must not mutate state observable to others. Guard hooks run in order and short-circuit on first deny.
 
 ---
 
@@ -117,7 +117,7 @@ stud-cli is single-session-at-a-time in v1. Inside a session:
 - **Turns do not overlap.** A new turn cannot start until the current turn's `RENDER` has fired (non-SM turn) or the current stage execution / fan-out group has finished its `SessionTurnEnd` (SM-driven turn).
 - **Parallel fan-out runs as one compound turn.** When an attached SM's `Next()` returns `execution: "parallel"`, every sibling plus the optional `join` run under a single `SessionTurnStart` / `SessionTurnEnd` pair. Individual sibling `Exit`s do not fire session turn events. See [Stage Executions § Turn boundary and persistence](Stage-Executions#turn-boundary-and-persistence).
 - **Commands** can run concurrently with a turn — they act on the main session but do not gate turns, and the turn does not gate them. See [Command Model](Command-Model). Commands that mutate session state use Host API session accessors which serialize mutations.
-- **Hot reload** holds at stage boundaries. A reload request waits for the current stage (or current compound fan-out turn, when one is active) to complete, swaps the extension set, and revises the [session manifest](Session-Manifest). Some categories cannot reload mid-turn; see [Extension Reloading](../runtime/Extension-Reloading).
+- **Hot reload** holds at stage boundaries. A reload request waits for the current stage (or current compound fan-out turn, when one is active) to complete, swaps the extension set, and revises the [session manifest](Session-Manifest). Some categories cannot reload mid-turn; see [Extension Reloading](Extension-Reloading).
 
 ---
 
@@ -125,13 +125,13 @@ stud-cli is single-session-at-a-time in v1. Inside a session:
 
 | Surface | Role in the execution model |
 |---|---|
-| [State Machines](../contracts/State-Machines) | Author the pipeline. A sequential SM stage execution is itself a turn; a parallel fan-out group (siblings + optional join) runs as a single compound turn. See [Stage Executions § Turn boundary and persistence](Stage-Executions#turn-boundary-and-persistence). Authoritative for tool-call approval via the stage's `allowedTools` + `grantStageTool` tokens. |
-| [Hooks](../contracts/Hooks) | Turn-stage-scoped interception: transform (rewrite), observer (witness), guard (vote). |
-| [Commands](../contracts/Commands) | Orthogonal to turns. Act on the main session via Host API session accessors. |
+| [State Machines](State-Machines) | Author the pipeline. A sequential SM stage execution is itself a turn; a parallel fan-out group (siblings + optional join) runs as a single compound turn. See [Stage Executions § Turn boundary and persistence](Stage-Executions#turn-boundary-and-persistence). Authoritative for tool-call approval via the stage's `allowedTools` + `grantStageTool` tokens. |
+| [Hooks](Hooks) | Turn-stage-scoped interception: transform (rewrite), observer (witness), guard (vote). |
+| [Commands](Commands) | Orthogonal to turns. Act on the main session via Host API session accessors. |
 | [Event Bus](Event-Bus) | Projection channel. Tokens, stage transitions, audit events. Never authoritative. |
 | [Interaction Protocol](Interaction-Protocol) | Typed request/response where core blocks on an interactor's answer. |
-| [Providers](../contracts/Providers) | Own the `SEND_REQUEST` and `STREAM_RESPONSE` bodies on behalf of core. |
-| [Tools](../contracts/Tools) | Run inside the `TOOL_CALL` stage. Local or remote (MCP). |
+| [Providers](Providers) | Own the `SEND_REQUEST` and `STREAM_RESPONSE` bodies on behalf of core. |
+| [Tools](Tools) | Run inside the `TOOL_CALL` stage. Local or remote (MCP). |
 
 ---
 
@@ -143,8 +143,8 @@ Non-deterministic sources visible in the execution model:
 
 - **Sampling** inside the provider.
 - **Retries** on provider or tool failure.
-- **Compaction** (if the turn crosses the compaction threshold). See [Compaction and Memory](../context/Compaction-and-Memory).
+- **Compaction** (if the turn crosses the compaction threshold). See [Compaction and Memory](Compaction-and-Memory).
 - **User approvals** (wall-clock timing, user decision).
 - **Clock and time**.
 
-A [State Machine](../contracts/State-Machines) aiming for replay-level determinism should structure its session to avoid these surfaces or handle them explicitly. See [Determinism and Ordering](../runtime/Determinism-and-Ordering) for the full list.
+A [State Machine](State-Machines) aiming for replay-level determinism should structure its session to avoid these surfaces or handle them explicitly. See [Determinism and Ordering](Determinism-and-Ordering) for the full list.
