@@ -31,7 +31,7 @@ Events describe; commands decide. Event subscribers are not an authority path fo
 
 ## Command ordering guarantees
 
-Commands dispatched via the interactor are serialized FIFO per session. If `/a` and `/b` arrive in that order, `/b` does not start until `/a` completes, even when they are submitted in overlapping windows.
+Commands dispatched via any UI are serialized FIFO per session. If `/a` and `/b` arrive in that order, `/b` does not start until `/a` completes, even when they are submitted in overlapping windows.
 
 Within a command handler, events may be emitted. Those event observations keep their monotonic turn timestamp and are delivered through the same single-threaded event bus. Commands themselves do not interleave with other commands in the same session.
 

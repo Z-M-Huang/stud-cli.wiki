@@ -31,7 +31,7 @@ flowchart LR
 
 ## The decision table
 
-The SM does **not** answer individual approval requests. The stage's `allowedTools` declares the envelope deterministically; mid-`Act` out-of-envelope proposals become `grantStageTool` requests routed to the interactor.
+The SM does **not** answer individual approval requests. The stage's `allowedTools` declares the envelope deterministically; mid-`Act` out-of-envelope proposals become `grantStageTool` requests routed to active interactors.
 
 | SM | Proposal | Mode | Interactor | Result |
 |---|---|---|---|---|
@@ -47,7 +47,7 @@ The SM does **not** answer individual approval requests. The stage's `allowedToo
 
 ---
 
-## Why SM makes any mode headless-safe
+## Why SM can make headless runs deterministic
 
 An attached SM's current stage owns the approval posture through its declared `allowedTools`:
 
@@ -99,7 +99,7 @@ Subscribers and interactors are not mutually exclusive — a UI may declare both
 In a headless session:
 
 - No interactor prompts. The UI subscribers (loggers, file-based output) observe only.
-- The attached SM's stage `allowedTools` is the sole decision-maker for tool approvals.
+- The attached SM's stage `allowedTools` is the sole predeclared approval envelope; out-of-envelope proposals still require an interactor or the headless emit-and-halt path.
 - Compaction / auth / model-pick questions that would ordinarily ask the user either resolve via SM or fail deterministically.
 
 `Auth.DeviceCode` interaction is **not** headless-safe without an interactor — the device code flow requires a human to complete the OAuth step. A headless session relying on device-code auth will fail unless credentials are pre-provisioned through [Env Provider](Env-Provider).
@@ -148,7 +148,7 @@ See [Launch Arguments](Launch-Arguments) for the full flag set.
 
 ## Serialized parallel approvals
 
-When multiple tool calls fan out and need approval, they are **serialized** through the interactor. For each proposed call, SM precedence runs first: calls in the stage's `allowedTools` (or covered by a matching one-shot grant token) are SM-approved; out-of-envelope calls cause core to auto-issue a `grantStageTool` interaction that the interactor prompts for in sequence. See [Tool Approvals](Tool-Approvals), [Parallel Tool Approvals](Parallel-Tool-Approvals).
+When multiple tool calls fan out and need approval, core **serializes** approval prompts before fanning each prompt out to active interactors. For each proposed call, SM precedence runs first: calls in the stage's `allowedTools` (or covered by a matching one-shot grant token) are SM-approved; out-of-envelope calls cause core to auto-issue a `grantStageTool` interaction in sequence. See [Tool Approvals](Tool-Approvals), [Parallel Tool Approvals](Parallel-Tool-Approvals).
 
 ---
 
@@ -157,14 +157,14 @@ When multiple tool calls fan out and need approval, they are **serialized** thro
 The `MissingInteractor` warning becomes a hard error on first approval need. The error shape:
 
 ```
-error: session requires approval but no interactor is attached
+error: session requires approval but no interactor is active
   session.id: …
   requestedBy: tool <name>
   mode: ask
   sm: none
 
 suggestion:
-  - attach an interactor
+  - enable a UI with the interactor role
   - start the session in yolo mode (inside a container) — mode is session-fixed
   - attach a State Machine
 ```

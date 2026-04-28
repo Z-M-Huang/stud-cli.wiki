@@ -30,11 +30,14 @@ classDiagram
         discoveryRules : DiscoveryRules
         reloadBehavior : in-turn
         name : string
+        description : string
+        argumentHint : string?
+        category : string?
         argsSchema : JSONSchema
     }
 ```
 
-A command declares a `name` (without the leading `/`), an `argsSchema` for parsed arguments, and a handler registered through the common [Extension Lifecycle](Extension-Lifecycle).
+A command declares a `name` (without the leading `/`), a human description, an `argsSchema` for parsed arguments, and a handler registered through the common [Extension Lifecycle](Extension-Lifecycle). `argumentHint` and `category` are optional display metadata for command palettes and help output; they do not affect dispatch identity.
 
 ---
 
@@ -123,6 +126,22 @@ Commands are an **unordered** category. Each command has a unique name; dispatch
 
 ---
 
+## Catalog and completion
+
+Core exposes a side-effect-free command catalog to UIs and scripts:
+
+| Surface | Meaning |
+|---|---|
+| `commands.list()` | Returns name, aliases, description, argument hint, category, origin layer, source extension, and turn-safety metadata. |
+| `commands.complete(input, cursor)` | Returns pure suggestions for the current command-line draft. |
+| `commands.dispatch(name, args)` | Executes the command through the authoritative command bus. |
+
+`list()` and `complete()` are projection surfaces. They do not run command handlers, read secrets, or mutate session state. A TUI slash palette uses them to render dropdowns, but pressing Enter still dispatches through `commands.dispatch()`.
+
+Completion providers are allowed for command-specific arguments (for example `/model` listing configured provider/model pairs), but they must be side-effect-free and cancellable. Long-running discovery belongs in command state or cached metadata, not on the keystroke path.
+
+---
+
 ## Reload behavior
 
 `reloadBehavior: in-turn`. Commands can be reloaded at any stage boundary; a reload that removes a currently-active handler completes the in-flight invocation, then drops the handler.
@@ -156,11 +175,17 @@ A command does not:
 | `/resume` | Resume a session by ID from the active Session Store. |
 | `/reload` | Re-run discovery and validation across scopes; apply reload per category. |
 | `/tools` | List tools with origin layer and sensitivity. |
+| `/ui` | List active UI extensions, roles, and default-TUI region contributions. |
 | `/sm attach` | Attach a named State Machine (between turns only). |
 | `/sm detach` | Detach the current State Machine. |
-| `/interactor` | Set the active interactor among loaded UIs. |
 
 See [Bundled commands](Bundled) for the operator view.
+
+`/model` with no arguments is interactive-UI friendly: a UI may open a provider/model picker from the command catalog. The selected pair still dispatches through `/model`, runs [Capability Negotiation](Capability-Negotiation), and leaves the current provider/model unchanged on hard mismatch.
+
+Prompt-backed slash entries are commands too. The prompt-command bridge reads the [Prompt Registry](Prompt-Registry), exposes registered prompts as catalog entries, renders the selected prompt through the registry, and inserts or submits the rendered content through the normal input path.
+
+There is no bundled `/interactor <id>` selector in the multi-interactor model. UI extensions are enabled or disabled through UI extension config and `/reload`; every active UI with the `interactor` role participates in Interaction Protocol fan-out.
 
 ---
 

@@ -49,7 +49,7 @@ If you cite one of these, cite it in full. Partial citations drift.
 
 Load-bearing words, listed alphabetically:
 
-- **active** — the currently-selected instance(s) of a category, governed by `activeCardinality`. For cardinality-one categories there is exactly one (one active Session Store; one attached SM). For unlimited categories, every loaded extension whose role is enabled is active (multiple active interactors fan out concurrently per the UI contract).
+- **active** — the currently-selected instance(s) of a category, governed by `activeCardinality`. For cardinality-one categories there is exactly one (one active Session Store; one attached SM). For unlimited categories, every loaded extension whose role is enabled is active (UI may have multiple active subscribers, interactors, and region contributors per the UI contract).
 - **attached** — the SM that is currently governing the session (same idea as "active" but the verb the SM contract uses).
 - **bundled** — ships immutable inside the package.
 - **built-in** — avoid on normative pages. Prefer `bundled` or `core`.

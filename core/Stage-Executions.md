@@ -10,7 +10,7 @@ A **stage execution** is a single running instance of an SM [stage](Glossary#sta
 
 - Same [Session Manifest](Session-Manifest). No separate manifest, no manifest tree. The session-internal `revisionId` is unchanged across stages within the same session — stages do not bump it.
 - Same active [Session Store](Session-Store). The stage's durable output lands in the SM's state slot; see [Turn boundary and persistence](#turn-boundary-and-persistence) below.
-- Same [interactor](Glossary#interactor). Every `ctx.host.interaction.request(...)` from inside a stage routes to the orchestrator's interactor (the CLI TUI or whatever UI is attached).
+- Same active [interactor](Glossary#interactor) set. Every `ctx.host.interaction.request(...)` from inside a stage routes through the orchestrator session's active interactors (for example, the bundled TUI plus any other enabled interactor-capable UI).
 - Same provider and model. A stage inherits the orchestrator's choices at the moment the stage starts.
 - Same [security mode](Security-Modes). Mode is session-fixed (safety-critical invariant) — stages never reset it.
 
@@ -44,7 +44,7 @@ flowchart LR
 | Tool set | Inherited at start | Yes — `allowedTools` narrows; names never re-resolved | [Stage Definitions](Stage-Definitions) |
 | Extension set | Inherited at start | No — stages do not enable additional extensions | [Session Manifest](Session-Manifest) |
 | Trust decisions | Inherited at start | No — project trust etc. are session-scoped | [Project Trust](Project-Trust) |
-| Interactor | Inherited at start | No — one interactor per session | [Interaction Protocol](Interaction-Protocol) |
+| Interactor set | Inherited at start | No — stages use the orchestrator session's active interactors | [Interaction Protocol](Interaction-Protocol) |
 | Provider / model | Inherited at start | No in v1 — stage-level selection is out of scope | [Providers](Providers) |
 | Security mode | Inherited at start | No — mode is session-fixed | [Security Modes](Security-Modes) |
 | Provider prompt cache, rate-limit counters | Ambient / session-wide | — | provider-specific |
@@ -113,14 +113,14 @@ Default chat without an attached SM, and user-facing turns that bypass the pipel
 
 ## One-shot tool grants
 
-During stage `Act`, the LLM may propose a tool call that is not in `allowedTools`. **Core auto-issues a `grantStageTool` interaction request** against the orchestrator's interactor; the stage author does not invoke this directly. The request is the system's deterministic response to an out-of-envelope proposal.
+During stage `Act`, the LLM may propose a tool call that is not in `allowedTools`. **Core auto-issues a `grantStageTool` interaction request** through the orchestrator session's active interactors; the stage author does not invoke this directly. The request is the system's deterministic response to an out-of-envelope proposal.
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant LLM as LLM (in Act)
     participant Core as core
-    participant Interactor as orchestrator interactor
+    participant Interactor as active interactors
     LLM->>Core: tool call outside allowedTools
     Core->>Core: "mint proposalId +<br/>argsDigest"
     Core->>Interactor: "grantStageTool request<br/>(stageExecId, attempt,<br/>proposalId, tool, argsDigest,<br/>argsSummary)"
@@ -211,7 +211,7 @@ Every stage-execution boundary emits an audit record, correlated by orchestrator
 |---|---|
 | `StageEntered` | Stage execution begins — emitted as the first step of `Setup`, before any validation. A Setup-phase `StageInitFailed` emits after `StageEntered`. |
 | `StageCheckGateResult` | `CheckGate` returns. Records the outcome and the policy. |
-| `StageGranted` | A `grantStageTool` round trip resolves. Records the request fields, the interactor's verdict (`approve`, `deny`, `defer`), and the minted token ID on approve. |
+| `StageGranted` | A `grantStageTool` round trip resolves. Records the request fields, the winning interactor's verdict (`approve`, `deny`, `defer`), and the minted token ID on approve. |
 | `StageAssertOutcome` | Assert returns (`ok`, `retry`, or `fail`). A `retry` re-enters Act; earlier attempts are preserved on `ctx.attempts[i]`. |
 | `StageExited` | `Exit` runs. Records verdict, attempt count, transcript digest. |
 | `StageCancelled` | Strict cancel fired before Exit. Records the cause (user cancel, sibling failure). |

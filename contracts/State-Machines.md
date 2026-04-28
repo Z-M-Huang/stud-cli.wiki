@@ -73,7 +73,7 @@ flowchart LR
 
 Each stage runs the lifecycle `Setup → Init → CheckGate → Act → Assert → Exit`, then `Next()` produces a [`NextResult`](Glossary#nextresult) that names successor stages and their execution mode (`sequential` or `parallel`) plus an optional `join` stage. The lifecycle is specified once in [SM Stage Lifecycle](SM-Stage-Lifecycle).
 
-A stage execution runs **inside the orchestrator session** — same session manifest, same `revisionId`, same store, same interactor, same provider. Stages are **not** sessions; they are fresh-LLM-transcript blocks within the orchestrator session. This invariant is owned by [Stage Executions](Stage-Executions), which also specifies extension-set inheritance, consent inheritance, and the `grantStageTool` one-shot grant flow.
+A stage execution runs **inside the orchestrator session** — same session manifest, same `revisionId`, same store, same active interactor set, same provider. Stages are **not** sessions; they are fresh-LLM-transcript blocks within the orchestrator session. This invariant is owned by [Stage Executions](Stage-Executions), which also specifies extension-set inheritance, consent inheritance, and the `grantStageTool` one-shot grant flow.
 
 The SM contract is silent on any additional sessions an extension's script may create through the [Host API](Host-API) for its own purposes. Those are not stages and are not governed by this contract.
 
@@ -89,7 +89,7 @@ These are load-bearing and repeat across the wiki where a reader may land cold:
 - **No SM attached → mode gate applies.** The mode gate is the fallback, not a co-equal. When an SM is attached, out-of-envelope proposals route through `grantStageTool` — **not** through `ask` / `yolo` / `allowlist`.
 - **SM is orthogonal to commands.** Commands act on the orchestrator session; SM does not gate commands; commands do not gate SM. See [Command Model](Command-Model).
 
-The SM does not have a per-call "defer" verdict; there is no stage-author callback invoked per proposal. Its only levers are `allowedTools` at definition time and the interactor's response to the core-auto-issued `grantStageTool` interaction.
+The SM does not have a per-call "defer" verdict; there is no stage-author callback invoked per proposal. Its only levers are `allowedTools` at definition time and the winning interactor response to the core-auto-issued `grantStageTool` interaction.
 
 See [Security Modes](Security-Modes) and [Tool Approvals](Tool-Approvals).
 
@@ -242,14 +242,14 @@ An SM reads and writes only through the [Host API](Host-API):
 - `host.session.stateSlot(ownId)` — its own state slot (required).
 - `host.events.subscribe(…)` — observe the orchestrator session.
 - `host.audit` — every stage transition, gate outcome, and one-shot grant is audited.
-- `host.interaction.request(…)` — an SM may drive the [Interaction Protocol](Interaction-Protocol) through the orchestrator's interactor for kinds the SM category owns (e.g., `Confirm`, `Select`, `Ask`). `grantStageTool` is **not** SM-invocable: core auto-issues it when the LLM proposes a tool call that falls outside the current stage's `allowedTools`. The stage's only levers over grants are `allowedTools` at definition time and `Assert`'s view of `grants[]` after the fact.
+- `host.interaction.request(…)` — an SM may drive the [Interaction Protocol](Interaction-Protocol) through the orchestrator session's active interactors for kinds the SM category owns (e.g., `Confirm`, `Select`, `Ask`). `grantStageTool` is **not** SM-invocable: core auto-issues it when the LLM proposes a tool call that falls outside the current stage's `allowedTools`. The stage's only levers over grants are `allowedTools` at definition time and `Assert`'s view of `grants[]` after the fact.
 
 An SM does not:
 
 - Gate or be gated by commands.
 - Read another extension's state slot.
 - Bypass the event-bus projection rule.
-- Replace the orchestrator's interactor with a stage-local one.
+- Replace the orchestrator session's active interactor set with a stage-local one.
 
 ---
 

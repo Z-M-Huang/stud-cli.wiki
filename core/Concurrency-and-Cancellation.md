@@ -19,7 +19,7 @@ A turn has a few bounded pockets of parallelism:
 
 Most of a turn is sequential. Parallelism is opt-in where it is safe and helpful; it is not a default mode.
 
-The "parallel stage cap" is the session-configured maximum for simultaneously in-flight SM stage executions in a fan-out. Its default is modest (single-digit) because each stage execution is a full LLM transcript and the interactor's prompt bandwidth is the limiting resource. A `NextResult` that names more stages runs them in scheduler-chosen batches; the eventual join waits for all.
+The "parallel stage cap" is the session-configured maximum for simultaneously in-flight SM stage executions in a fan-out. Its default is modest (single-digit) because each stage execution is a full LLM transcript and human approval bandwidth is the limiting resource. A `NextResult` that names more stages runs them in scheduler-chosen batches; the eventual join waits for all.
 
 ---
 
@@ -122,7 +122,7 @@ sequenceDiagram
 Constraints on parallel calls:
 
 - **Independence.** Tools are called in parallel only when the model proposes them as parallel-safe. Serial dependencies are serialized.
-- **Approval serialization.** Approvals go through a single active [Interaction Protocol](Interaction-Protocol) interactor; see [Parallel Tool Approvals flow](Parallel-Tool-Approvals). Approvals are FIFO in tool-call order; the tool does not execute until its approval lands.
+- **Approval serialization.** Core serializes approvals in FIFO tool-call order, then fans each request out through the active [Interaction Protocol](Interaction-Protocol) interactors; see [Parallel Tool Approvals flow](Parallel-Tool-Approvals). The tool does not execute until the winning approval lands.
 - **Cancellation fairness.** A cancel applies to all in-flight parallel calls at once.
 
 ---
@@ -134,7 +134,7 @@ Core applies backpressure at three points:
 | Point | Mechanism |
 |---|---|
 | Event bus to subscribers | Each subscriber has a bounded queue; overflow drops with a warning event, never blocks the producer. |
-| Interaction protocol | Requests block the calling stage until the interactor answers. No timeout on user answers by default (configurable). |
+| Interaction protocol | Requests block the calling stage until an active interactor answers. No timeout on user answers by default (configurable). |
 | Tool execution | Per-tool `timeoutMs`; per-turn aggregate cap. |
 
 The event bus is explicitly non-authoritative (see [Event Bus](Event-Bus)). A slow subscriber does not slow the turn — it loses events instead. Extensions that require reliable delivery subscribe as loggers (see [Loggers](Loggers)).

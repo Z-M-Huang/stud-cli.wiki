@@ -24,6 +24,8 @@ classDiagram
         +prompt : PromptReader
         +resource : ResourceReader
         +context : ContextContributor
+        +commands : CommandSurface
+        +metrics : RuntimeReader
     }
     class EnvReader {
         +get(name) : value | undefined
@@ -67,6 +69,16 @@ classDiagram
     class ContextContributor {
         +contribute(fragment)
     }
+    class CommandSurface {
+        +list() : CommandRef[]
+        +complete(input, cursor) : Completion[]
+        +dispatch(name, args) : CommandResult
+    }
+    class RuntimeReader {
+        +snapshot() : RuntimeSnapshot
+        +subscribe(handler) : Unsubscribe
+        +subscribeToTokens(handler) : Unsubscribe
+    }
     HostAPI --> EnvReader
     HostAPI --> ConfigReader
     HostAPI --> EventPublisher
@@ -78,6 +90,8 @@ classDiagram
     HostAPI --> PromptReader
     HostAPI --> ResourceReader
     HostAPI --> ContextContributor
+    HostAPI --> CommandSurface
+    HostAPI --> RuntimeReader
 ```
 
 ---
@@ -138,7 +152,7 @@ Only certain contexts are allowed to request interactions:
 - Core asking for approval (tool calls, destructive commands).
 - Providers asking for auth (`Auth.DeviceCode`, `Auth.Password`).
 - Commands asking to confirm a destructive action.
-- SMs asking to `Confirm`, `Select`, or `Ask` from the orchestrator's interactor at stage boundaries.
+- SMs asking to `Confirm`, `Select`, or `Ask` through the orchestrator session's active interactors at stage boundaries.
 
 `grantStageTool` is **core-only**. It is auto-issued when an LLM proposal inside a driving SM stage falls outside `allowedTools`; no extension category — SM included — may invoke it through `interaction.request(...)`. See [Interaction Protocol § grantStageTool](Interaction-Protocol#grantstagetool).
 
@@ -218,6 +232,85 @@ Available to [Context Providers](Context-Providers) only. The contributor hands 
 | `contribute(fragment)` | Submit a context fragment (prompt text, reference pointer, or system message) for this turn. |
 
 Fragments are subject to per-provider budget, capability-flag enforcement, and provenance labeling. See [Context Assembly](Context-Assembly).
+
+---
+
+## `commands` — CommandSurface
+
+Available to UI and Command extensions. Other extension categories receive a stub that rejects dispatch attempts.
+
+| Call | Semantics |
+|---|---|
+| `list()` | Return a UI-safe command catalog snapshot: names, aliases, descriptions, argument hints, categories, source extension, and turn-safety metadata. |
+| `complete(input, cursor)` | Return side-effect-free completion suggestions for a slash-command draft. |
+| `dispatch(name, args)` | Invoke the command dispatcher. This is the only authoritative command execution path. |
+
+`list()` and `complete()` are projection surfaces for slash palettes and help views. They do not run handlers and do not expose secrets. `dispatch()` emits the normal command events and audit records described by [Command Model](Command-Model).
+
+---
+
+## `metrics` — RuntimeReader
+
+A read-only projection of runtime state. Available to **every** extension. Designed for plugin extensibility: a third-party UI region, alternate header, or sidebar should be able to render real information (the list of MCP servers with their connection status, every loaded tool with its source layer and `allowedNow` resolution, the current state-machine stack) without reaching into core internals.
+
+`metrics` is **projection only**. It carries no authority. Extensions cannot mutate state through it; subscribing or snapshotting does not change session behavior.
+
+| Call | Semantics |
+|---|---|
+| `snapshot()` | Returns a deeply-readonly `RuntimeSnapshot` capturing the current view of session, provider, tokens, context, tools, MCP, state machine, diagnostics, UIs, hooks, and every loaded extension. |
+| `subscribe(handler)` | Calls `handler` with a fresh snapshot when underlying state changes. Debounced at the collector (default 60 ms) to avoid render thrash. Returns an unsubscribe function. |
+| `subscribeToTokens(handler)` | Fine-grained subscription for the high-rate `tokens` slice during streaming. Use when a widget intentionally wants every delta. Bypasses the snapshot debounce. |
+
+### Snapshot shape
+
+`RuntimeSnapshot` is a tree of named slices. Each slice surfaces structured detail, not just counts:
+
+| Slice | Surfaces |
+|---|---|
+| `session` | Session id, started-at, last-turn-at, turn count, cwd, project trust, security mode, online indicator. |
+| `provider` | Current provider/model + capability flags (streaming, tool calling, thinking, context window); list of available providers with the same shape. |
+| `tokens` | Cumulative input/output token totals plus the last turn's input/output. |
+| `context` | Used tokens, optional window tokens, optional percent, count of context-provider fragments included in last compose. |
+| `tools` | List of `ToolInfo` (id, name, description, source layer, sensitivity, `allowedNow`, approval key, invocation counters), plus `activeCount` / `totalCount`. |
+| `mcp` | List of `McpServerInfo` (id, transport, status, prompt/resource/tool counts, last error), plus `connectedCount` / `configuredCount`. |
+| `stateMachine` | Optional. Attached SM id, current stage, stage stack, turn cap, turn count, last `NextResult`. |
+| `diagnostics` | Counts by level, plus a redacted ring buffer of recent items (default last 50). |
+| `ui` | List of `UiInfo` (id, roles, target UI for region contributors, region contributions, active flag). |
+| `hooks` | List of `HookInfo` (id, stage, point, kind). |
+| `extensions` | Every loaded extension across categories (id, kind, contract version, source layer, active flag). |
+
+Per-item shapes are normative; field-level additions are minor; field removals or renames are major. See [Versioning and Compatibility](Versioning-and-Compatibility).
+
+### Privacy guarantees
+
+This surface is the most powerful read API in the system. The following invariants apply:
+
+- **No env values, secrets, or credential references.** `RuntimeSnapshot` has no path to environment values, the `env` map in `settings.json`, or the resolved value of any secret reference. Invariant 2 of the [LLM Context Isolation](LLM-Context-Isolation) safety set still holds.
+- **No `settings.json` content.** `config` per-extension blocks are not exposed through `metrics`. An extension that needs its own config still uses `config.readOwn()`.
+- **`DiagnosticItem.message` is human-safe.** Stack traces and error chains stay in the audit path; what surfaces here is the redacted message form already shown to users.
+- **Deeply readonly.** Implementations return frozen objects; `subscribe` handlers receive frozen objects. The intent is structural enforcement, not just a TypeScript hint.
+
+### Usage from a UI region plugin
+
+A status-line widget contributed by a third-party UI extension reads runtime state through this surface and re-renders on subscription:
+
+```ts
+const sub = host.metrics.subscribe((snap) => {
+  const summary = snap.mcp.servers
+    .map((s) => `${s.id}:${s.status}`)
+    .join(", ");
+  controller.updateItem({ id: "mcp-detail", label: "MCP", value: summary });
+});
+// Returned unsubscribe should be called from the contribution's deactivate hook.
+```
+
+Region plugins do **not** receive raw provider credentials, raw env, another extension's state slot, or direct tool-call authority through `metrics` (or any other host service). See [UI](UI) and [Extension Isolation](Extension-Isolation).
+
+### Performance
+
+- The collector publishes a snapshot once per logical state change, debounced to ~60 ms by default. A burst of token deltas during streaming produces at most one debounced snapshot per debounce window plus the per-delta `subscribeToTokens` events.
+- Snapshots are immutable references. Successive calls to `snapshot()` may return the **same** object until state changes (referential stability), allowing efficient memoization in renderers.
+- The reader does no I/O. All sources push into the collector during their normal flow (provider stream, tool registry, MCP client, SM lifecycle, diagnostics buffer).
 
 ---
 

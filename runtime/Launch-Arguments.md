@@ -41,7 +41,7 @@ Resumes the latest persisted session.
 
 ### `--headless`
 
-Starts the session with no interactor attached.
+Starts the session with no active interactor.
 
 | | |
 |---|---|

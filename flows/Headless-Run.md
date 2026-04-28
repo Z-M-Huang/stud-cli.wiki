@@ -8,7 +8,7 @@ stud-cli invoked without an interactive TUI — typical for scripts, CI, and SM-
 
 The SM × mode × interactor decision table is canonical in [Headless and Interactor](Headless-and-Interactor). The three runnable headless shapes are:
 
-- **SM attached (any mode).** SM decides; interactor unused. Headless-safe.
+- **SM attached with a complete tool envelope (any mode).** In-envelope tool calls run without prompts. Out-of-envelope proposals still emit-and-halt unless `--yolo` is used.
 - **No SM, `yolo`.** Tool calls proceed without prompts. Headless-safe.
 - **No SM, `ask` / `allowlist`.** Fails at the first approval need. Misconfig.
 
@@ -41,7 +41,7 @@ sequenceDiagram
     Core-->>Script: session complete
 ```
 
-The SM's stage-level `allowedTools` decides every tool call. No interactor needed. This is the **recommended headless posture for deterministic workflows**. See [State Machine Workflow](State-Machine-Workflow) for the full pipeline walkthrough and [Stage Executions](Stage-Executions) for what happens when the LLM proposes a tool outside `allowedTools` in a headless session.
+The SM's stage-level `allowedTools` decides every in-envelope tool call. No interactor is needed when the workflow predeclares the full tool envelope. This is the **recommended headless posture for deterministic workflows**. See [State Machine Workflow](State-Machine-Workflow) for the full pipeline walkthrough and [Stage Executions](Stage-Executions) for what happens when the LLM proposes a tool outside `allowedTools` in a headless session.
 
 ---
 
@@ -101,7 +101,7 @@ See [Audit Trail](Audit-Trail).
 
 - **Deterministic batch / CI / unattended workflows** — SM + headless (Flow A). Attach the SM that models the workflow. Mode can be anything; stage `allowedTools` is what actually decides.
 - **Ad-hoc local scripts inside a container** — no SM + `yolo` (Flow B). Accept the tradeoff.
-- **Agentic runs that legitimately need human approval** — do not run headless. Start with an interactor attached (TUI, web UI, Slack bot, etc.).
+- **Agentic runs that legitimately need human approval** — do not run headless. Start with at least one active UI that has the `interactor` role (TUI, web UI, Slack bot, etc.).
 
 ---
 

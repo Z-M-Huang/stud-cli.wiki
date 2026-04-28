@@ -13,7 +13,7 @@ The normative shape of `settings.json` — the user-facing configuration file th
 - The session's resolved **security mode** (subject to CLI override).
 - **Environment indirections** used by extensions that declared env names.
 - **Per-extension configuration** for every loaded extension, keyed by category and extension name.
-- **Active-selector** fields for categories that have a single active member (interactor, Session Store, attached SM, current Provider).
+- **Active-selector** fields for categories that have a single selected member or current choice (Session Store, attached SM, current Provider).
 
 This page lists every documented top-level field, its type, its default, and its merge semantics across scope layers. Specific per-extension fields live on the extension's own contract page and the extension's `configSchema`; this page does not redefine them.
 
@@ -55,7 +55,6 @@ classDiagram
     class ActiveSelectors {
         provider : string
         sessionStore : string
-        interactor : string
         attachedSM : string
     }
     Settings --> Env
@@ -157,7 +156,7 @@ Logging must route debug output through the same redaction pipeline as default o
 |---|---|
 | **Type** | `object` with string selectors. |
 | **Required** | No |
-| **Default** | `{}` — selection falls back to bundled defaults per [Cardinality and Activation](Cardinality-and-Activation#active-selection). |
+| **Default** | `{}` — selection falls back to bundled defaults per [Cardinality and Activation](Cardinality-and-Activation#interaction-with-config-scopes). |
 | **Merge** | Scalar fields: later-layer wins. |
 
 Sub-fields:
@@ -166,8 +165,9 @@ Sub-fields:
 |---|---|---|
 | `active.provider` | The current [Provider](Providers) used for composition. | `/provider` may swap mid-session; `/model` may re-resolve. |
 | `active.sessionStore` | The single active [Session Store](Session-Store). | Single active per session. Resume uses the same store. |
-| `active.interactor` | The single active interactor among loaded UI extensions. | See [UI](UI). |
 | `active.attachedSM` | The attached [State Machine](State-Machines). | Only one SM may be attached at a time; `/sm attach` can change it between turns. |
+
+There is no `active.interactor` selector. UI participation is controlled by the `ui.<name>.disable` / `enabled` configuration for each UI extension. Every enabled UI whose `roles` array includes `interactor` participates in Interaction Protocol fan-out; enabled `region` contributors are composed by their target UI. See [UI](UI) and [Cardinality and Activation](Cardinality-and-Activation).
 
 ---
 

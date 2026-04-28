@@ -45,7 +45,7 @@ Each stage has pre and post [hook points](Hook-Taxonomy). When an [SM is attache
 
 **Intent.** Accept user input (or a command) and start the pass.
 
-**Inputs.** Raw input payload from the UI / command (default-chat turn); or the stage's rendered body from `Init` (SM stage execution).
+**Inputs.** Resolved input payload from the UI / command (default-chat turn); or the stage's rendered body from `Init` (SM stage execution). UIs may render large pasted blocks as placeholders while editing, but the payload handed to core has those placeholders expanded back to the original pasted text in insertion order.
 **Outputs.** A normalized input record attached to the pass.
 
 **Responsibilities.**
@@ -134,12 +134,12 @@ Each stage has pre and post [hook points](Hook-Taxonomy). When an [SM is attache
 
 **Responsibilities.**
 - Run the [authority stack](Tool-Approvals) for each call in order:
-  1. **SM decision.** If an SM stage is driving, the proposed call is checked against the stage's `allowedTools` and matching [`grantStageTool`](Interaction-Protocol#grantstagetool) tokens. In-envelope or token-consuming calls are SM-approved (mode gate bypassed); out-of-envelope calls auto-issue a `grantStageTool` interaction (approval via the interactor is part of this step). If the grant is denied, defers, or no interactor is attached, the proposal is blocked as `GrantDenied` — the mode gate does not see it.
-  2. **Security-mode gate.** Applies only when **no SM is attached**. The mode gate may itself prompt the **interactor** — this is where `ask` mode and allowlist-miss prompts happen. The interactor is part of the mode-gate step, not a separate later stage.
+  1. **SM decision.** If an SM stage is driving, the proposed call is checked against the stage's `allowedTools` and matching [`grantStageTool`](Interaction-Protocol#grantstagetool) tokens. In-envelope or token-consuming calls are SM-approved (mode gate bypassed); out-of-envelope calls auto-issue a `grantStageTool` interaction (approval via the active interactor set is part of this step). If the grant is denied, defers, or no interactor is active, the proposal is blocked as `GrantDenied` — the mode gate does not see it.
+  2. **Security-mode gate.** Applies only when **no SM is attached**. The mode gate may itself prompt the active interactor set — this is where `ask` mode and allowlist-miss prompts happen. Interaction fan-out is part of the mode-gate step, not a separate later stage.
   3. **Guard hooks.** Run on every approved call, **after** approval has been obtained and **before** execute. Guard-deny wins in any mode.
   4. **Execute** via the Tools contract.
 - Execute approved calls via the Tools contract. Local and remote (MCP) execute through the same stage.
-- Serialize approval prompts through the interactor in call order.
+- Serialize approval prompts in call order before fanning each prompt out through active interactors.
 - Collect results; emit them back to the provider for continuation.
 
 **Hook opportunities.**

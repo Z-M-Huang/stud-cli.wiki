@@ -98,7 +98,8 @@ The **loaded** set is fixed at session start (modulo reloads). The **active** se
 | Tools | many | many | config enables |
 | Hooks | many | many (by stage) | config enables |
 | UI subscribers | many | many | config enables |
-| UI interactor | many | **one** | user selection or config |
+| UI interactors | many | many | config enables |
+| UI region contributors | many | many | config enables |
 | Loggers | many | many | config enables |
 | State Machines | many | **one attached** | user selection or config |
 | Commands | many | many | registered on activate |
@@ -136,8 +137,8 @@ Some categories cannot hot-reload:
 | Providers | **No** mid-turn; yes between turns | Capability drift must be re-negotiated |
 | State Machines | **No** mid-turn | SM holds turn-critical state |
 | Session Stores | **No** | One active; changing store mid-session would lose data |
-| UI interactor | Yes between interactions | The active interactor can be swapped when no request is in flight |
-| Hooks, Loggers, Context Providers, Commands, UI subscribers, Tools | Yes at stage boundary | No turn-critical state |
+| UI interactors | Yes between interactions | Interactor-capable UIs can be added, removed, or reloaded when no request is in flight |
+| Hooks, Loggers, Context Providers, Commands, UI subscribers, UI region contributors, Tools | Yes at stage boundary | No turn-critical state |
 
 See [Extension Reloading](Extension-Reloading) for the full table and the `revisionId` bump rules.
 

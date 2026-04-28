@@ -124,12 +124,13 @@ flowchart LR
 
 **Events are projection.** They describe what happened; no control flow rides them.
 
-**Interactions are authoritative.** Core blocks on the interactor's answer when the interaction protocol demands one (for example, a tool-call approval prompt). See [Event Bus](Event-Bus) and [Interaction Protocol](Interaction-Protocol).
+**Interactions are authoritative.** Core blocks until an active interactor answers when the interaction protocol demands one (for example, a tool-call approval prompt). If multiple interactors are active, the first response wins. See [Event Bus](Event-Bus) and [Interaction Protocol](Interaction-Protocol).
 
-The same UI extension typically plays both roles, but the two are different contract slots:
+The same UI extension may play multiple UI roles, but the roles are different contract slots:
 
 - **Many UI subscribers** can coexist.
-- **One active UI interactor** per session.
+- **Many UI interactors** can be active concurrently; each request fans out and the first answer wins.
+- **Many UI region contributors** can target a renderer-local ABI such as the bundled TUI's status line.
 
 See [UI contract](UI) and [Headless and Interactor](Headless-and-Interactor).
 
@@ -180,8 +181,8 @@ flowchart TD
 Key invariants visible here:
 
 - SM precedence is **before** the mode gate.
-- `yolo` skips the interactor but **never** skips the SM.
-- Parallel tool-call approvals are serialized through one interactor.
+- `yolo` skips interaction prompts but **never** skips the SM.
+- Parallel tool-call approvals are serialized by core; each approval prompt then fans out to active interactors.
 - Mode is **session-fixed** — no runtime switch.
 
 See [Security Modes](Security-Modes), [Tool Approvals](Tool-Approvals), and [State Machines contract](State-Machines).
@@ -196,7 +197,7 @@ Extensions are not all the same shape. Grouping them by the axis they change:
 |---|---|
 | **What the session talks to** | Providers, Session Stores, MCP (via core client) |
 | **What runs on the work plane** | Tools (local + remote), Commands |
-| **What sees or shapes traffic** | Hooks, Loggers, Context Providers, UI subscribers |
+| **What sees or shapes traffic / output** | Hooks, Loggers, Context Providers, UI subscribers, UI region contributors |
 | **What governs the turn** | State Machines, UI interactors |
 
 Every extension belongs to one of these axes and one category. A new extension that doesn't fit is a signal either to add a category (rare, goes through the [Extensibility Boundary](Extensibility-Boundary) change process) or to rethink the extension's shape.

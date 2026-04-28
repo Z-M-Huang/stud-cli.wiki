@@ -2,7 +2,7 @@
 
 > `contractVersion`: **1.0.0**
 
-The typed request/response channel between core and the active UI **interactor**. Used for ask-user, approval, and auth/device-code flows. Sits next to the [event bus](Event-Bus) but is a different shape.
+The typed request/response channel between core and active UI **interactors**. Used for ask-user, approval, and auth/device-code flows. Sits next to the [event bus](Event-Bus) but is a different shape.
 
 ---
 
@@ -13,7 +13,7 @@ stud-cli splits cross-actor communication into two rails.
 | Channel | Shape | Direction | Authority |
 |---|---|---|---|
 | [Event Bus](Event-Bus) | pub/sub | core → subscribers | **None** — projection only |
-| **Interaction Protocol** | typed request → response | core ↔ active interactor | **Authoritative** — core blocks on the answer |
+| **Interaction Protocol** | typed request → response | core ↔ active interactors | **Authoritative** — core blocks until one answer wins |
 
 Events describe what happened. Interactions ask for a decision core needs before it can continue. Conflating them is how authority leaks into projection and UIs start to depend on event timing for correctness.
 
@@ -68,7 +68,7 @@ The headless behavior (no active interactor) lives in [Headless and Interactor](
 
 ## Request kinds
 
-The protocol is typed. Core and the interactor share a fixed schema.
+The protocol is typed. Core and interactors share a fixed schema.
 
 | Kind | Prompts for | Blocks stage | Notes |
 |---|---|---|---|
@@ -150,7 +150,7 @@ For the `InteractionAnswered` event payload and the `Session/InteractionAlreadyA
 
 ## Headless and SM behavior
 
-Interaction-request resolution when no interactor is attached — including the `grantStageTool` auto-deny rule — is specified in [Headless and Interactor](Headless-and-Interactor#headless-behavior-per-interaction-kind). Parallel tool-call approvals serialize through the interactor in proposal order; see [Tool Approvals](Tool-Approvals) for the full precedence stack.
+Interaction-request resolution when no interactor is active — including the `grantStageTool` auto-deny rule — is specified in [Headless and Interactor](Headless-and-Interactor#headless-behavior-per-interaction-kind). Parallel tool-call approvals serialize in core by proposal order before each request fans out to active interactors; see [Tool Approvals](Tool-Approvals) for the full precedence stack.
 
 ---
 
@@ -167,7 +167,7 @@ Secrets collected via `Auth.Password` or similar are **never** recorded in the a
 - **Not an event bus.** Subscribers do not see interaction requests; interactors do not see projection events through this channel.
 - **Not a general RPC.** Kinds are enumerated; extensions may not smuggle arbitrary request types.
 - **Not extensible by arbitrary extensions.** Only core originates interaction requests. An extension that wants to ask the user uses a known kind (e.g., a tool uses `Ask`). New kinds go through contract bumps.
-- **Not a sandbox.** Like everything else in v1, the active interactor runs in-process. See [Extension Isolation](Extension-Isolation).
+- **Not a sandbox.** Like everything else in v1, active interactors run in-process. See [Extension Isolation](Extension-Isolation).
 
 ---
 

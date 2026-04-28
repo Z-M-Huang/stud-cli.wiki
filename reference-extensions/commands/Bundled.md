@@ -16,10 +16,10 @@ The set of commands that ship bundled with stud-cli. These are **reference imple
 | `/resume` | Resume a prior session by id. | N/A (invoked before session) |
 | `/reload` | Re-run discovery; apply extension changes. | `turn-safe` (held during in-flight) |
 | `/tools` | List registered tools with origin. | `turn-safe` |
+| `/ui` | List active UI extensions, roles, and default-TUI region contributions. | `turn-safe` |
 | `/providers` | List registered providers with active capabilities. | `turn-safe` |
 | `/sm attach <id>` | Attach a loaded State Machine. | `turn-unsafe` |
 | `/sm detach` | Detach the attached State Machine. | `turn-unsafe` |
-| `/interactor <id>` | Swap the active interactor. | `turn-safe` |
 | `/health` / `/health verbose` | Extension health. | `turn-safe` |
 | `/diagnostics` | Session diagnostics. | `turn-safe` |
 | `/audit` | Query audit records. | `turn-safe` |

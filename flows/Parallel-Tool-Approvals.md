@@ -1,12 +1,12 @@
 # Parallel Tool Approvals
 
-The LLM proposes multiple tool calls in a single turn. Each proposed call needs an approval decision. stud-cli **serializes approval prompts through the single active interactor**, while the tools themselves may still execute in parallel once each approval is in hand.
+The LLM proposes multiple tool calls in a single turn. Each proposed call needs an approval decision. stud-cli **serializes approval prompts in core**, then fans each prompt out to active interactors. The tools themselves may still execute in parallel once each approval is in hand.
 
 ---
 
 ## Setup
 
-- TUI is the active interactor.
+- Default TUI is an active interactor.
 - Mode: `ask`.
 - No SM attached.
 - The model returns three tool calls in one response: `Grep`, `Edit`, `Bash`.
@@ -54,7 +54,7 @@ sequenceDiagram
 
 ## Why serialize approvals
 
-The interactor is a shared human surface. Rendering three simultaneous approval prompts:
+Approval prompts are a shared human surface. Rendering three simultaneous prompts:
 
 - Forces the user into a context switch per prompt.
 - Makes denial intent ambiguous ("deny all" vs "deny this one").

@@ -61,6 +61,7 @@ flowchart LR
 - **Bundled.** Ship with the package. Available to every session.
 - **MCP.** The core MCP client registers every prompt exposed by a trusted MCP server. See [MCP](MCP).
 - **Context Providers.** A Context Provider may register prompts for other Commands / Providers to compose. Useful for project-defined templates.
+- **Prompt files.** The bundled prompt-command bridge may register markdown prompt files from global or project prompt folders. They are prompt data, not executable code.
 
 ---
 
@@ -76,6 +77,29 @@ An extension **outside** these readers cannot consume the registry directly — 
 
 ---
 
+## Prompt-backed slash commands
+
+The slash palette does not read prompts directly. Prompt-backed `/` entries are exposed through a Command extension called the prompt-command bridge:
+
+1. The bridge lists prompts visible to Commands.
+2. Each prompt becomes a command catalog entry.
+3. A UI selecting that entry dispatches the command, not a direct prompt-registry call.
+4. The command renders the prompt through the registry and returns an editable draft or submitted input, depending on the command's behavior.
+
+This keeps prompts auditable and UI-agnostic. A web UI, TUI, script, or test harness sees the same command surface.
+
+File-backed prompt commands:
+
+- Live under a prompt folder in global or project scope.
+- Use markdown bodies with optional frontmatter for `name`, `description`, `argumentHint`, `aliases`, and `category`.
+- Support simple argument substitution such as `$ARGUMENTS` and positional placeholders.
+- Do not execute shell, include arbitrary files, change models, or alter permissions.
+- Are rejected at render/assembly if the output contains forbidden env, settings, credential, or secret material.
+
+MCP-backed prompt commands use namespaced command names such as `/mcp__<server>__<prompt>` so they do not collide with bundled prompt names.
+
+---
+
 ## Identity
 
 Prompt IDs are **namespaced by source**:
@@ -85,6 +109,7 @@ Prompt IDs are **namespaced by source**:
 | Bundled | `bundled:<name>` |
 | MCP | `mcp:<serverId>:<name>` |
 | Context Provider | `cp:<extId>:<name>` |
+| Prompt file | `file:<scope>:<name>` |
 
 A rename of a prompt is a breaking change for its source and follows [Deprecation Policy](Deprecation-Policy). Scope layering at the config level can disable a bundled prompt but not rename it.
 

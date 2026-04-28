@@ -35,7 +35,7 @@ The extension selected to exercise authority this session. Used for categories w
 Successfully passed the [validation pipeline](Validation-Pipeline) and is resident in memory. Loaded ≠ active. Many SMs may be loaded; at most one is attached. Loaded ≠ activated — an extension can be loaded but not yet activated (see [Extension Lifecycle](Extension-Lifecycle)).
 
 ### active
-Currently participating in session work. For unordered categories (Providers, Tools, Loggers, Commands, Context Providers, UI subscribers) all loaded items can be active. For categories with "one active" cardinality (Session Store, SM, UI interactor) only one is active at a time.
+Currently participating in session work. For unordered categories (Providers, Tools, Loggers, Commands, Context Providers, UI subscribers, UI interactors) all loaded enabled items can be active. For categories with single-selection semantics, Session Store has exactly one active member and State Machines have at most one attached member.
 
 ---
 
@@ -101,10 +101,10 @@ Short for **SM stage** — a named unit of the SM workflow (e.g., `Plan`, `Build
 The declared shape of a stage: a markdown body (the system-prompt template) plus frontmatter: `id`, `name`, `allowedTools`, `completionTool`, `completionSchema`, `retryPolicy`, `turnCap`, `resolutionPolicy`. All eight frontmatter fields are required. See [Stage Definitions](Stage-Definitions).
 
 ### stage execution
-A single running instance of a [stage](#stage) — a fresh LLM transcript block inside the [orchestrator session](#orchestrator-session). Inherits the orchestrator's extension set, consent, interactor, and provider/model. Has no independent manifest. See [Stage Executions](Stage-Executions).
+A single running instance of a [stage](#stage) — a fresh LLM transcript block inside the [orchestrator session](#orchestrator-session). Inherits the orchestrator's extension set, consent posture, active interactor set, and provider/model. Has no independent manifest. See [Stage Executions](Stage-Executions).
 
 ### orchestrator session
-The outer [session](#session) that owns the manifest and runs the attached SM. Every stage execution runs **inside** this session — same session manifest, same `revisionId`, same store, same interactor. The SM contract does not forbid an extension script from creating additional sessions via the [Host API](#host-api) for its own purposes; those are not stages and are not governed by the SM contract. See [Stage Executions](Stage-Executions).
+The outer [session](#session) that owns the manifest and runs the attached SM. Every stage execution runs **inside** this session — same session manifest, same `revisionId`, same store, same active interactor set. The SM contract does not forbid an extension script from creating additional sessions via the [Host API](#host-api) for its own purposes; those are not stages and are not governed by the SM contract. See [Stage Executions](Stage-Executions).
 
 ### NextResult
 The return value of a stage's `Next()` step: `{ stages, execution: "sequential" | "parallel", join? }`. The optional `join` stage runs once after all siblings reach `Exit` successfully and receives their aggregated outputs. See [SM Stage Lifecycle](SM-Stage-Lifecycle).
@@ -131,10 +131,13 @@ Core → consumer pub/sub channel for projection. **Events are non-authoritative
 Core's UI-agnostic dispatch path for [Commands](Commands). Commands act on the main session and are orthogonal to SM.
 
 ### interaction protocol
-Typed request/response between core and the active UI interactor for ask-user, approval, and auth/device-code flows. Distinct from the event bus because control flow rides the protocol. See [Interaction Protocol](Interaction-Protocol).
+Typed request/response between core and active UI interactors for ask-user, approval, and auth/device-code flows. Distinct from the event bus because control flow rides the protocol. See [Interaction Protocol](Interaction-Protocol).
 
 ### interactor
-The UI role that answers [interaction protocol](Interaction-Protocol) requests. **Multiple interactors may be active concurrently** (race-to-answer; first response wins, late responses receive `Session/InteractionAlreadyAnswered`). Distinct from the **subscriber** role — both roles are expressed via the UI contract's `roles` array under one `UI` extension category. See [UI contract](UI).
+The UI role that answers [interaction protocol](Interaction-Protocol) requests. **Multiple interactors may be active concurrently** (race-to-answer; first response wins, late responses receive `Session/InteractionAlreadyAnswered`). Distinct from the **subscriber** and **region** roles — all UI roles are expressed via the UI contract's `roles` array under one `UI` extension category. See [UI contract](UI).
+
+### region contributor
+A UI role that contributes a renderer-local component to a target UI's sub-region, such as the bundled TUI's `statusLine` or `composer`. Region contributors customize projection and input chrome; they do not create a new core extension category or a new authority path. See [UI contract](UI) and [Default TUI](Default-TUI).
 
 ### host API
 The services core exposes to every extension: env reader, config reader, event publisher, audit logger, interaction requester, cancellation tokens, session accessor, workspace info. Not pluggable. See [Host API](Host-API).
@@ -250,7 +253,7 @@ The user-global record of trusted project paths. Stored in global scope. Clearin
 The core-level gate for tool calls: **ask** (per-call prompt), **yolo** (no prompts), **allowlist** (named tools run freely; others prompt). Default: `ask`. **Mode is fixed for the session lifetime — no runtime switch.** See [Security Modes](Security-Modes).
 
 ### SM precedence
-The rule that the attached SM's decision runs before the security mode gate for a tool call. **SM runs first on gated tool calls.** SM-approve (in `allowedTools` or matching `grantStageTool` token) → tool runs in any mode (mode gate bypassed, guard hooks still run). SM-deny (out-of-envelope proposal whose `grantStageTool` returned `deny`/`defer` or was headless auto-denied) → tool blocked in any mode. No SM attached → mode gate applies. The SM has no per-call "defer" verdict; its only levers are `allowedTools` at definition time and the interactor's response to the core-auto-issued `grantStageTool`. See [Tool Approvals](Tool-Approvals).
+The rule that the attached SM's decision runs before the security mode gate for a tool call. **SM runs first on gated tool calls.** SM-approve (in `allowedTools` or matching `grantStageTool` token) → tool runs in any mode (mode gate bypassed, guard hooks still run). SM-deny (out-of-envelope proposal whose `grantStageTool` returned `deny`/`defer` or was headless auto-denied) → tool blocked in any mode. No SM attached → mode gate applies. The SM has no per-call "defer" verdict; its only levers are `allowedTools` at definition time and the winning interactor response to the core-auto-issued `grantStageTool`. See [Tool Approvals](Tool-Approvals).
 
 ### allowlist
 Approval-key pattern list under security mode `allowlist`. Entries are **approval keys** (the `(toolName, approvalKey)` patterns produced by each tool's `deriveApprovalKey(args)`), not tool flat names. A pattern match approves the call without prompting; non-matching calls fall back to `ask`-style prompting. See [Tool Approvals](Tool-Approvals).

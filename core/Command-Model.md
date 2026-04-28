@@ -38,7 +38,7 @@ sequenceDiagram
 
 Core resolves the command name through the command registry, invokes the handler with a [Host API](Host-API) context, and publishes `CommandDispatched` and `CommandResulted` events.
 
-If the command returns a result, the UI renders it. If it triggers an interaction (for example, a disambiguation `Select`), the interactor handles it through the [Interaction Protocol](Interaction-Protocol).
+If the command returns a result, the UI renders it. If it triggers an interaction (for example, a disambiguation `Select`), the request fans out through active interactors via the [Interaction Protocol](Interaction-Protocol).
 
 ---
 

@@ -72,7 +72,7 @@ Most of a turn is sequential. Concurrency appears in a few well-defined places.
 
 The provider may emit multiple tool calls in one response. Core dispatches them with bounded parallelism. Each tool call runs its own pre/post hooks and, where applicable, its own approval prompt.
 
-Approval prompts are **serialized** through the active [interactor](Headless-and-Interactor) in tool-call order — the UI never faces two approval dialogs at once. See [Parallel Tool Approvals flow](Parallel-Tool-Approvals).
+Approval prompts are **serialized** by core in tool-call order. Each prompt then fans out through the active [interactors](Headless-and-Interactor), and the first response wins — a single UI never faces two approval dialogs at once. See [Parallel Tool Approvals flow](Parallel-Tool-Approvals).
 
 ### Streaming
 
@@ -129,7 +129,7 @@ stud-cli is single-session-at-a-time in v1. Inside a session:
 | [Hooks](Hooks) | Turn-stage-scoped interception: transform (rewrite), observer (witness), guard (vote). |
 | [Commands](Commands) | Orthogonal to turns. Act on the main session via Host API session accessors. |
 | [Event Bus](Event-Bus) | Projection channel. Tokens, stage transitions, audit events. Never authoritative. |
-| [Interaction Protocol](Interaction-Protocol) | Typed request/response where core blocks on an interactor's answer. |
+| [Interaction Protocol](Interaction-Protocol) | Typed request/response where core blocks until an active interactor answers. |
 | [Providers](Providers) | Own the `SEND_REQUEST` and `STREAM_RESPONSE` bodies on behalf of core. |
 | [Tools](Tools) | Run inside the `TOOL_CALL` stage. Local or remote (MCP). |
 

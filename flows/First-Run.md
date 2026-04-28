@@ -16,7 +16,7 @@ Both checks run every startup; the first-run case is when both fire on the same 
 - Fresh machine. `~/.stud/` either does not exist or contains no provider config.
 - User invokes `stud-cli` in some working directory.
 - The machine has network access.
-- Core ships with the bundled TUI as the default interactor and a bundled set of Provider extensions (see [Providers contract](Providers)).
+- Core ships with the bundled TUI as the default subscriber + interactor UI and a bundled set of Provider extensions (see [Providers contract](Providers)).
 
 ---
 
@@ -108,7 +108,7 @@ The driving rule: **the global `settings.json` never stores a resolved secret.**
 
 ### Provider `init`
 
-Providers that need interactive auth drive the [Interaction Protocol](Interaction-Protocol) from their `init` hook — see [Providers § Lifecycle](Providers#lifecycle). The TUI answers those requests as the active interactor. A provider that cannot complete `init` (bad key, network failure, backend down) raises a validation diagnostic; the TUI shows it and offers the user a chance to retry or pick a different provider.
+Providers that need interactive auth drive the [Interaction Protocol](Interaction-Protocol) from their `init` hook — see [Providers § Lifecycle](Providers#lifecycle). In a fresh default setup, the bundled TUI is the only active interactor and answers those requests. A provider that cannot complete `init` (bad key, network failure, backend down) raises a validation diagnostic; the TUI shows it and offers the user a chance to retry or pick a different provider.
 
 ---
 

@@ -80,7 +80,7 @@ How many extensions of this kind may load simultaneously in a session.
 
 How many of the loaded extensions may be active at once.
 
-- `unlimited` — everything loaded can be active (Providers, Tools, Hooks, Loggers, Commands, Context Providers, UI — both subscriber and interactor roles coexist; see Q-9 in [Cardinality and Activation](Cardinality-and-Activation)).
+- `unlimited` — everything loaded can be active (Providers, Tools, Hooks, Loggers, Commands, Context Providers, UI — subscriber, interactor, and region roles coexist; see Q-9 in [Cardinality and Activation](Cardinality-and-Activation)).
 - `one` — only one active at a time (Session Store).
 - `one-attached` — only one attached at a time (State Machines; sole use of this value).
 

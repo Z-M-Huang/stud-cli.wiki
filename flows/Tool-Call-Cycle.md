@@ -51,9 +51,9 @@ sequenceDiagram
 
 ## What approval covered
 
-- SM would have run first if attached; here it's absent, so the **mode gate** (`ask`) fired the interactor request.
+- SM would have run first if attached; here it's absent, so the **mode gate** (`ask`) fired an Interaction Protocol request.
 - Guard hooks ran after approval, **before** execute.
-- In `allowlist` mode with `Edit` allowlisted, approval would have skipped the interactor.
+- In `allowlist` mode with `Edit` allowlisted, approval would have skipped the interaction prompt.
 
 See [Tool Approvals](Tool-Approvals).
 

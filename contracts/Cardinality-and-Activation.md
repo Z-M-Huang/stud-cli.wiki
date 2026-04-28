@@ -6,7 +6,7 @@ Terms come from [Glossary](Glossary): `loaded`, `active`, `attached`.
 
 > `contractVersion`: **1.0.0**
 
-> **Q-9 resolution (2026-04-20):** The `UI` category carries `activeCardinality: 'unlimited'` on both the loaded and active axes. The interactor/subscriber distinction is expressed via the UI contract's `roles` array, not via the cardinality axis. `'one-attached'` is retained exclusively for the `StateMachine` category. `SessionStore` keeps `activeCardinality: 'one'` (exactly one active store per session invariant).
+> **Q-9 resolution (2026-04-20):** The `UI` category carries `activeCardinality: 'unlimited'` on both the loaded and active axes. Subscriber, interactor, and region-contributor roles are expressed via the UI contract's `roles` array, not via the cardinality axis. `'one-attached'` is retained exclusively for the `StateMachine` category. `SessionStore` keeps `activeCardinality: 'one'` (exactly one active store per session invariant).
 
 ---
 
@@ -49,7 +49,7 @@ How many of the loaded extensions participate in session work at once.
 | Providers | unlimited | unlimited | Multiple providers usable in the same session (different protocols); one is "current" for composition but others remain available via `/model` / `/provider` |
 | Tools | unlimited | unlimited | Every loaded tool is callable; allowlist restricts only which proceed without prompt |
 | Hooks | unlimited | unlimited | All hooks attached to a stage participate in ordering-manifest order |
-| UI | unlimited | **unlimited** | Both subscriber and interactor roles coexist under the UI category. The interactor/subscriber distinction is handled via the UI contract's `roles` array, not via the cardinality axis (Q-9). |
+| UI | unlimited | **unlimited** | Subscriber, interactor, and region-contributor roles coexist under the UI category. Role semantics are handled via the UI contract's `roles` array, not via the cardinality axis (Q-9). |
 | Loggers | unlimited | unlimited | Fan-out sinks |
 | State Machines | unlimited | **one-attached** | See "Attached" below. `'one-attached'` is the sole use of this value in the cardinality model. |
 | Commands | unlimited | unlimited | Name collision resolved by scope layering |
@@ -80,7 +80,7 @@ Other loaded SMs are `active` but unattached — in memory, but not driving the 
 
 ## Switching the active/attached one
 
-The swap flow depends on whether the category uses the SM-specific attachment lifecycle:
+The switch flow applies only to categories with a single selected or attached member. UI is intentionally absent from this flow: every enabled UI extension whose `roles` array includes `interactor` is active as an interactor, and every enabled UI whose `roles` array includes `subscriber` receives events.
 
 ```mermaid
 sequenceDiagram
@@ -90,23 +90,19 @@ sequenceDiagram
     participant PrevExt as Previous
     participant NewExt as New
 
-    User->>Core: /sm attach quality-gate (SM)<br/>or /interactor <name> (non-SM)
+    User->>Core: /sm attach quality-gate
     Core->>Core: validate switch (boundary, compatibility)
-    alt SM (attachment handover)
-        Core->>PrevExt: detach (drain state slot)
-        Core->>NewExt: attach (restore or init entry state)
-    else non-SM (active swap)
-        Core->>PrevExt: deactivate
-        Core->>NewExt: activate
-    end
+    Core->>PrevExt: detach (drain state slot)
+    Core->>NewExt: attach (restore or init entry state)
     Core->>Core: revise session manifest
 ```
 
 | Category | Switch trigger | Lifecycle events fired | Constraint |
 |---|---|---|---|
-| UI interactor | `/interactor <name>` or config change | `deactivate` → `activate` | Must be between interaction requests |
 | Session Store | Not switchable mid-session | — | Would require migrating the session |
 | State Machines | `/sm attach <name>` | `detach` → `attach` on the SMs (both stay `active`); `deactivate` is **not** fired on the prev-attached SM | Must be between turns; previous SM's state slot drains on `detach` |
+
+UI participation changes by enabling/disabling UI extensions in config and applying `/reload` at a safe boundary. A reload may add or remove interactor-capable UIs, but it does not perform a one-active handoff.
 
 `/model` and `/provider` are **not** cardinality switches — multiple providers/models are active simultaneously. They switch the **current choice** for `COMPOSE_REQUEST`. See [Capability Negotiation](Capability-Negotiation) for the compatibility check.
 
@@ -114,15 +110,15 @@ sequenceDiagram
 
 ## Interaction with config scopes
 
-The active selection can come from:
+Single-selected, attached, and current-choice selections can come from:
 
 1. Project-scope config (`cwd/.stud/settings.json`) — highest priority.
 2. Global-scope config (`~/.stud/settings.json`).
 3. Bundled defaults — lowest priority.
 4. A CLI flag at launch — overrides all of the above for the session.
-5. User action at runtime (`/sm attach`, `/interactor`, …) — overrides for the remainder of the session.
+5. User action at runtime (`/sm attach`, `/model`, `/provider`, …) — overrides for the remainder of the session where that category supports runtime switching.
 
-The [session manifest](Session-Manifest) records the selected extension plus the source of the selection ("from project config", "from CLI flag `--sm foo`", "user attach at turn 5").
+The [session manifest](Session-Manifest) records selected one-active / attached extensions plus the source of the selection ("from project config", "from CLI flag `--sm foo`", "user attach at turn 5"). For UI, it records the active enabled UI set and roles rather than a single selected interactor.
 
 ---
 
@@ -140,7 +136,7 @@ Other categories **require at least one loaded**:
 
 - Providers — a session without a provider cannot send requests.
 - Session Store — exactly one is active per session. The filesystem store is the bundled default; a global or project layer may override by name, but the active cardinality stays at one. See [Persistence and Recovery](Persistence-and-Recovery).
-- UI interactor — **conditionally required** per [Headless and Interactor](Headless-and-Interactor).
+- At least one active UI with the `interactor` role — **conditionally required** per [Headless and Interactor](Headless-and-Interactor).
 
 ---
 
@@ -155,7 +151,7 @@ Per Q-3, there is no per-extension validation severity. `loaded = 0` for a requi
 ### 1.0.0 — initial
 
 - Two-axis cardinality model (`loadedCardinality` / `activeCardinality`); selection sources and precedence; "zero loaded" rules per category.
-- `UI` category: both axes `unlimited` — multiple subscribers and multiple interactors may be active concurrently. Subscriber/interactor distinction lives on the UI contract's `roles` array, not on the cardinality axis.
+- `UI` category: both axes `unlimited` — multiple subscribers, interactors, and region contributors may be active concurrently. UI role distinctions live on the UI contract's `roles` array, not on the cardinality axis.
 - `'one-attached'` reserved exclusively for the `StateMachine` category.
 - `SessionStore`: loaded `unlimited`, active `one` (exactly one active store per session invariant).
 - No per-extension `validationSeverity` field. Required-by-shape categories (Providers, SessionStore) hard-fail at zero loaded; everything else continues silently with the failed extension disabled.

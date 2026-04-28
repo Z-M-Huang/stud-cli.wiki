@@ -68,9 +68,9 @@ Every tool call triggers an interactor prompt with:
 - Arguments (sensitive-argument fields shown by reference, not value, where the tool contract supports this).
 - The sensitivity tier (read / mutate / network / shell).
 
-If no interactor is attached and no SM is answering, the session errors at the first approval need. See [Headless and Interactor](Headless-and-Interactor).
+If no interactor is active and no SM predeclares the call in its tool envelope, the session errors at the first approval need. See [Headless and Interactor](Headless-and-Interactor).
 
-Parallel tool-call approvals are **serialized** through the interactor in tool-call order. The user sees one prompt at a time. See [Tool Approvals](Tool-Approvals).
+Parallel tool-call approvals are **serialized** by core in tool-call order, then each prompt fans out to active interactors. The user sees one prompt at a time per UI. See [Tool Approvals](Tool-Approvals).
 
 ---
 

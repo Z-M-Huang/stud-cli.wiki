@@ -101,24 +101,24 @@ A prompt needs an interactor. The SM × mode × interactor decision table and th
 
 ## Parallel tool-call approvals
 
-A turn may propose multiple tool calls at once (fan-out). Approvals are **serialized** through the interactor in tool-call order:
+A turn may propose multiple tool calls at once (fan-out). Core **serializes** approvals in tool-call order, then fans each approval request out to active interactors:
 
 ```mermaid
 sequenceDiagram
     participant Core
-    participant Interactor
-    Core->>Interactor: approve A?
-    Interactor-->>Core: yes
-    Core->>Interactor: approve B?
-    Interactor-->>Core: yes
-    Core->>Interactor: approve C?
-    Interactor-->>Core: no
+    participant Interactors as active interactors
+    Core->>Interactors: approve A?
+    Interactors-->>Core: yes (first response wins)
+    Core->>Interactors: approve B?
+    Interactors-->>Core: yes (first response wins)
+    Core->>Interactors: approve C?
+    Interactors-->>Core: no (first response wins)
     Note over Core: tool C blocked —<br/>A and B execute
 ```
 
-Why serialized: race-prone prompts are a UX bug and an attention trap. The interactor sees one decision at a time; the user's approval or denial for one tool does not implicitly approve the rest. Prompts are ordered by proposal sequence.
+Why serialized: race-prone prompts are a UX bug and an attention trap. Each interactor sees one decision at a time; the user's approval or denial for one tool does not implicitly approve the rest. Prompts are ordered by proposal sequence.
 
-An interactor that wishes to batch-approve implements batching **above** the approval request (e.g., a "approve all" button that automates responses) — core does not batch on its behalf.
+An interactor that wishes to batch-approve implements batching **above** the approval request (e.g., an "approve all" button that automates responses) — core does not batch on its behalf.
 
 See [Parallel Tool Approvals](Parallel-Tool-Approvals).
 
@@ -145,7 +145,7 @@ A deny at any layer surfaces to the caller (typically the LLM via the tool-resul
 | Denier | Error class | Error code | Audit decider |
 |---|---|---|---|
 | `grantStageTool` → interactor returned `deny` or `defer` | `ToolTerminal` | `GrantDenied` | `interactor` (with `grantProposalId`) |
-| `grantStageTool` → auto-denied in a headless session (no interactor attached) | `ToolTerminal` | `GrantDenied` | `headless` (with `grantProposalId`) |
+| `grantStageTool` → auto-denied in a headless session (no interactor active) | `ToolTerminal` | `GrantDenied` | `headless` (with `grantProposalId`) |
 | Mode / interactor (no SM attached) | `ToolTerminal` | `UserDenied` or `ModeDenied` | `mode` or `interactor` |
 | Guard hook | `ToolTerminal` | `GuardDenied` (with guard name) | `guardHook` |
 
@@ -250,7 +250,7 @@ Allowlist entries are **approval-key string patterns**, not tool IDs. A pattern 
 
 ### 1.0.0 — initial
 
-- Approval sequence: SM → mode gate → guard hooks → execute. Serialized parallel approvals through the interactor; `ToolCallApproved` / `ToolCallDenied` / `ToolCallModeInvoked` audit records.
+- Approval sequence: SM → mode gate → guard hooks → execute. Serialized parallel approvals in core with per-prompt interactor fan-out; `ToolCallApproved` / `ToolCallDenied` / `ToolCallModeInvoked` audit records.
 - Approval gate is per `(toolName, approvalKey)` where `approvalKey` comes from `tool.deriveApprovalKey(args)` (deterministic, no per-call noise, no side effects, pure over args).
 - Cache scope: session-default, project-optional; `/trust --clear-approvals` clears the project-scope cache.
 - Mode matrix operates on approval-keys; allowlist entries are approval-key string patterns, not tool IDs.

@@ -149,8 +149,8 @@ Registration and activation are separate lifecycle steps:
 Activation respects **active cardinality** rules from [Cardinality and Activation](Cardinality-and-Activation):
 
 - Providers, Tools, Commands, Hooks, Context Providers — all loaded instances activate.
-- UI — unlimited subscribers, one interactor.
-- State Machine — one **attached**, others remain loaded but inactive.
+- UI — unlimited subscribers, interactors, and region contributors; roles come from the UI contract.
+- State Machine — one **attached** may drive the session; other loaded SMs remain available but unattached.
 - Session Store — one active.
 
 ---

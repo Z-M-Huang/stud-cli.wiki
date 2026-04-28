@@ -1,6 +1,6 @@
 # State Machine Workflow
 
-An SM-driven workflow runs as a **stage pipeline** inside the orchestrator session. Each stage is a fresh LLM transcript bounded by its own `allowedTools`, `completionTool`, `completionSchema`, and `turnCap`. The SM is the authority over stage order; the orchestrator session provides the interactor, consent, and tool set that every stage inherits.
+An SM-driven workflow runs as a **stage pipeline** inside the orchestrator session. Each stage is a fresh LLM transcript bounded by its own `allowedTools`, `completionTool`, `completionSchema`, and `turnCap`. The SM is the authority over stage order; the orchestrator session provides the active interactor set, consent posture, and tool set that every stage inherits.
 
 ---
 
@@ -12,7 +12,7 @@ An SM-driven workflow runs as a **stage pipeline** inside the orchestrator sessi
   - `Plan`: `allowedTools: [Read, Grep, Glob]`, `completionTool: submit_plan`, `turnCap: 20`.
   - `Execute`: `allowedTools: [Read, Grep, Glob, Edit, Write]`, `completionTool: submit_diff`, `turnCap: 40`.
   - `Review`: `allowedTools: []`, `completionTool: submit_review`, `turnCap: 10`.
-- Security mode: `ask`, interactor: attached CLI TUI.
+- Security mode: `ask`; bundled TUI active as an interactor.
 
 ---
 
@@ -70,10 +70,10 @@ sequenceDiagram
 |---|---|---|
 | `Plan Setup` | Stage execution | Resolved the stage's tool set against the orchestrator's live set; populated `StageContext`. The body template is interpolated at `Init`, not here. |
 | `Plan Init` | Stage execution | Interpolated the Plan body template against `StageContext` and sent the composed system prompt under a fresh transcript. |
-| `Plan Act` first LLM turn | LLM → stage | LLM proposed `Edit`, which is out of `Plan.allowedTools`. Core auto-issued a `grantStageTool` prompt through the orchestrator's interactor; the user denied. A typed denied-tool-call result returned on the same transcript; the LLM replanned within the envelope. |
+| `Plan Act` first LLM turn | LLM → stage | LLM proposed `Edit`, which is out of `Plan.allowedTools`. Core auto-issued a `grantStageTool` prompt through the orchestrator session's active interactors; the user denied. A typed denied-tool-call result returned on the same transcript; the LLM replanned within the envelope. |
 | `Plan Assert` | Stage execution | `completionSchema` parsed the plan payload; semantic check (non-empty steps) would go here. |
 | `Plan Exit → Next` | SM pipeline code | Inspected `Plan`'s `StageResult`, returned `{ stages: [Execute], execution: sequential }`. |
-| `Execute Act` | Stage execution | Different transcript, wider tool set. Still one orchestrator session, same interactor. |
+| `Execute Act` | Stage execution | Different transcript, wider tool set. Still one orchestrator session, same active interactor set. |
 | `Review Act` | Stage execution | No tools allowed — the stage must synthesise a review from the `plan` and `diff` passed in via `ctx.upstream`. |
 
 Every boundary records an audit event. See [Audit Trail](Audit-Trail).
@@ -82,13 +82,13 @@ Every boundary records an audit event. See [Audit Trail](Audit-Trail).
 
 ## SM precedence in action
 
-The trace above shows `Plan.allowedTools` forcing an out-of-envelope `Edit` through `grantStageTool` — the security-mode gate (even `yolo`) never gets a chance to approve the call on its own, because an out-of-envelope proposal is routed to the interactor regardless of mode. If the user had approved, the minted token would have covered exactly that proposal; a later `Edit` with different arguments would trigger a fresh prompt. See the safety-critical [precedence invariant](State-Machines#precedence-invariants).
+The trace above shows `Plan.allowedTools` forcing an out-of-envelope `Edit` through `grantStageTool` — the security-mode gate (even `yolo`) never gets a chance to approve the call on its own, because an out-of-envelope proposal is routed to active interactors regardless of mode. If the user had approved, the minted token would have covered exactly that proposal; a later `Edit` with different arguments would trigger a fresh prompt. See the safety-critical [precedence invariant](State-Machines#precedence-invariants).
 
 ---
 
 ## One-shot grants mid-stage
 
-When the LLM proposes a tool call not in the stage's `allowedTools`, **core auto-issues a `grantStageTool` interaction request** — the stage author does not invoke this. Example: during `Execute` the LLM calls `Bash("git status")` and `Bash` is not in `Execute.allowedTools`; core bundles the proposal identity (`{stageExecutionId, attempt, proposalId, tool, argsDigest, argsSummary}`) and routes it to the orchestrator's interactor. On `approve` the minted token covers **exactly this proposal** — a later `Bash` call with different arguments needs a fresh grant. Consuming a matching token is an **SM-approve** decision: the security-mode gate is bypassed, guard hooks still run. On `deny`, `defer`, or no interactor (headless), a typed denied-tool-call result returns to the LLM on the same transcript and `Act` continues.
+When the LLM proposes a tool call not in the stage's `allowedTools`, **core auto-issues a `grantStageTool` interaction request** — the stage author does not invoke this. Example: during `Execute` the LLM calls `Bash("git status")` and `Bash` is not in `Execute.allowedTools`; core bundles the proposal identity (`{stageExecutionId, attempt, proposalId, tool, argsDigest, argsSummary}`) and routes it to the orchestrator session's active interactors. On `approve` the minted token covers **exactly this proposal** — a later `Bash` call with different arguments needs a fresh grant. Consuming a matching token is an **SM-approve** decision: the security-mode gate is bypassed, guard hooks still run. On `deny`, `defer`, or no interactor (headless), a typed denied-tool-call result returns to the LLM on the same transcript and `Act` continues.
 
 See [Interaction Protocol `grantStageTool`](Interaction-Protocol#grantstagetool) and [Stage Executions one-shot tool grants](Stage-Executions#one-shot-tool-grants).
 
@@ -98,7 +98,7 @@ See [Interaction Protocol `grantStageTool`](Interaction-Protocol#grantstagetool)
 
 - **Does not read LLM text to decide transitions.** `Next()` inspects `StageResult` — the parsed completion payload, the Assert verdict, and SM state — not the transcript.
 - **Does not gate commands.** `/tools`, `/reload`, `/model`, etc. are orthogonal to the SM. See [Command Model](Command-Model).
-- **Does not replace the orchestrator's interactor.** Every user prompt from inside a stage goes through the one interactor the orchestrator owns.
+- **Does not replace the orchestrator session's interactors.** Every user prompt from inside a stage goes through the session's active interactor set.
 
 ---
 

@@ -17,7 +17,7 @@ Every category below is pluggable via the normal [discovery](Extension-Discovery
 | 1 | **Providers** | LLM backend adapters, keyed by `protocol` | many loaded, many active | [contracts/Providers](Providers) |
 | 2 | **Tools** | `ai-sdk` `tool()`-shaped units. Executor local or remote (MCP) | many loaded, many active | [contracts/Tools](Tools) |
 | 3 | **Hooks** | Stage-scoped interception points; sub-kinds: transform / observer / guard | many loaded, many active; ordered | [contracts/Hooks](Hooks) |
-| 4 | **UI** | Event subscriber + typed request/response interactor; both expressed via the contract's `roles` array | many loaded, many active (multiple subscribers and multiple interactors may run concurrently; first-interactor-wins fan-out) | [contracts/UI](UI) |
+| 4 | **UI** | Event subscriber, typed request/response interactor, and renderer-local region contributor; expressed via the contract's `roles` array | many loaded, many active (multiple subscribers, interactors, and region contributors may run concurrently; first-interactor-wins fan-out) | [contracts/UI](UI) |
 | 5 | **Loggers** | Fan-out log sinks (file, stdout, remote) | many loaded, many active | [contracts/Loggers](Loggers) |
 | 6 | **State Machines** | Authoritative workflow engines with turn/tool gating | many loaded, **one attached** | [contracts/State-Machines](State-Machines) |
 | 7 | **Commands** | UI-agnostic slash-commands acting on the main session | many loaded, many active | [contracts/Commands](Commands) |

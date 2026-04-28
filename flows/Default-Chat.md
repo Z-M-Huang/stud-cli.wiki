@@ -6,7 +6,7 @@ The simplest end-to-end flow: user types, model answers, no SM, no tools called.
 
 ## Setup
 
-- Default TUI as the active interactor and event subscriber.
+- Default TUI active as both event subscriber and interactor.
 - No SM attached.
 - Security mode: `ask` (default).
 - Bundled tools active but not invoked in this flow.
@@ -67,7 +67,7 @@ See [Message Loop](Message-Loop).
 ## What doesn't happen
 
 - No tool call → no SM-level tool-gate, no mode gate, no guard hooks for tools.
-- No interaction request → interactor is idle after input.
+- No interaction request → the interactor role is idle after input.
 - No compaction → context well below threshold.
 - No provider retry → assume 200-OK stream.
 

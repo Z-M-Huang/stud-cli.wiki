@@ -1,12 +1,12 @@
 # Approval and Auth
 
-Two concrete uses of the Interaction Protocol: a tool-call approval and a device-code auth flow. Both ride the same typed request/response channel between core and the active interactor.
+Two concrete uses of the Interaction Protocol: a tool-call approval and a device-code auth flow. Both ride the same typed request/response channel between core and active interactors.
 
 ---
 
 ## Setup
 
-- Default TUI is the active interactor.
+- Default TUI is an active interactor.
 - Security mode: `ask`.
 - Model just proposed `Edit` on `src/foo.ts`.
 - Separately, a provider extension needs to authenticate using device-code flow.
@@ -87,7 +87,7 @@ See [UI (contract)](UI).
 If an SM is attached, the stage's `allowedTools` plus any active `grantStageTool` grant tokens decide each proposal:
 
 - **in envelope** (in `allowedTools` or matching token) → SM-approve; mode gate bypassed; guard hooks still run.
-- **out of envelope** → core auto-issues a `grantStageTool` interaction; the interactor's response decides. Approve mints a single-use token for exactly that proposal; deny / defer / no interactor → tool blocked.
+- **out of envelope** → core auto-issues a `grantStageTool` interaction; the winning interactor response decides. Approve mints a single-use token for exactly that proposal; deny / defer / no interactor → tool blocked.
 
 This is the same SM-precedence rule repeated because a reader may land here cold: **SM runs first; SM-approve → run in any mode; SM-deny → block in any mode; no SM attached → mode gate applies.** See [Security Modes](Security-Modes).
 

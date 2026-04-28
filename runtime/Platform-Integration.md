@@ -103,7 +103,8 @@ CRLF-sensitive tools (diff, regex with `$`) are the tool's problem; core does no
 
 | Signal | Behavior |
 |---|---|
-| `NO_COLOR` env var set to any non-empty value | Bundled TUI disables ANSI colors. Bundled loggers disable ANSI colors in their sinks. See the [NO_COLOR convention](https://no-color.org/). |
+| Default interactive TTY | Bundled TUI uses color. Color is part of the default product experience, not an optional enhancement. |
+| `NO_COLOR` env var set to any non-empty value | Explicit opt-out: bundled TUI disables ANSI colors. Bundled loggers disable ANSI colors in their sinks. See the [NO_COLOR convention](https://no-color.org/). |
 | `FORCE_COLOR` env var | Ignored in v1. If you want color off, `NO_COLOR` wins; if you want color on, a TTY and no `NO_COLOR` suffices. |
 | `TERM=dumb` | Bundled TUI falls back to a plain interactor (no cursor addressing). |
 | Not a TTY (pipe, redirect) | Bundled TUI degrades to line-oriented output. The interactor capability degrades accordingly — see [Headless and Interactor](Headless-and-Interactor). |

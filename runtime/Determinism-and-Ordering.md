@@ -13,7 +13,7 @@ Given the same extension set, configuration, session state, and ordered inputs, 
 | **Discovery init order**    | Extension discovery reads scopes in bundled → global → project order, sorts entries by scope/category/id/path, and returns a stable initialization sequence.                 |
 | **Hook slot order**         | Hook ordering is the merged `.stud/ordering.json` slot order after bundled, global, and project scope application. The same manifests produce byte-identical slot orderings. |
 | **Event delivery order**    | The event bus delivers synchronously, single-threaded per session, to named subscribers in registration order and then to `onAny` subscribers in registration order.         |
-| **Command dispatch order**  | Commands submitted through the interactor are serialized FIFO per session; a later command waits for the earlier command to complete.                                        |
+| **Command dispatch order**  | Commands submitted through any UI are serialized FIFO per session; a later command waits for the earlier command to complete.                                                |
 | **Cross-stream turn order** | Event and command observations for a session are anchored on monotonic turn timestamps; ordering decisions do not depend on wall-clock time.                                 |
 | **Stage order**             | The core message-loop stage sequence is fixed for a turn.                                                                                                                    |
 | **Audit shape**             | Audit records keep stable field names and ordering for a given contract version.                                                                                             |
@@ -36,7 +36,7 @@ No other surface is categorized as non-deterministic by this page. Remote output
 
 ## Event and command ordering
 
-Within one session, delivery is single-threaded. An event emit snapshots the subscriber list and completes each subscriber before invoking the next subscriber. Commands submitted through the interactor are queued FIFO and do not execute concurrently within the session.
+Within one session, delivery is single-threaded. An event emit snapshots the subscriber list and completes each subscriber before invoking the next subscriber. Commands submitted through any UI are queued FIFO and do not execute concurrently within the session.
 
 Cross-stream ordering is recorded against monotonic turn timestamps. Wall-clock timestamps may be logged for diagnostics, but they are part of the `time` surface and are not load-bearing ordering inputs.
 
