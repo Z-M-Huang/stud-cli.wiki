@@ -42,7 +42,7 @@ Each step is observable via bus events.
 
 | Input | Source |
 |---|---|
-| System prompt | Bundled default + any system-message Context Providers. |
+| System prompt | Any `system-message` Context Provider contributions, merged into a single string. The bundled [SystemPromptFile](System-Prompt-File) is one such CP and is the path for both the shipped default text (written to `~/.stud/system.md` on first-run setup) and the user's own edits. The merged string is delivered to the protocol adapter as the `system` argument — see [Protocol Adapters § Narrow adapter surface](Protocol-Adapters#narrow-adapter-surface). |
 | Conversation history | Session state — user turns, prior assistant responses, prior tool calls and results. |
 | Tool manifest | The registered, active Tools filtered for the current security mode and any SM gating. |
 | Model parameters | Session config + SM overrides. |
@@ -82,6 +82,12 @@ Each Context Provider declares a token budget for its contribution. Core enforce
 
 ---
 
+## Cache prefix
+
+The leading slice of the assembled request — `system` plus `tool definitions` — is the **stable cache prefix**. Adapters lock it with a provider-native cache breakpoint so the static prefix can be reused turn after turn while the model only re-reads the rolling history. The full strategy, breakpoint placement, invalidation triggers, and per-provider rendering live in [Prompt Caching](Prompt-Caching).
+
+---
+
 ## Priority and conflict
 
 When two Context Providers contribute overlapping content (e.g., both want to set a system message), priority decides precedence:
@@ -112,7 +118,7 @@ When an SM is attached, each [stage execution](Stage-Executions) runs its own **
 
 | Input | When stage-local | When session-scope (no SM attached) |
 |---|---|---|
-| System prompt | The stage's rendered body template (with `ctx` placeholders substituted against the populated [`StageContext`](SM-Stage-Lifecycle#stagecontext)). The bundled-default system prompt does **not** apply inside a stage. | Bundled default + any system-message Context Providers. |
+| System prompt | The stage's rendered body template (with `ctx` placeholders substituted against the populated [`StageContext`](SM-Stage-Lifecycle#stagecontext)). Session-scope `system-message` contributions (including [SystemPromptFile](System-Prompt-File)) do **not** apply inside a stage. | Any `system-message` Context Provider contributions (including [SystemPromptFile](System-Prompt-File)), merged into the `system` argument delivered to the adapter. |
 | Conversation history | The stage's own `Act` messages so far for this execution. Session message history is **not** replayed into the stage transcript. | Session message history. |
 | Tool manifest | Orchestrator-session tool set narrowed by the stage's `allowedTools`, plus the injected completion channel (`completionTool`). | Registered, active Tools filtered for the current security mode. |
 | Context Provider contributions | Per their targeting, same as below. | Per their targeting. |

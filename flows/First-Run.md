@@ -62,6 +62,7 @@ sequenceDiagram
         Prov-->>Core: auth complete
     end
 
+    Core->>Settings: ensure ~/.stud/ exists<br/>(if just created, scaffold system.md)
     Core->>Settings: write provider config<br/>(reference, never literal secret)
 
     Core->>Core: resolve project root (cwd/.stud)
@@ -110,6 +111,10 @@ The driving rule: **the global `settings.json` never stores a resolved secret.**
 
 Providers that need interactive auth drive the [Interaction Protocol](Interaction-Protocol) from their `init` hook — see [Providers § Lifecycle](Providers#lifecycle). In a fresh default setup, the bundled TUI is the only active interactor and answers those requests. A provider that cannot complete `init` (bad key, network failure, backend down) raises a validation diagnostic; the TUI shows it and offers the user a chance to retry or pick a different provider.
 
+### System-prompt scaffold
+
+If the global config directory was just created in this run, core also writes the bundled default `system.md` into it. The trigger is **directory-first-creation**, not file existence — on every subsequent launch the directory already exists, and a `system.md` the user has since deleted stays gone. Failure semantics, audit event, and content categories are normative on [SystemPromptFile § First-run scaffold](System-Prompt-File#first-run-scaffold); this flow does not restate them.
+
 ---
 
 ## Project trust detail
@@ -144,6 +149,7 @@ Provider setup emits:
 
 - `ProviderRegistered{id, protocol, authPath}` — note: `authPath` (the shape chosen, e.g., `env-api-key`, `Auth.DeviceCode`, `Auth.Password`), not credentials.
 - `ExtensionSetRevised` if the provider rewrote `settings.json`.
+- `SystemPromptScaffolded{path, byteCount}` if the bundled default `system.md` was written during global-config-dir first creation. The **content** of the default is not duplicated into the audit record. See [SystemPromptFile § First-run scaffold](System-Prompt-File#first-run-scaffold).
 
 Project trust emits the records documented in [Project First-Run Trust § Audit](Project-First-Run-Trust#audit).
 
@@ -157,7 +163,7 @@ On the next invocation:
 
 - If the user stays in the same directory, neither prompt fires — the provider is configured and the project is on the trust list.
 - If the user cd's into another fresh project, only the Project-Trust prompt fires.
-- If the user deletes `~/.stud/` or the provider stanza, the provider-setup prompt fires again.
+- If the user deletes `~/.stud/` or the provider stanza, the provider-setup prompt fires again. A fully deleted `~/.stud/` also re-arms the [system-prompt scaffold](System-Prompt-File#first-run-scaffold), because the trigger is directory-first-creation; deleting only `system.md` does not.
 - Clearing the trust list re-arms the Project-Trust prompt for every project; see [Project Trust § Re-prompt triggers](Project-Trust#re-prompt-triggers).
 
 ---

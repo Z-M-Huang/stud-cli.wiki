@@ -58,6 +58,7 @@
 ### Context
 - [Context Assembly](Context-Assembly)
 - [Context Providers (overview)](Context-Providers-Overview)
+- [Prompt Caching](Prompt-Caching)
 - [Compaction and Memory](Compaction-and-Memory)
 
 ### Security

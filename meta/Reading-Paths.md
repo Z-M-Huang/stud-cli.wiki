@@ -45,6 +45,7 @@ After this you should be able to answer: *What does stud-cli do that existing to
 9. [Versioning and Compatibility](Versioning-and-Compatibility) — how your contract version interacts with core versions.
 10. [Conformance and Testing](Conformance-and-Testing) — what contract tests you should run.
 11. A matching **reference extension**, when available, under `reference-extensions/`.
+12. [Prompt Caching](Prompt-Caching) — required reading if you write a Provider or Protocol Adapter; optional but useful for Context Provider authors who shape the system layer.
 
 Before shipping, also read anything under `security/` that applies to your category — especially [Secrets Hygiene](Secrets-Hygiene) if you touch env or config, and [LLM Context Isolation](LLM-Context-Isolation) if you contribute to context.
 
@@ -110,10 +111,11 @@ After this you should be able to answer: *What is trusted by default? What is th
 6. [Headless and Interactor](Headless-and-Interactor) — SM-attached vs. interactor-required cases.
 7. [Session Lifecycle](Session-Lifecycle), [Session Manifest](Session-Manifest), [Persistence and Recovery](Persistence-and-Recovery).
 8. [Determinism and Ordering](Determinism-and-Ordering) — what is reproducible and what is not.
-9. [Observability](Observability) and [Audit Trail](Audit-Trail) — where signal comes from.
-10. [Health and Diagnostics](Health-and-Diagnostics) — startup diagnostics, extension health.
-11. [Session Resume flow](Session-Resume) — crash → resume with manifest validation; drift.
-12. [Scope Layering flow](Scope-Layering) — override and extend across bundled, global, project.
+9. [Prompt Caching](Prompt-Caching) — what stud-cli caches across turns, where the cache invalidates, what observability fields land on the usage bag. Material for cost and latency budgeting.
+10. [Observability](Observability) and [Audit Trail](Audit-Trail) — where signal comes from.
+11. [Health and Diagnostics](Health-and-Diagnostics) — startup diagnostics, extension health.
+12. [Session Resume flow](Session-Resume) — crash → resume with manifest validation; drift.
+13. [Scope Layering flow](Scope-Layering) — override and extend across bundled, global, project.
 
 ---
 

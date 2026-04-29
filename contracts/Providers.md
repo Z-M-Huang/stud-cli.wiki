@@ -89,6 +89,24 @@ A provider config entry has this shape:
 
 ---
 
+## Request args shape
+
+`ProviderRequestSurface.request()` receives a single argument record assembled by [Context Assembly](Context-Assembly):
+
+| Field | Meaning |
+|---|---|
+| `system` | The merged system-prompt layer — the bundled `SystemPromptFile` content plus any other `system-message` Context Provider contributions. A single string regardless of how many providers contributed. |
+| `messages` | The conversation history for this turn (user, assistant, and tool messages). |
+| `tools` | The active tool manifest, filtered by security mode and any SM gating. Includes MCP-discovered tools — see [MCP](MCP). |
+| `params` | Model-tunable knobs (temperature, top-p, max-tokens, vendor-specific extras). |
+| `signal` | The turn-scoped `AbortSignal`. The provider must stop streaming promptly on abort. |
+
+How each field reaches the wire is the protocol adapter's job — see [Protocol Adapters § Outbound request translation](Protocol-Adapters#outbound-request-translation). The cache-prefix discipline that locks `system + tools` is described in [Prompt Caching](Prompt-Caching).
+
+The `system` field is **additive** — provider extensions written before this addition continue to load and run; they receive the field and ignore it. No version bump accompanies the addition (see Changelog below).
+
+---
+
 ## Lifecycle
 
 Provider lifecycle follows the common [Extension Lifecycle](Extension-Lifecycle):
@@ -213,3 +231,4 @@ Either way, capability claims feed [Capability Negotiation](Capability-Negotiati
 - `capabilities: ProviderCapabilityClaims` — four-state `CapabilityLevel` enum replaces the earlier boolean sketch; adds `promptCaching` and `contextWindow: number | "probed"`.
 - `surface: ProviderRequestSurface` — ai-sdk v6 compatible `request()` method returning `AsyncIterable<ProviderStreamEvent>`; mapping documented in [Protocol Adapters](Protocol-Adapters).
 - `providerConfigSchema` exported as a compilable const — validates `apiKeyRef` (env-backed secret ref), `model`, optional `baseUrl`, optional `maxTokens`.
+- Request args shape adds `system: string` alongside `messages, tools, params, signal`; carries the merged system-prompt layer to the adapter so the provider can render it per its wire shape and place a cache breakpoint at the system seam (see [Prompt Caching](Prompt-Caching)). Additive change — pre-existing providers ignore the field harmlessly; no version bump per [Contract-Pattern](Contract-Pattern)'s pre-release iteration practice.

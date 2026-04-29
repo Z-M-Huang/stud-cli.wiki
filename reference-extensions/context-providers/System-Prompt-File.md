@@ -43,6 +43,59 @@ If neither file exists, the provider contributes nothing — its turn-by-turn co
 
 A project that is **not trusted** (per [Project Trust](Project-Trust)) has its project-layer `system.md` **skipped**. Trusting a project implicitly trusts any system-prompt text it ships.
 
+> Throughout this page, `~/.stud/` is the wiki shorthand for the platform-resolved global config directory. The actual path is per-OS — see [Platform Integration § Directory resolution](Platform-Integration#directory-resolution).
+
+---
+
+## First-run scaffold
+
+stud-cli ships a **bundled default `system.md`** that lands at the global path the first time stud-cli sets up the global config directory. This is how a user gets a useful system prompt without authoring one — and it is the only path by which stud-cli writes content into `system.md`.
+
+### Trigger
+
+The scaffold runs **only as part of stud-cli creating the global config directory itself for the first time** — the same first-run path that bootstraps the provider config. See [First Run](First-Run).
+
+The trigger is **directory-first-creation**, not file existence. On every subsequent launch the global directory already exists, so the scaffold does not run — even if the user has since deleted `system.md`. A deleted file is preserved as the user's choice.
+
+```mermaid
+stateDiagram-v2
+    [*] --> CheckDir: stud-cli starts
+    CheckDir --> Skip: global dir exists
+    CheckDir --> Create: global dir missing
+    Create --> Write: directory created
+    Write --> Skip: scaffold complete
+    Skip --> [*]: continue startup
+```
+
+### Failure semantics
+
+| Condition | Behavior |
+|---|---|
+| File already exists | No-op. The scaffold never overwrites. |
+| Parent directory exists but is not writable | Log and skip; the user is not prompted. The session continues without a system prompt. |
+| Write fails partway through | Atomic create-or-skip — a partial file is not left on disk. |
+
+### Audit
+
+A successful scaffold emits a `SystemPromptScaffolded` audit event with the resolved file path and the byte count of the written default. The **content** of the default is not duplicated into the audit record. This mirrors how [First Run](First-Run) audits provider setup and trust decisions — see [Audit Trail](Audit-Trail).
+
+### No automatic migration
+
+A user who scaffolded under stud-cli vN keeps their `system.md` when upgrading to vN+1. The bundled default text in vN+1 only reaches **new installs** that go through first-run setup against a fresh global directory.
+
+This is intentional — the file is the user's after the first scaffold. A user who wants the new bundled default deletes their global directory and re-runs first-run setup, or copies the new default text manually.
+
+### What the bundled default contains
+
+The bundled default ships these content categories, in order:
+
+1. **Identity.** A one-line statement that the model is running inside stud-cli.
+2. **Capabilities summary.** Generic. Not a tool roster — tool definitions are sent separately as the `tools` argument and include any [MCP](MCP)-discovered tools.
+3. **Output-shape guidance.** Concise, structured when appropriate.
+4. **Reminder that the file is user-editable.** A line telling the human reader they can rewrite this freely; stud-cli does not overwrite it on upgrade.
+
+Excluded entirely (per [LLM Context Isolation](LLM-Context-Isolation)): env vars, `settings.json` content, credentials, secrets, working-directory absolute paths, hostname, username. Excluded for simplicity in v1: current security mode, current project trust state, current date. A future CP can add any of these as a separate `system-message` fragment without touching this default.
+
 ---
 
 ## What ends up in the request

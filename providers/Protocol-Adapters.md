@@ -56,7 +56,7 @@ A third-party protocol registers its own `protocol` key through a Provider exten
 
 | Direction | Input                                                                 | Output                                                             |
 | --------- | --------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Outbound  | Core's assembled request (messages, tools, parameters)                | Vendor wire shape.                                                 |
+| Outbound  | Core's assembled request (system, messages, tools, parameters)        | Vendor wire shape.                                                 |
 | Inbound   | Vendor wire response (streamed tokens, tool calls, structured output) | Core's internal `StreamEvent` union consumed by `STREAM_RESPONSE`. |
 
 Adapters mediate **capabilities**:
@@ -127,7 +127,9 @@ This section is **core** and **unversioned**. Future ai-sdk majors update this p
 
 ### Narrow adapter surface
 
-Every provider adapter exposes one request entry point: `request({ messages, tools, params, signal }, host)` returning an async iterable of `StreamEvent` values.
+Every provider adapter exposes one request entry point: `request({ system, messages, tools, params, signal }, host)` returning an async iterable of `StreamEvent` values.
+
+`system` is a single string carrying the merged system-prompt layer (the bundled `SystemPromptFile` content plus any other `system-message` Context Provider contributions, joined by [Context Assembly](Context-Assembly)). Each adapter renders `system` per its wire shape — see [Anthropic](Anthropic), [OpenAI-Compatible](OpenAI-Compatible), [Gemini](Gemini) for the per-protocol rendering and the cache-breakpoint placement documented in [Prompt Caching](Prompt-Caching).
 
 `StreamEvent` is exactly one of:
 
@@ -149,6 +151,7 @@ Adapters receive a protocol request and normalize it into ai-sdk v6 input:
 
 | Core field | ai-sdk v6 concept | Mapping notes                                                                                              |
 | ---------- | ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| `system`   | system instruction | Anthropic emits a top-level `system` field rendered as content blocks; OpenAI Chat Completions prepends a synthetic `{role: "system"}` message; OpenAI Responses sets `instructions`; Gemini sets `systemInstruction`. The cache breakpoint that locks `system + tools` is placed by the adapter at this seam — see [Prompt Caching](Prompt-Caching). |
 | `messages` | `CoreMessage[]`   | Provider message roles and content-parts are normalized before calling ai-sdk.                             |
 | `tools`    | tool definitions  | JSON Schema parameters are forwarded as the tool input schema.                                             |
 | `params`   | model settings    | Temperature, top-p, max-tokens, and vendor-specific knobs are passed through from the readonly params bag. |
@@ -320,5 +323,5 @@ The wiki does not prescribe implementation; it prescribes the shape the extensio
 - Protocol-adapter shape: `protocol` key resolves an adapter; bundled adapters cover `anthropic`, `openai-compatible`, `gemini`; third-party adapters register through the Provider extension contract.
 - Comprehensive ai-sdk v6 → `StreamEvent` mapping table with per-vendor specialization rows for Anthropic, OpenAI-compatible (chat-completions and responses), and Gemini.
 - Wire mapping is **core and unversioned**: future ai-sdk majors update this page in place; the mapping is not part of any per-extension `contractVersion`.
-- Narrow adapter surface: `request({messages, tools, params, signal}, host) => AsyncIterable<StreamEvent>`.
+- Narrow adapter surface: `request({system, messages, tools, params, signal}, host) => AsyncIterable<StreamEvent>`. `system` carries the merged system-prompt layer; each adapter renders it per its wire shape and places the cache breakpoint at the appropriate seam — see [Prompt Caching](Prompt-Caching).
 - Stream invariants: at most one `finish` per request; `error` events carry `ProviderTransient` or `ProviderCapability` only; tool-call assembly completes before emission to `TOOL_CALL`.

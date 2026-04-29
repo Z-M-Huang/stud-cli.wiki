@@ -159,7 +159,10 @@ An extension that contributes prompt fragments, context snippets, resource refer
 A [Context Provider contribution kind](Context-Providers#contribution-kinds). A text chunk inlined into the message history or user-context section. Budget- and priority-bounded by the contract; see [Context Assembly](Context-Assembly).
 
 ### system-message
-A [Context Provider contribution kind](Context-Providers#contribution-kinds). A string injected into the system-prompt layer alongside the bundled default.
+A [Context Provider contribution kind](Context-Providers#contribution-kinds). A string injected into the system-prompt layer of the assembled request. **Distinct from the wire `system` field** ([Protocol Adapters](Protocol-Adapters)) — `system-message` is the contribution-kind name; `system` is the adapter's argument-record field. Multiple `system-message` contributions merge into the single `system` field on the way to the provider.
+
+### default system prompt
+The bundled bytes written to the user's `system.md` ([SystemPromptFile](System-Prompt-File)) the first time stud-cli creates the global config directory. Not a runtime extension; not regenerated on subsequent launches. After first-run setup the file is the user's. See [SystemPromptFile § First-run scaffold](System-Prompt-File#first-run-scaffold).
 
 ### resource-binding
 A [Context Provider contribution kind](Context-Providers#contribution-kinds). A pointer to an entry in the [Resource Registry](Resource-Registry); core fetches and **inlines** the referenced content during assembly. Also called a **binding** in prose.
@@ -181,6 +184,12 @@ Core registry of resource surfaces (including MCP resources). Exposed to Context
 
 ### compaction
 Summarization that runs when history pushes against context budget. Non-deterministic (the model summarizes). See [Compaction and Memory](Compaction-and-Memory) and [Determinism and Ordering](Determinism-and-Ordering).
+
+### cache prefix
+The leading slice of the assembled request a provider can serve from its prompt cache. The static layer is `system + tools`; the rolling layer is conversation history extended forward by each provider's native caching. See [Prompt Caching](Prompt-Caching).
+
+### cache breakpoint
+A protocol-level marker locking a [cache prefix](#cache-prefix). Anthropic uses explicit `cache_control: { type: "ephemeral" }` on the last system content block; OpenAI uses byte-stable serialization plus optional `prompt_cache_key`; Gemini 2.5+ relies on implicit caching with no breakpoint marker. See [Prompt Caching](Prompt-Caching).
 
 ---
 

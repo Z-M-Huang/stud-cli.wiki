@@ -33,6 +33,24 @@ The Anthropic reference provider declares `streaming` and `toolCalling` as `hard
 
 ---
 
+## System-prompt rendering and cache breakpoint
+
+The adapter renders the [Protocol Adapters](Protocol-Adapters) `system` argument as the Anthropic top-level `system` field as **content blocks**, not a flat string. Block rendering is required so a `cache_control` marker can attach.
+
+Per Anthropic's `tools → system → messages` cache hierarchy, a single explicit `cache_control: { type: "ephemeral" }` placed on the **last system content block** locks `tools + system` as the static cache prefix. Conversation-history caching is delegated to Anthropic's top-level automatic caching; the adapter does **not** hand-place a rolling marker on the most recent message.
+
+Binding constraints the adapter respects:
+
+- Maximum **4** explicit cache breakpoints per request.
+- Approximately 20-block lookback window from each breakpoint.
+- Exact-prefix matching — any byte change above the marker invalidates the entry.
+- Default cache TTL of 5 minutes; 1-hour TTL is opt-in per Anthropic's docs.
+- Per-model minimum cacheable prefix size; below the minimum the request is sent without the marker.
+
+See [Prompt Caching](Prompt-Caching) for the cross-provider strategy.
+
+---
+
 ## Request-time secret resolution
 
 The provider resolves `apiKeyRef` lazily when a request is made:
@@ -123,3 +141,4 @@ Thinking blocks have their own `content_block_start` / `content_block_stop` brac
 
 - Anthropic reference provider: `apiKeyRef` resolved at request time; `streaming`/`toolCalling` `hard`; standard provider error taxonomy.
 - Anthropic-specific wire-shape specialization on top of ai-sdk v6: `content_block_start` / `content_block_stop` bracketing, `input_json_delta` argument assembly, and thinking-delta handling for extended-thinking models.
+- System-prompt rendering: top-level `system` field as content blocks, with one explicit `cache_control: ephemeral` on the last system block locking `tools + system` as the static cache prefix per Anthropic's cache hierarchy. Conversation-history rolling delegated to Anthropic's top-level automatic caching. See [Prompt Caching](Prompt-Caching).

@@ -47,12 +47,25 @@ Gemini API-key auth is sent as `x-goog-api-key`. Vertex-style deployments may ov
 
 Gemini uses `contents[]`, `parts[]`, optional `systemInstruction`, tool declarations, and generation config. The adapter:
 
+- maps the [Protocol Adapters](Protocol-Adapters) `system` argument into `systemInstruction.parts[]`,
 - maps non-system messages into `contents[]` with Gemini roles (`user` or `model`),
-- maps system messages into `systemInstruction.parts[]`,
 - forwards tools as Gemini function declarations,
 - passes `maxTokens` as `generationConfig.maxOutputTokens`,
 - passes `temperature` as `generationConfig.temperature`, and
 - keeps the abort `signal` on the streaming HTTP request.
+
+---
+
+## Prompt caching
+
+Gemini 2.5+ ships **implicit caching** on by default: when the same request prefix repeats, the backend serves cached tokens automatically without any in-band marker from the adapter. The two-layer cache strategy described in [Prompt Caching](Prompt-Caching) maps to:
+
+- **Static layer** (`system` + `tools`) — covered by the `systemInstruction` field plus stable function-declaration ordering.
+- **Rolling layer** (conversation history) — extended forward by Gemini's implicit caching as the same prefix repeats turn after turn.
+
+Cache observability lands on `usageMetadata.cachedContentTokenCount` in the candidate's terminal usage payload, normalized into the shared usage bag described in [Protocol Adapters](Protocol-Adapters).
+
+The **explicit `cachedContents` API** (named cache resources with TTL, created out-of-band and referenced by name) is a v1 scope decision to defer; implicit caching is the active mechanism. A future revision may wire explicit cached-content for high-stakes long-context workloads; the deferral is recorded on the [Prompt Caching](Prompt-Caching) page, not as a capability gap.
 
 ---
 
@@ -126,3 +139,4 @@ Malformed function-call arguments are not thrown by the Gemini adapter. The shar
 
 - Gemini reference provider: API-key auth via `x-goog-api-key`; `streaming`/`toolCalling`/`multimodal` `hard`; standard provider error taxonomy.
 - Gemini-specific wire-shape specialization on top of ai-sdk v6: `contents[]` + `parts[]` request shape, `candidates[]` response shape, content-parts handling for text / functionCall / functionResponse / inlineData.
+- System-prompt rendering: `system` argument maps to `systemInstruction.parts[]`. Implicit caching (Gemini 2.5+) covers both static and rolling layers; observability via `usageMetadata.cachedContentTokenCount`. Explicit `cachedContents` API deferred. See [Prompt Caching](Prompt-Caching).

@@ -16,7 +16,7 @@ Every model declaration carries a `ProviderCapabilityClaims` record (see [Provid
 | `multimodal`       | `CapabilityLevel`    | Model can consume non-text input parts such as images.                                  |
 | `reasoning`        | `CapabilityLevel`    | Model can emit thinking / reasoning deltas or summaries.                                |
 | `contextWindow`    | `number \| 'probed'` | Usable input-token window, or deferred discovery when unknown at load time.             |
-| `promptCaching`    | `CapabilityLevel`    | Provider/model supports prompt-cache semantics. Defaults to `probed` for detect-on-use. |
+| `promptCaching`    | `CapabilityLevel`    | Provider/model supports prompt-cache semantics. Defaults to `probed` for detect-on-use. See [Prompt Caching](Prompt-Caching) for the cross-provider strategy. |
 
 `CapabilityLevel` is one of:
 
