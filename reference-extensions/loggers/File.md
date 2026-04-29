@@ -92,16 +92,16 @@ Key rules for the bundled file logger specifically:
 
 ## Rotation
 
-The bundled file logger in v1 is **rotation-free**. One file per session; no per-size or per-time rotation.
+The bundled file logger rotates per-session by size. When the active file reaches `rotateAtBytes` (default 2 MiB), it is renamed to `<file>.<ISO-timestamp>` and a fresh file is opened. At most `maxRotatedFiles` rotated files (default 10) are retained per session; older rotated files are pruned in lexical order.
 
 | Concern | v1 posture |
 |---|---|
-| Per-size rotation | Not supported. |
-| Per-time rotation (daily / hourly) | Not supported. |
-| Deletion of old session logs | User's responsibility. |
-| Future work | See [Known limitations](#known-limitations). |
+| Per-size rotation | Default 2 MiB. Configurable via `rotateAtBytes`. |
+| Per-time rotation (daily / hourly) | Not supported in v1. |
+| Per-session retention | At most 10 rotated files per session by default. Configurable via `maxRotatedFiles`. |
+| Cross-session retention | Inactive session log directories are the user's responsibility — retention windows are out of scope for v1. |
 
-The state slot is reserved for rotation counters so that future rotation support does not require a contract-version bump.
+Rotation is per-session: each session writes its own file (`session-<sessionId>.jsonl`), so concurrent stud-cli instances cannot race on the rotation rename. The state slot reserves rotation counters for future rotation strategies (per-time, compressed) without requiring a contract-version bump.
 
 ---
 
@@ -135,7 +135,9 @@ Configurable fields on this logger, via `settings.json`:
 | `enabled` | Whether the file logger participates. | `true`. |
 | `level` | Minimum severity. | `info` (or `debug` under `--debug`). |
 | `redactSecrets` | Must remain `true` at `debug` level. | `true`. |
-| `path` | Override the default directory. Must be an absolute path the user owns. | Platform default above. |
+| `path` | Override the default file path. Must be an absolute path the user owns. | Platform default above. |
+| `rotateAtBytes` | Size threshold (bytes) that triggers rotation of the active file. | `2_097_152` (2 MiB). |
+| `maxRotatedFiles` | Number of rotated files to retain per session. Older rotated files are pruned. | `10`. |
 | `accepts.events` | Write event records. | `true`. |
 | `accepts.audit` | Write audit records. | `true`. |
 | `accepts.diagnostics` | Write diagnostic records. | `true`. |
@@ -146,11 +148,12 @@ A user who wants a compliance-only log can disable events and diagnostics; a use
 
 ## Known limitations
 
-- **No rotation.** A long-running session's log file grows without bound. Users who need rotation should install an alternative logger in the global scope or run a cron job.
+- **Per-size rotation only.** Per-time rotation (daily / hourly) is not supported in v1. Users who need a different rotation strategy install an alternative logger.
 - **No remote sink.** Operators who want centralized logs install an extension logger that ships records to their observability system. The file logger stays on disk.
 - **Single format.** Records are NDJSON; no human-pretty mode in v1. The bundled TUI provides operator-facing rendering through a different channel.
+- **No cross-session retention policy.** Inactive session log directories accumulate until the user prunes them. A future version may add a max-age policy through additional config fields without bumping the contract version.
 
-These are explicit v1 trade-offs. The contract does not preclude a future version of the file logger adding rotation; at that point the state slot carries rotation counters and the contract version stays at 1.0.0 because the behavioral change is additive.
+These are explicit v1 trade-offs. The state slot carries the rotation counters; further rotation strategies (per-time, compressed) can ship additively at the same contract version.
 
 ---
 

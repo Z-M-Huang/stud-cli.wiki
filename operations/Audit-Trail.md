@@ -66,6 +66,9 @@ classDiagram
 | `SMTransition` | State machine transitions, attachments, detachments. |
 | `Integrity` | Integrity check results (checksum, signature, pin). |
 | `SessionLifecycle` | `SessionStarted`, `SessionPersisted`, `SessionResumed`, `SessionClosed`. |
+| `Turn` | Turn-shape lifecycle — `TurnStarted` (user input observed, turn correlation opened), `TurnEnded` (turn finished cleanly with finish reason and tool-call count), `TurnError` (turn aborted with class / code / cause chain / accumulator state). |
+| `ProviderExchange` | Provider request-shape lifecycle — `ProviderRequest` (composed messages + tools), `ProviderResponse` (assistant text + tool calls + finish reason + token counts). |
+| `ToolInvocation` | Tool-call lifecycle — `ToolCallStarted`, `ToolCallSucceeded`, `ToolCallFailed`. The args / result are full payloads per [content vs references](#content-vs-references). |
 | `SuppressedError` | An extension explicitly suppressed an error with a reason. |
 
 Each class has a stable set of `kind` values listed on the relevant pages.
@@ -99,17 +102,28 @@ A logger that wants **durability** subscribes as a Logger that marks its class `
 
 ---
 
-## References, never content
+## Content vs references
 
-Audit records store **references** to sensitive values:
+stud-cli is a **local-only operator tool**. The audit trail is read by the operator who is debugging their own session — not exported, not aggregated, not shared. Two rules govern what the audit trail records:
 
-- Tool arguments → `argsReferences` (e.g., `{ path: "@userInput[3]" }`) or redacted shapes per the tool's contract.
+**Resolved secrets are recorded as references — never values.** This is a hard invariant of the [Secrets Hygiene](Secrets-Hygiene) and [Session Manifest](Session-Manifest) pages and applies to the audit trail unchanged:
+
 - Env reads → `envName` (never `envValue`).
-- Prompts → `promptId`.
-- Resources → `resourceId`.
-- User interaction answers → `requestId`, `decision` (e.g., `approved`), never the answer text.
+- Keyring lookups → `secretRef` (never the resolved string).
+- Credential headers in provider requests → redacted by the per-logger redaction pipeline before the record is appended.
 
-This invariant is repeated across [LLM Context Isolation](LLM-Context-Isolation), [Secrets Hygiene](Secrets-Hygiene), and [Session Manifest](Session-Manifest).
+**Transcript content is recorded verbatim.** For local-debugging utility, the audit trail records full content for transcript-shape data:
+
+- User input messages → full text.
+- Provider request bodies and response bodies (assistant text + tool calls) → full text and structured payloads.
+- Tool call arguments and results → full payloads.
+- Stage payloads handed across the message loop → full payloads.
+
+A single record is capped at a per-logger truncation budget (default 64 KiB per field) to bound the worst-case file growth on a runaway response. Truncated payloads carry a `…[truncated NN bytes of MM]` sentinel so the original size is recoverable from the record.
+
+Per-record content is subject to the [Loggers § Debug-level redaction](Loggers#debug-level-redaction) pipeline, which strips token-shaped strings (`sk-…`, `sk-ant-…`, `ghp_…`, `AIza…`, etc.) regardless of where they appear. This catches the case where an operator's API key or PII pattern slips into a tool result or model output.
+
+This rule replaces the earlier "references, never content" posture, which was written for a model where audit aggregation across operators was anticipated. The local-only model makes verbatim transcripts strictly more useful and cannot leak across users by design.
 
 ---
 

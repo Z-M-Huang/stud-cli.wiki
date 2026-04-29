@@ -117,9 +117,11 @@ Extension events must not imply control. The bus is projection only. See [Event 
 
 ## Redaction
 
-Events and audit records carry **references** to secrets, never values. Loggers with `redactSecrets: true` apply best-effort redaction as a second line of defense. See [Secrets Hygiene](Secrets-Hygiene).
+Resolved secrets — env values, keyring values, decrypted credentials — are **never** carried by events or audit records. They appear only as references (`envName`, `secretRef`). This is invariant across [LLM Context Isolation](LLM-Context-Isolation), [Secrets Hygiene](Secrets-Hygiene), and the [Session Manifest](Session-Manifest).
 
-A logger that wants unredacted output (debug logger on disk) opts in explicitly. That choice is recorded in the session manifest for the logger's origin entry.
+Transcript content (user input, provider request and response bodies, tool args and results) is recorded verbatim by the bundled file logger because stud-cli is a local-only tool — see [Audit Trail § Content vs references](Audit-Trail#content-vs-references). Loggers with `redactSecrets: true` apply best-effort token-shape redaction as a second line of defense, in case an API key leaks into a model response or a tool result.
+
+A logger that wants unredacted output (debug logger on disk, never shipped) opts in explicitly. That choice is recorded in the session manifest for the logger's origin entry.
 
 ---
 
