@@ -112,7 +112,7 @@ Extensions that require event timing for decisions are non-conformant.
 | Session | `SessionStarted`, `SessionPersisted`, `SessionResumed`, `SessionClosed` |
 | Turn | `SessionTurnStart`, `SessionTurnEnd`, `StagePreFired`, `StagePostFired` |
 | Tools | `ToolInvocationProposed`, `ToolInvocationStarted`, `ToolInvocationSucceeded`, `ToolInvocationFailed`, `ToolInvocationCancelled` |
-| Provider | `ProviderRequestStarted`, `ProviderTokensStreamed`, `ProviderRequestCompleted`, `ProviderRequestFailed` |
+| Provider | `ProviderRequestStarted`, `ProviderTokensStreamed`, `ProviderReasoningStreamed`, `ProviderRequestCompleted`, `ProviderRequestFailed` |
 | SM | `SMAttached`, `SMDetached`, `StageEntered`, `StageInitFailed`, `StageCheckGateResult`, `StageAssertOutcome`, `StageExited`, `StageCancelled`, `StageGranted`, `WorkflowExit` |
 | Hooks | `HookFired` (includes guard decisions) |
 | Manifest | `ManifestRevised` |

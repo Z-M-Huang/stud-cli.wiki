@@ -2,9 +2,7 @@
 
 State Machine (SM) extensions are **authoritative workflow engines**. When attached, an SM drives the workflow as a **stage pipeline** — a deterministic sequence of named stages (e.g., `Plan → Build → Review`), each running as a fresh LLM transcript inside the [orchestrator session](Glossary#orchestrator-session). stud-cli's deterministic-workflow pitch rests on this contract.
 
-> `contractVersion`: **1.0.0**
->
-> **Pre-release.** No implementation exists yet. The contract may receive breaking edits in place under `1.0.0` until the first code is written. The changelog will record breaking bumps once that happens.
+> `contractVersion`: **1.0.0** (pre-release per [Contract Pattern](Contract-Pattern); load-bearing for `src/core/sm/` and the bundled Ralph SM).
 
 ---
 
@@ -30,7 +28,6 @@ classDiagram
         loadedCardinality : unlimited
         activeCardinality : one-attached
         stateSlot : required
-        validationSeverity : conditional
         discoveryRules : DiscoveryRules
         reloadBehavior : between-turns
         pipeline : StagePipeline
@@ -176,20 +173,18 @@ Mid-turn swaps are **forbidden**. See [Cardinality and Activation](Cardinality-a
 
 Slot version is independent of `contractVersion`. The SM owns migrations on slot version bumps. See [Extension State](Extension-State).
 
-Critical: on resume, if the attached SM's slot cannot be migrated and the SM's `validationSeverity` is critical, the session fails to resume.
+Critical: on resume, if the attached SM's slot cannot be migrated, the session fails to resume per the [Attached-SM resume invariant](#attached-sm-resume-invariant) below.
 
 ---
 
-## Validation severity
+## Attached-SM resume invariant
 
-**Conditional:**
+Per Q-3 the meta-shape no longer carries a per-extension `validationSeverity`; this category specializes the rule:
 
-| Situation | Severity |
-|---|---|
-| SM is the attached SM this session | **critical** — session cannot start without it. |
-| SM is merely loaded | **optional** — failure skips with a warning. |
+- **The attached SM is required for session start and resume.** If it fails to load or its slot cannot be migrated, the session aborts with `Session/AttachedSMUnavailable`.
+- **Loaded-but-not-attached SMs are warn-and-skip.** Their failure does not block session start; they appear in diagnostics and are not selectable for `/sm attach` until the underlying issue resolves.
 
-Config cannot relax an attached SM to optional.
+Attachment, not a flag, is the trigger that promotes an SM from skippable to required.
 
 ---
 
