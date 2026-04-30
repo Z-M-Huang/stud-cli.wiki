@@ -42,7 +42,7 @@ No other path is valid. A hook, tool, provider, UI, logger, session store, SM, c
 
 ## Why the ban is unconditional
 
-The coding-assistant CLI is a sensitive position: it holds the user's OS env, their `settings.json` (which may include `api_key`s for providers), and whatever the shell happened to have in scope. An assistant-shaped process sending that to an LLM is a leak.
+The coding-assistant CLI is a sensitive position: it holds the user's OS env, their `settings.json` (which may include `apiKeyRef`s pointing at provider credentials), and whatever the shell happened to have in scope. An assistant-shaped process sending that to an LLM is a leak.
 
 Earlier designs explored a capability-declared Context Provider path with session-scoped user consent (`allowSurfacingEnv`). That path was removed (Q-6) because:
 

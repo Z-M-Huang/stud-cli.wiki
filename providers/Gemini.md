@@ -8,18 +8,27 @@ The bundled Google Gemini provider reference extension. `protocol: gemini`.
 
 ## Config shape
 
+The entry sits at `settings.json.providers.<id>` (the user picks the id — e.g., `gemini-prod`):
+
 ```json
 {
-  "apiKeyRef": { "kind": "env", "name": "GEMINI_API_KEY" },
-  "model": "gemini-2.0-flash",
-  "baseURL": "https://generativelanguage.googleapis.com/v1beta",
-  "timeoutMs": 30000,
-  "defaultParams": {}
+  "providers": {
+    "gemini-prod": {
+      "protocol": "gemini",
+      "apiKeyRef": { "kind": "env", "name": "GEMINI_API_KEY" },
+      "baseURL": "https://generativelanguage.googleapis.com/v1beta",
+      "models": ["gemini-2.0-flash"],
+      "timeoutMs": 30000,
+      "defaultParams": {}
+    }
+  },
+  "active": { "provider": "gemini-prod" }
 }
 ```
 
+- `protocol: "gemini"` selects this adapter.
 - `apiKeyRef` is required and is a secret reference, never a plaintext API key.
-- `model` is required and names the Gemini model id.
+- `models` is required — a string array of Gemini model ids. List every model you want exposed via `/model`.
 - `baseURL` is optional and may point at a Google API or Vertex-compatible route.
 - `timeoutMs` and `defaultParams` are optional provider defaults.
 

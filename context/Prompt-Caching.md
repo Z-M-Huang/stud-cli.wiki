@@ -45,10 +45,14 @@ Providers whose backend cannot honor a stable prefix at all declare `promptCachi
 
 ## Invalidation triggers
 
+Cache markers, probe state, and any forwarded `prompt_cache_key` are keyed by the active `(providerId, modelId)` pair. A switch to a different pair starts fresh on a different cache slot; the prior pair's slot remains warm at the backend until its TTL expires.
+
 | Event | Static layer | Rolling layer |
 |---|---|---|
 | Active tool set changes (extension reload, SM activation/deactivation that narrows the manifest, MCP server adding/removing tools — see [MCP § Lifecycle events](MCP#observability)) | invalidates | unaffected directly; re-warmed naturally on the next turn behind the new static layer |
 | `system-message` Context Provider contribution changes (e.g., user edits `~/.stud/system.md` between turns) | invalidates | unaffected directly |
+| `/model <name>` switches the active model within the current provider | new `(providerId, modelId)` pair → cold cache slot for the next turn; the prior model's slot stays warm at the backend until TTL | same — cold under the new pair until re-warmed |
+| `/provider <id>` switches the active provider | new `(providerId, modelId)` pair → cold cache slot | same — cold until re-warmed |
 | Security mode change | does not occur — mode is session-fixed; new mode means new session | n/a |
 | [Compaction](Compaction-and-Memory) rewrites history | unaffected — the static layer sits ahead of compaction's blast radius | invalidates for the next turn; the turn after re-warms naturally |
 | New user turn | unaffected | extended by the provider's native mechanism |
@@ -70,8 +74,8 @@ Cache state does not cross between the orchestrator transcript and a stage trans
 
 Provider caches are remote and TTL-bound. On [session resume](Session-Resume) the cache may:
 
-- **hit** if the resume happens within the provider's TTL and the static layer matches byte-for-byte;
-- **miss** if the TTL has expired or the static layer changed (e.g., a new model is selected, or `~/.stud/system.md` was edited offline) — re-warmed naturally on the next turn at no correctness cost;
+- **hit** if the resume happens within the provider's TTL, the resumed `(providerId, modelId)` pair matches the one that warmed the cache, and the static layer matches byte-for-byte;
+- **miss** if the TTL has expired, the resumed pair differs (a different provider or a different model was made active before resume), or the static layer changed (e.g., `~/.stud/system.md` was edited offline) — re-warmed naturally on the next turn at no correctness cost;
 - **be re-routed** when the adapter forwards a `prompt_cache_key` (OpenAI) tying the cache to the same logical session across replicas.
 
 Resume does not require explicit cache warming. The first post-resume turn pays a cache miss; subsequent turns hit normally.

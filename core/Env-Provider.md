@@ -107,7 +107,7 @@ The hard ban on env material reaching the LLM (invariant #2) is enforced by whic
 
 ## Interaction with the session manifest
 
-The [session manifest](Session-Manifest) **never** stores resolved env values. Provider config that references `api_key` by `${ENV}` is stored as the reference. Slot metadata stores references to env-provider entries, never content. See [Secrets Hygiene](Secrets-Hygiene).
+The [session manifest](Session-Manifest) **never** stores resolved env values. Provider config that declares `apiKeyRef: { kind: "env", name: "OPENAI_API_KEY" }` is stored as that reference. Slot metadata stores references to env-provider entries, never content. See [Secrets Hygiene](Secrets-Hygiene).
 
 ---
 

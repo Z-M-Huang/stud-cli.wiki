@@ -21,8 +21,8 @@ flowchart LR
     A4 -->|request| Wire
 ```
 
-- Config: `{ id, protocol, api_url, api_key, models[] }`.
-- `protocol` is a string key; the adapter that claims the key handles the translation.
+- Config: a provider entry at `settings.json.providers.<id>` (the user-chosen map key is the id), whose body declares `{ protocol, baseURL, apiKeyRef, models }`.
+- `protocol` is a string key; the adapter that claims the key handles the translation. The map key is **not** used for adapter lookup.
 - Bundled adapters ship with core. Third-party adapters plug in as Providers.
 
 ---

@@ -46,10 +46,10 @@ sequenceDiagram
 
     Core->>TUI: "InteractionRequest<br/>(Select: auth path)"
     Note over Core,TUI: paths offered depend on what<br/>the chosen Provider's init drives
-    TUI->>User: offer env-backed api_key /<br/>Auth.DeviceCode / Auth.Password
+    TUI->>User: offer env-backed apiKeyRef /<br/>Auth.DeviceCode / Auth.Password
     User-->>TUI: pick path
 
-    alt env-backed api_key
+    alt env-backed apiKeyRef
         TUI->>User: "Ask: env-var name"
         User-->>TUI: env name
         TUI-->>Core: env reference
@@ -94,14 +94,14 @@ The TUI lists every provider extension loaded from bundled + global scope. In a 
 
 ### Choosing an auth path
 
-A Provider's config-schema (`api_key` behavior) and `init` code together determine which auth paths make sense for it — see [Providers § Configuration schema](Providers#configuration-schema) and [Providers § Lifecycle](Providers#lifecycle). The TUI offers only the paths the chosen provider supports; core does not invent an auth path the provider does not handle.
+A Provider's config-schema (`apiKeyRef` behavior) and `init` code together determine which auth paths make sense for it — see [Providers § Configuration schema](Providers#configuration-schema) and [Providers § Lifecycle](Providers#lifecycle). The TUI offers only the paths the chosen provider supports; core does not invent an auth path the provider does not handle.
 
 The paths bundled providers use:
 
 | Path | What the TUI collects | What is written to global settings |
 |---|---|---|
-| Env-backed `api_key` | The name of an environment variable the user will export (e.g., `OPENAI_API_KEY`). | An **env reference** — the variable name — resolved at request time via the [Env Provider](Env-Provider). **No literal secret is ever written to settings.** |
-| Literal `api_key` | The key value. | Warned against. Core writes a literal only if the user insists; the warning cites [Secrets Hygiene](Secrets-Hygiene) and recommends the env-backed path. |
+| Env-backed `apiKeyRef` | The name of an environment variable the user will export (e.g., `OPENAI_API_KEY`). | A credential reference (`{ kind: "env", name }`) — the variable name — resolved at request time via the [Env Provider](Env-Provider). **No literal secret is ever written to settings.** |
+| Literal API key | The key value. | Warned against. Core writes a literal only if the user insists; the warning cites [Secrets Hygiene](Secrets-Hygiene) and recommends the env-backed path. |
 | `Auth.DeviceCode` | Nothing to type; the provider renders a code + URL through the [Interaction Protocol](Interaction-Protocol#request-kinds). | A token **reference** — resolved through the env provider or a provider-owned state slot. Never the literal token. |
 | `Auth.Password` | Password via secure input; the value never echoes and is never logged. | A token **reference**, same rule. |
 

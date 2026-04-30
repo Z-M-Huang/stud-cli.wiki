@@ -2,7 +2,7 @@
 
 Provider extensions are the LLM-backend boundary. Each Provider speaks one `protocol` (OpenAI-compatible, Anthropic, Gemini, or a third-party protocol) via a [Protocol Adapter](Protocol-Adapters) sub-component, and exposes one or more models to the session. **Provider** is the user-facing extension category; **Protocol Adapter** is the wire-shape translation that lives inside it. The two are not interchangeable.
 
-> `contractVersion`: **1.0.0**
+> `contractVersion`: **1.0.1**
 
 ---
 
@@ -65,27 +65,27 @@ See [Contract Pattern](Contract-Pattern) for the meta-shape common to every cate
 
 ## Configuration schema
 
-A provider config entry has this shape:
+A provider config entry lives at `settings.json.providers.<id>`, where `<id>` is the user-chosen map key (typically the backend's name). The entry's body has this shape:
 
 ```json
 {
-  "id": "acme-openai",
-  "protocol": "openai-compat",
-  "api_url": "https://api.acme.ai/v1",
-  "api_key": "<secret>",
+  "protocol": "openai-compatible",
+  "baseURL": "https://api.acme.ai/v1",
+  "apiKeyRef": { "kind": "env", "name": "ACME_API_KEY" },
   "models": ["acme-small", "acme-large"]
 }
 ```
 
 | Field | Required | Meaning |
 |---|---|---|
-| `id` | yes | Unique identifier in this session. Appears in `/provider` and `/model`. |
-| `protocol` | yes | Selects the protocol adapter. See [Protocol Adapters](Protocol-Adapters). |
-| `api_url` | yes for remote protocols | Base URL the adapter targets. |
-| `api_key` | as protocol requires | May be a literal value, an env reference, or omitted if the protocol handles auth differently. See [Secrets Hygiene](Secrets-Hygiene). |
-| `models` | yes | Models this provider exposes to the session. |
+| `protocol` | yes | Selects the protocol adapter. See [Protocol Adapters](Protocol-Adapters). The map key is **not** used for adapter lookup. |
+| `baseURL` | yes for remote protocols | Base URL the adapter targets. Forwarded without mutation. |
+| `apiKeyRef` | as protocol requires | Credential reference. May be `{ kind: "env", name }`, `{ kind: "keyring", name }`, or omitted if the protocol handles auth differently. See [Secrets Hygiene](Secrets-Hygiene). |
+| `models` | yes | The list of model names this provider entry serves from one backend. Each entry is selectable via `/model` while this provider is active. |
 
-`api_key` may be a literal in `settings.json`. Core loudly warns and recommends OS env resolution through the [Env Provider](Env-Provider). A literal `api_key` is never stored in the [session manifest](Session-Manifest) — only a reference.
+The provider id (the map key) is never persisted as a field inside the entry; reading and writing the id goes through `settings.json.providers.<id>` directly. Two entries may share `protocol` (e.g., `bailian` and `openai-prod` both at `protocol: "openai-compatible"`) and remain independently selectable.
+
+`apiKeyRef` resolves the credential at request time through the [Env Provider](Env-Provider) (for `kind: "env"`) or the host secrets surface (for `kind: "keyring"`). A literal API key in `settings.json` is a known anti-pattern — core warns loudly and recommends `apiKeyRef`. The [session manifest](Session-Manifest) never stores the resolved value, only the reference.
 
 ---
 
@@ -114,7 +114,7 @@ Provider lifecycle follows the common [Extension Lifecycle](Extension-Lifecycle)
 | Phase | Provider responsibilities |
 |---|---|
 | `init` | Validate the config, negotiate capabilities, prepare any client handles. |
-| `activate` | Register models with the [model registry](Model-Capabilities); announce presence on the [event bus](Event-Bus). |
+| `activate` | Register every entry of `models[]` with the [model registry](Model-Capabilities) as a `(providerId, modelId)` pair; announce presence on the [event bus](Event-Bus). |
 | `deactivate` | Drain in-flight requests; stop accepting new ones. |
 | `dispose` | Close connections, release file handles, clear caches. Idempotent. |
 
@@ -230,5 +230,11 @@ Either way, capability claims feed [Capability Negotiation](Capability-Negotiati
 - Added `protocol: ProviderProtocol` field (opaque string key selecting the protocol adapter).
 - `capabilities: ProviderCapabilityClaims` — four-state `CapabilityLevel` enum replaces the earlier boolean sketch; adds `promptCaching` and `contextWindow: number | "probed"`.
 - `surface: ProviderRequestSurface` — ai-sdk v6 compatible `request()` method returning `AsyncIterable<ProviderStreamEvent>`; mapping documented in [Protocol Adapters](Protocol-Adapters).
-- `providerConfigSchema` exported as a compilable const — validates `apiKeyRef` (env-backed secret ref), `model`, optional `baseUrl`, optional `maxTokens`.
+- `providerConfigSchema` exported as a compilable const — validates `apiKeyRef` (credential reference), `models`, optional `baseURL`, optional `maxTokens`.
 - Request args shape adds `system: string` alongside `messages, tools, params, signal`; carries the merged system-prompt layer to the adapter so the provider can render it per its wire shape and place a cache breakpoint at the system seam (see [Prompt Caching](Prompt-Caching)). Additive change — pre-existing providers ignore the field harmlessly; no version bump per [Contract-Pattern](Contract-Pattern)'s pre-release iteration practice.
+
+### 1.0.1 — wiki drift fix
+
+- Configuration-schema example and field table corrected to match the schema named in the `1.0.0` changelog (`apiKeyRef`, `baseURL`, `models`). Removed the legacy `api_url` / `api_key` / nested `id` fields from the page body — `api_url`/`api_key` were never the canonical names, and the provider entry's id is the `settings.json.providers` map key, not a field inside the entry.
+- Protocol example normalized from `openai-compat` to `openai-compatible` to match the bundled reference provider page and the actual `protocol` key emitted by the OpenAI-Compatible adapter.
+- Lifecycle table clarifies that every entry of `models[]` registers a `(providerId, modelId)` pair in the [model registry](Model-Capabilities) at `activate` — the unit of capability negotiation is the pair, not the provider alone.

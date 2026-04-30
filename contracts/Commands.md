@@ -181,7 +181,7 @@ A command does not:
 
 See [Bundled commands](Bundled) for the operator view.
 
-`/model` with no arguments is interactive-UI friendly: a UI may open a provider/model picker from the command catalog. The selected pair still dispatches through `/model`, runs [Capability Negotiation](Capability-Negotiation), and leaves the current provider/model unchanged on hard mismatch.
+`/model` with no arguments is interactive-UI friendly: a UI may open a model picker that lists the entries in the **current provider's** `models[]`. Selecting one dispatches `/model <name>`, which runs [Capability Negotiation](Capability-Negotiation) and leaves the current model unchanged on hard mismatch. To switch across providers, dispatch `/provider <id>` first; the new provider's `active.model` (or its first `models[]` entry by default) becomes current, and `/model` then iterates within that provider.
 
 Prompt-backed slash entries are commands too. The prompt-command bridge reads the [Prompt Registry](Prompt-Registry), exposes registered prompts as catalog entries, renders the selected prompt through the registry, and inserts or submits the rendered content through the normal input path.
 

@@ -63,11 +63,11 @@ This is the primary audit of flat-name tool shadowing. See [Tools (contract)](To
 
 ## `/providers` output
 
-Lists every Provider with:
+Lists every Provider entry with:
 
-- Id.
-- Protocol.
-- Models declared.
+- Id (the `settings.json.providers` map key, e.g., `bailian`, `openai-prod`).
+- Protocol (the `protocol` field — e.g., `openai-compatible`, `anthropic`, `gemini`).
+- `models[]` (every model name this entry declares).
 - Active (default) / not.
 - Active model's declared CapabilitySet.
 

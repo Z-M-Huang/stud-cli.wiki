@@ -12,18 +12,20 @@ The bundled OpenAI-compatible provider is the reference extension for any backen
 
 | Field | Required | Type | Meaning |
 |---|---|---|---|
+| `protocol` | yes | `"openai-compatible"` | Selects this adapter. |
 | `apiKeyRef` | yes | reference (`{ kind: "env" \| "keyring", name }`) | Credential reference. Resolved at request time; never persisted in the manifest. |
 | `baseURL` | yes | absolute http/https URL | Forwarded without mutation. |
-| `model` | yes | string | Provider model or deployment name. |
+| `models` | yes | `string[]` | The model names this entry serves. Each is selectable via `/model` while this provider is active. |
 | `apiShape` | no | `"chat-completions"` (default) \| `"responses"` | Selects the wire contract. |
 | `timeoutMs` | no | integer ms | Request timeout budget. |
 | `defaultParams` | no | object | Provider-specific request defaults. |
 
 Required fields:
 
+- `protocol` is the literal string `"openai-compatible"`. Core uses this — not the `settings.json.providers` map key — to look up the adapter.
 - `apiKeyRef` stores only a credential reference. The provider resolves it at request time.
 - `baseURL` is an absolute `http` or `https` URL and is forwarded without mutation.
-- `model` is the provider model or deployment name.
+- `models` lists every model name the backend at `baseURL` serves. The provider entry exposes the union of these via `/model`; the active model defaults to `models[0]` unless `active.model` overrides.
 
 Optional fields:
 
@@ -31,16 +33,48 @@ Optional fields:
 - `timeoutMs` sets the request timeout budget.
 - `defaultParams` supplies provider-specific request defaults.
 
-Example:
+Example — the entry lives at `settings.json.providers.<id>`. The user picks the id (typically the backend's name):
 
 ```json
 {
-  "apiKeyRef": { "kind": "env", "name": "OPENAI_API_KEY" },
-  "baseURL": "https://api.openai.com/v1",
-  "model": "gpt-4o",
-  "apiShape": "chat-completions"
+  "providers": {
+    "openai-prod": {
+      "protocol": "openai-compatible",
+      "apiKeyRef": { "kind": "env", "name": "OPENAI_API_KEY" },
+      "baseURL": "https://api.openai.com/v1",
+      "models": ["gpt-4o", "gpt-4o-mini"],
+      "apiShape": "chat-completions"
+    }
+  },
+  "active": { "provider": "openai-prod", "model": "gpt-4o" }
 }
 ```
+
+### Multiple openai-compatible backends
+
+Two entries may share `protocol: "openai-compatible"` and remain independently selectable. Use this when you want one config to expose, say, an OpenAI cloud endpoint and a local OpenAI-compatible runtime:
+
+```json
+{
+  "providers": {
+    "openai-prod": {
+      "protocol": "openai-compatible",
+      "apiKeyRef": { "kind": "env", "name": "OPENAI_API_KEY" },
+      "baseURL": "https://api.openai.com/v1",
+      "models": ["gpt-4o", "gpt-4o-mini"]
+    },
+    "bailian": {
+      "protocol": "openai-compatible",
+      "apiKeyRef": { "kind": "keyring", "name": "bailian-api-key" },
+      "baseURL": "http://192.168.1.253:8317/v1",
+      "models": ["qwen3.6-plus", "glm-5"]
+    }
+  },
+  "active": { "provider": "bailian", "model": "qwen3.6-plus" }
+}
+```
+
+Each entry registers `(providerId, modelId)` pairs in the [model registry](Model-Capabilities). `/provider bailian` and `/provider openai-prod` swap the active provider; `/model qwen3.6-plus` and `/model gpt-4o` swap within the active provider's `models[]`. See [Cardinality and Activation](Cardinality-and-Activation) — Providers are loaded `unlimited` and active `unlimited`.
 
 ---
 

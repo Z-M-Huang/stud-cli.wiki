@@ -36,21 +36,20 @@ The adapter translates core's request shape into a subprocess invocation, reads 
 
 ## Shape
 
-The adapter's provider config might look like this (conceptually — exact field names follow [Providers](Providers)):
+The adapter's provider config might look like this (conceptually — exact field names follow [Providers](Providers)). The provider entry sits at `settings.json.providers.<id>`; the user picks the id (e.g., `claude-subscription`).
 
 | Field | Meaning |
 |---|---|
-| `id` | The session-visible provider id (e.g., `claude-subscription`). |
 | `protocol` | `cli-wrapper`. |
 | `command` | The executable to invoke. Must be on `PATH` or an absolute path. |
 | `argsTemplate` | Template for subprocess arguments. Placeholder for the prompt. |
 | `stdinMode` | `prompt-only` or `streaming`. |
 | `parseMode` | `text` (assume the CLI returns prose) or `jsonl` (structured events). |
-| `models[]` | Model names the CLI accepts, passed via `--model` or the CLI's own flag. |
+| `models` | `string[]` — model names the CLI accepts, passed via `--model` or the CLI's own flag. |
 | `timeoutMs` | Per-request subprocess timeout. |
 | `env` | Environment variables to pass through. Typically empty — the CLI reads its own auth from `$HOME/.<vendor>/`. |
 
-`api_url` is **absent** — there is no HTTP endpoint. `api_key` is **absent** — the wrapped CLI handles auth. An adapter that requires an API key for a CLI-wrapper protocol is misdesigned.
+`baseURL` is **absent** — there is no HTTP endpoint. `apiKeyRef` is **absent** — the wrapped CLI handles auth. An adapter that requires an API key for a CLI-wrapper protocol is misdesigned.
 
 ---
 

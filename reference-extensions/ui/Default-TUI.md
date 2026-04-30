@@ -194,7 +194,9 @@ Palette sources:
 - MCP prompts exposed as namespaced entries.
 - Contextual command completions from command metadata.
 
-`/model` with no arguments opens a provider/model picker. The picker lists models across configured providers (for example `openai-compatible:gpt-5.4` and `anthropic:claude-4.7-opus`). Choosing one dispatches the normal command path, runs [Capability Negotiation](Capability-Negotiation), audits success or failure, and leaves the current model unchanged on mismatch.
+`/model` with no arguments opens a model picker scoped to the **current provider's** `models[]`. For example, while `bailian` is the active provider with `models: ["qwen3.6-plus", "glm-5"]`, the picker lists those two and nothing else. Choosing one dispatches `/model <name>`, runs [Capability Negotiation](Capability-Negotiation), audits success or failure, and leaves the current model unchanged on mismatch.
+
+`/provider` with no arguments opens a provider picker over every entry in `settings.json.providers`. Each row shows the provider id (the map key, e.g., `bailian`, `openai-prod`) and the entry's `protocol`. Choosing one dispatches `/provider <id>`; the new provider's `active.model` (or its first `models[]` entry by default) becomes the current model. Cross-provider model selection is therefore `/provider` followed by `/model`.
 
 ---
 

@@ -112,7 +112,7 @@ A tool **must not** blend secrets into its outputs. If a tool executes a command
 
 - Known env names from the env provider.
 - Tokens matching common patterns (bearer tokens, base64 of certain lengths).
-- The session's configured provider `api_key` value (looked up by reference).
+- The session's configured provider credential value (looked up by `apiKeyRef`).
 
 A tool that cannot promise this (e.g., the shell tool running arbitrary commands) declares `mayOutputSensitive: true` in its contract, and core warns the user on install / trust.
 

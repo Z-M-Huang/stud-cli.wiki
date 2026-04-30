@@ -14,7 +14,7 @@ Every category below is pluggable via the normal [discovery](Extension-Discovery
 
 | # | Category | What it plugs in | Cardinality | Contract home |
 |---|---|---|---|---|
-| 1 | **Providers** | LLM backend adapters, keyed by `protocol` | many loaded, many active | [contracts/Providers](Providers) |
+| 1 | **Providers** | LLM backend adapters. Each entry in `settings.json.providers` is keyed by a user-chosen id (the backend name); `protocol` is a field inside the entry that selects the [Protocol Adapter](Protocol-Adapters). | many loaded, many active | [contracts/Providers](Providers) |
 | 2 | **Tools** | `ai-sdk` `tool()`-shaped units. Executor local or remote (MCP) | many loaded, many active | [contracts/Tools](Tools) |
 | 3 | **Hooks** | Stage-scoped interception points; sub-kinds: transform / observer / guard | many loaded, many active; ordered | [contracts/Hooks](Hooks) |
 | 4 | **UI** | Event subscriber, typed request/response interactor, and renderer-local region contributor; expressed via the contract's `roles` array | many loaded, many active (multiple subscribers, interactors, and region contributors may run concurrently; first-interactor-wins fan-out) | [contracts/UI](UI) |

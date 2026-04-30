@@ -71,12 +71,12 @@ The alternative — switch anyway and degrade — is rejected by the Capability 
 
 ## Provider switches
 
-`/provider` follows the same shape. Provider switch triggers a capability check of the **active model on the new provider** (or the new provider's default model, if the current model ID is not recognized there). Failure modes:
+`/provider` follows the same shape. The new provider's active model is determined deterministically: it is the **first entry of the new provider's `models[]`**, unless the user pre-set `active.model` in [Settings-Shape](Settings-Shape#active). Carrying the previously-active model name across providers is **not** the rule — different providers expose different model name spaces, and silent name reuse would be ambiguous. Capability check is then run against that resolved `(newProviderId, newModelId)` pair. Failure modes:
 
-- Provider does not recognize the model ID → `UnknownModel`.
-- Provider recognizes the model but the CapabilitySet is narrower → `CapabilityMismatch`.
+- New provider entry is missing or `models[]` is empty → `UnknownProvider` / `EmptyModels`.
+- The resolved model's CapabilitySet is narrower than the session's `hard` dependencies → `CapabilityMismatch`.
 
-See [Providers (contract)](Providers), [Protocol Adapters](Protocol-Adapters).
+See [Providers (contract)](Providers), [Protocol Adapters](Protocol-Adapters), [Settings Shape § active](Settings-Shape#active).
 
 ---
 

@@ -196,13 +196,13 @@ A protocol-level marker locking a [cache prefix](#cache-prefix). Anthropic uses 
 ## Providers and models
 
 ### provider
-An extension that adapts an LLM backend. Config shape: `{ id, protocol, api_url, api_key, models[] }`. See [Providers contract](Providers).
+An extension that adapts an LLM backend. Each entry in `settings.json.providers` is keyed by a user-chosen id (typically the backend's name, e.g., `bailian`, `openai-prod`); the body declares `{ protocol, baseURL, apiKeyRef, models[] }` plus protocol-specific options. The map key is the provider id; `protocol` is a separate field that selects the adapter. See [Providers contract](Providers).
 
 ### protocol (adapter)
-The wire shape a provider speaks (OpenAI-compatible, Anthropic, Gemini, …). Resolved by the `protocol` key in provider config. See [Protocol Adapters](Protocol-Adapters).
+The wire shape a provider speaks (`openai-compatible`, `anthropic`, `gemini`, …). Resolved by the `protocol` field inside each provider entry — never by the `settings.json.providers` map key. See [Protocol Adapters](Protocol-Adapters).
 
 ### model
-A named model identifier inside a provider. Models carry [capabilities](Model-Capabilities).
+A named model identifier listed in a provider entry's `models[]` array. The active selection is the `(providerId, modelId)` pair; both `/provider` and `/model` adjust this pair. Models carry [capabilities](Model-Capabilities).
 
 ### capability
 A runtime-discoverable feature of a model: streaming, tool-calling, structured output, multimodal, context size, reasoning, … A `/model` or `/provider` switch that would drop a capability the session depends on **fails fast**. See [Capability Negotiation](Capability-Negotiation).

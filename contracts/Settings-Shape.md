@@ -108,12 +108,36 @@ The resolved mode is session-fixed — there is no runtime switch. See [Security
 
 | | |
 |---|---|
-| **Type** | `object<string, ProviderConfig>` keyed by provider `id`. |
+| **Type** | `object<string, ProviderConfig>` keyed by user-chosen provider `id`. |
 | **Required** | No |
 | **Default** | `{}` |
 | **Merge** | Name-based override, later-layer wins. A layer may also set `disable: true`. |
 
-`ProviderConfig` is defined by the Provider's `configSchema`; see [Providers](Providers#configuration-schema). Every `ProviderConfig` includes the standard `enabled` / `disable` fields plus provider-specific options (`api_key`, `baseURL`, etc.).
+The map key is the user-chosen identifier for one provider entry — typically the backend's name (e.g., `bailian`, `openai-prod`, `local-llama`). The key is **not** the protocol name, and core never uses the map key for adapter lookup; adapter selection goes through the `protocol` field inside each entry. Two entries may share a `protocol` (e.g., two `openai-compatible` backends), differ in `baseURL` / `apiKeyRef` / `models`, and remain independently selectable via `/provider` (and via `/model` within each entry's `models[]`).
+
+`ProviderConfig` is defined by the Provider's `configSchema`; see [Providers](Providers#configuration-schema). Every `ProviderConfig` includes the standard `enabled` / `disable` fields plus the provider-specific options declared by its schema (`protocol`, `apiKeyRef`, `baseURL`, `models`, etc.).
+
+A minimal multi-provider example with two `openai-compatible` backends:
+
+```json
+{
+  "providers": {
+    "bailian": {
+      "protocol": "openai-compatible",
+      "apiKeyRef": { "kind": "keyring", "name": "bailian-api-key" },
+      "baseURL": "http://192.168.1.253:8317/v1",
+      "models": ["qwen3.6-plus", "glm-5"]
+    },
+    "openai-prod": {
+      "protocol": "openai-compatible",
+      "apiKeyRef": { "kind": "env", "name": "OPENAI_API_KEY" },
+      "baseURL": "https://api.openai.com/v1",
+      "models": ["gpt-4o", "gpt-4o-mini"]
+    }
+  },
+  "active": { "provider": "bailian", "model": "qwen3.6-plus" }
+}
+```
 
 ---
 
@@ -163,7 +187,8 @@ Sub-fields:
 
 | Field | Selects | Notes |
 |---|---|---|
-| `active.provider` | The current [Provider](Providers) used for composition. | `/provider` may swap mid-session; `/model` may re-resolve. |
+| `active.provider` | The current [Provider](Providers) used for composition. | `/provider` may swap mid-session. |
+| `active.model` | The current model name within `active.provider`'s `models[]`. | Optional. When omitted, the active model is the **first entry** of the active provider's `models[]`. `/model` may swap mid-session, restricted to the active provider's `models[]`. |
 | `active.sessionStore` | The single active [Session Store](Session-Store). | Single active per session. Resume uses the same store. |
 | `active.attachedSM` | The attached [State Machine](State-Machines). | Only one SM may be attached at a time; `/sm attach` can change it between turns. |
 
@@ -228,3 +253,4 @@ Every effective setting's origin layer is reported by [Extension Discovery](Exte
 
 ### 1.0.0 — initial
 - Documented the `settings.json` shape: `env`, `securityMode`, per-category extension maps, `logging`, `active` selectors. Merge semantics summarized in a table; delegated per-extension field shapes to category contracts.
+- Pre-release in-place clarifications: `### providers` now states the map key is the user-chosen provider id (typically the backend name), not the protocol; added a multi-provider example with two same-protocol entries. `### active` adds the optional `active.model` selector with a "first `models[]` entry wins" default; documents that `/model` is restricted to the active provider's `models[]`.

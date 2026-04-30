@@ -8,21 +8,29 @@ The bundled Anthropic reference provider. `protocol: anthropic`.
 
 ## Config shape
 
+The entry sits at `settings.json.providers.<id>` (the user picks the id — e.g., `anthropic-prod`):
+
 ```json
 {
-  "apiKeyRef": { "kind": "env", "name": "ANTHROPIC_API_KEY" },
-  "model": "claude-opus-4-7",
-  "baseURL": "https://api.anthropic.com",
-  "timeoutMs": 30000,
-  "defaultParams": {}
+  "providers": {
+    "anthropic-prod": {
+      "protocol": "anthropic",
+      "apiKeyRef": { "kind": "env", "name": "ANTHROPIC_API_KEY" },
+      "baseURL": "https://api.anthropic.com",
+      "models": ["claude-opus-4-7"],
+      "timeoutMs": 30000,
+      "defaultParams": {}
+    }
+  },
+  "active": { "provider": "anthropic-prod" }
 }
 ```
 
 Notes:
 
-- `apiKeyRef` is a reference, never a plaintext secret.
-- `apiKeyRef.kind` may be `env` or `keyring`.
-- `apiKeyRef` is resolved at request time.
+- `protocol: "anthropic"` selects this adapter.
+- `models` is a string array; `/model` switches between entries while this provider is active. To declare more than one model, list them all in `models[]`.
+- `apiKeyRef` is a reference, never a plaintext secret. `apiKeyRef.kind` may be `env` or `keyring`. `apiKeyRef` is resolved at request time.
 - The manifest stores only the reference.
 
 ---

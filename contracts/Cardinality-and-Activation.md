@@ -46,7 +46,7 @@ How many of the loaded extensions participate in session work at once.
 
 | Category | Loaded | Active | Notes |
 |---|---|---|---|
-| Providers | unlimited | unlimited | Multiple providers usable in the same session (different protocols); one is "current" for composition but others remain available via `/model` / `/provider` |
+| Providers | unlimited | unlimited | Multiple providers usable in the same session — different protocols, or the same protocol against different backends (e.g., two `openai-compatible` entries keyed `bailian` and `openai-prod`, each with its own `baseURL` and `models[]`). One is "current" for composition. `/model` switches **within** the current provider's `models[]`; `/provider` switches across provider entries (the new entry's first `models[]` value becomes active unless `active.model` is set). |
 | Tools | unlimited | unlimited | Every loaded tool is callable; allowlist restricts only which proceed without prompt |
 | Hooks | unlimited | unlimited | All hooks attached to a stage participate in ordering-manifest order |
 | UI | unlimited | **unlimited** | Subscriber, interactor, and region-contributor roles coexist under the UI category. Role semantics are handled via the UI contract's `roles` array, not via the cardinality axis (Q-9). |
