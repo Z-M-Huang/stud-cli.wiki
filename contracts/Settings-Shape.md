@@ -2,7 +2,7 @@
 
 The normative shape of `settings.json` — the user-facing configuration file that exists at each [configuration scope](Configuration-Scopes) layer (bundled, `~/.stud/`, `<cwd>/.stud/`). Scope-merge rules live in [Configuration Scopes](Configuration-Scopes); this page is the per-field shape.
 
-> `contractVersion`: **1.0.0**
+> `contractVersion`: **1.0.1**
 
 ---
 
@@ -253,4 +253,8 @@ Every effective setting's origin layer is reported by [Extension Discovery](Exte
 
 ### 1.0.0 — initial
 - Documented the `settings.json` shape: `env`, `securityMode`, per-category extension maps, `logging`, `active` selectors. Merge semantics summarized in a table; delegated per-extension field shapes to category contracts.
-- Pre-release in-place clarifications: `### providers` now states the map key is the user-chosen provider id (typically the backend name), not the protocol; added a multi-provider example with two same-protocol entries. `### active` adds the optional `active.model` selector with a "first `models[]` entry wins" default; documents that `/model` is restricted to the active provider's `models[]`.
+
+### 1.0.1 — pre-release in-place clarifications
+
+- `### providers` documents that the map key is the user-chosen provider id (typically the backend name), not the protocol; multi-provider example shows two same-protocol entries differing in `baseURL` / `apiKeyRef` / `models`.
+- `### active` adds the optional `active.model` selector with a "first `models[]` entry wins" default; documents that `/model` is restricted to the active provider's `models[]`.
