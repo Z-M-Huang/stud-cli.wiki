@@ -56,6 +56,9 @@ Cache markers, probe state, and any forwarded `prompt_cache_key` are keyed by th
 | Security mode change | does not occur — mode is session-fixed; new mode means new session | n/a |
 | [Compaction](Compaction-and-Memory) rewrites history | unaffected — the static layer sits ahead of compaction's blast radius | invalidates for the next turn; the turn after re-warms naturally |
 | New user turn | unaffected | extended by the provider's native mechanism |
+| Wire-affecting [provider params](Provider-Params) mutation (via `--param` at launch or `/params` mid-session) — any field in `defaultParams` (common bucket or adapter-native bucket) | invalidates the static layer for the next turn; the turn after re-warms | unaffected directly; re-warmed naturally behind the new static layer |
+| **Stream gates** (`passReasoningToLoop`, `emitStepMarkers`) | does not occur — gates are inbound-stream filters, do not affect the wire | does not occur |
+| **Anthropic `sendReasoning` change** between turns (rare; usually pinned at provider config) | invalidates — reasoning blocks are part of the assistant message and shape the rolling prefix | invalidates for the next turn; the turn after re-warms |
 
 ---
 
@@ -85,6 +88,16 @@ Resume does not require explicit cache warming. The first post-resume turn pays 
 ## Always-on, no flag
 
 The strategy is unconditional. There is no `cacheEnabled` configuration. Per-provider capability (`promptCaching` in [Model Capabilities](Model-Capabilities)) is the only gate: when capability is `hard` or `preferred`, the adapter places markers and forwards cache hints; when `probed`, the adapter attempts markers and downgrades on rejection (see § Capability negotiation); when `absent`, the adapter sends a stable prefix but no markers or hints.
+
+### Reasoning content in the rolling prefix
+
+When Anthropic's `defaultParams.sendReasoning: true` (the v1 default; see [Anthropic § Reasoning persistence](Anthropic#reasoning-persistence) and [Provider Params § Reasoning persistence policy](Provider-Params#reasoning-persistence-policy-sendreasoning)), prior assistant reasoning blocks are part of every subsequent request's `messages` array. They participate in the rolling cache prefix exactly like text and tool-call content: turn-to-turn stability extends the cached prefix; turn-to-turn changes (different reasoning content for the same prior turn after a re-roll, or a `sendReasoning` flip) cold-start the rolling layer.
+
+This is a deliberate design consequence of `sendReasoning: true`. Users who want a tighter rolling cache and cannot tolerate reasoning content extending the prefix opt into `sendReasoning: false` per provider entry; the trade-off is loss of thinking continuity across turns.
+
+### v1 cache identity is adapter-managed
+
+Cache identity (the `prompt_cache_key` on OpenAI, the `cache_control` placement on Anthropic, the explicit `cachedContent` resource on Gemini) is owned by this contract page in v1 and is not user-configurable. The reserved fields on each adapter page (`promptCacheKey`, `promptCacheRetention`, `cachedContent`, Anthropic `cacheControl`) are excluded from `defaultParams` for this reason. See [Provider Params](Provider-Params) for the normative reservation list. A future contract revision may define an explicit cache-identity override mechanism (e.g., a `cacheRouting` block on the provider entry) for power-user manual cache routing. v1 spec recommendation: refuse the v1 use case explicitly on each adapter page.
 
 ---
 

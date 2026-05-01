@@ -33,7 +33,7 @@ After this you should be able to answer: *What does stud-cli do that existing to
 6. [Validation Pipeline](Validation-Pipeline) — load-time checks and severity.
 7. [Configuration Scopes](Configuration-Scopes) — which layer your extension ships in and how overrides work.
 8. **The contract for your category:**
-   - [Providers](Providers)
+   - [Providers](Providers) — and [Provider Params](Provider-Params) for the `defaultParams` shape and per-adapter native fields.
    - [Tools](Tools)
    - [Hooks](Hooks)
    - [UI](UI)

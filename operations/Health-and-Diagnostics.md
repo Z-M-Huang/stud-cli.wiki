@@ -1,5 +1,7 @@
 # Health and Diagnostics
 
+> `contractVersion`: **1.1.0**
+
 How extensions surface readiness, liveness, and problems to core, and how core surfaces startup and runtime diagnostics to the user and operator.
 
 ---
@@ -72,13 +74,27 @@ After session start:
 
 | Diagnostic | Meaning |
 |---|---|
-| `CapabilityMismatch` | Runtime detected a capability loss (e.g., provider dropped tool-calling). |
+| `CapabilityMismatch` | Runtime detected a capability loss (e.g., provider dropped tool-calling). The `paramsAffected` field enumerates session [provider params](Provider-Params) that will not apply on the destination model after a `/model`/`/provider` switch — see [Capability Negotiation § Diagnostic shape](Capability-Negotiation#diagnostic-shape). |
 | `ResourceMissing` | A Context Provider's resource binding dangles. |
 | `PromptMissing` | A Command's prompt dangles. |
 | `SubscriberOverflow` | A subscriber queue dropped events. |
 | `SuppressedError` | An extension deliberately suppressed an error. |
 | `SuspectedSecretInLogStream` | A logger detected secret-shaped content from an emitter. |
 | `ToolTimeout` | A tool call exceeded its declared timeout. |
+| `ParamUnsupportedOnActive` | A configured [provider params](Provider-Params) value cannot apply on the active model. Two flavors: load-time "declared model may reject" (informational, grouped) and active-model (louder, surfaced on `/model`/`/provider` switch). |
+| `ParamForbiddenKey` | A `defaultParams` (or runtime override) key matches a credential-shaped name (`apiKey`, `authorization`, `bearer`, `x-api-key`, `authorizationToken`, etc.) at any depth in the params tree. Hard validation failure per [Validation Pipeline § Provider-Params sub-checks](Validation-Pipeline#provider-params-sub-checks-provider-category-only). |
+| `ParamSecretValue` | A `defaultParams` value matches a [Secrets Hygiene](Secrets-Hygiene) secret-shape pattern. Hard validation failure. |
+| `ParamWireShape` | A `defaultParams` key uses wire snake_case (e.g., `reasoning_effort`, `output_config.effort`) instead of the canonical AI SDK camelCase form. Diagnostic names the camelCase equivalent. Hard validation failure. |
+| `ParamUnknown` | A `defaultParams` key is neither in the [common bucket](Provider-Params#common-bucket-curated-subset) nor declared by the active adapter's `configSchema`. Hard validation failure. |
+| `ParamReserved` | A `defaultParams` key is reserved by another contract (cache identity, second system-prompt surfaces, agent-skills, etc.). Hard validation failure; diagnostic names the owning contract. |
+| `ParamCrossFieldInvalid` | A `defaultParams` value is internally consistent but invalid relative to another field (e.g., legacy Anthropic `thinking.budgetTokens > maxOutputTokens`; Gemini `thinkingBudget` outside the model-specific range). Hard validation failure (or wire-time rejection where model metadata is not load-time available). |
+| `ParamsChanged` | A `/params` or `--param` mutation landed; payload is a redacted delta (path + shape-marker, never raw value). Emitted by the [Command Model § Mutation events](Command-Model#mutation-events). |
+| `RuntimeParamsNotResumed` | Resume detected non-persisted `/params` / `--param` overrides in the prior audit trail; resume re-applied `defaultParams` only. Diagnostic enumerates the affected param paths so the user can re-issue them. See [Session Resume](Session-Resume). |
+| `ManifestSizeBudgetExceeded` | The persisted [session manifest](Session-Manifest) exceeded its size threshold either before save or before resume hydration. Recommends forced compaction. Common when Anthropic `sendReasoning: true` accumulates deep thinking history. |
+| `ReasoningProviderPortabilityWarning` | A `/provider` switch happened with reasoning blocks present in the manifest; the destination adapter strips or normalizes the blocks per its rules. See [Capability Mismatch Switch flow](Capability-Mismatch-Switch). |
+| `DoubleCompactionConfigured` | Validation detected core compaction adjacent to Anthropic provider-native `contextManagement` on the same provider entry. Precedence is core compaction wins. See [Compaction and Memory](Compaction-and-Memory). |
+| `CompactionReasoningDowngraded` | Core compaction summarized reasoning content as ordinary text. The summary is **not** repackaged as a provider-native thinking block. Surfaces fidelity loss. |
+| `CompactionDoubleRan` | Both core compaction and Anthropic `contextManagement` ran on the same turn boundary. Manifest reflects core compaction's view; observability event surfaces potential cost spikes. |
 
 ---
 
@@ -167,3 +183,20 @@ An SM observing `HealthDegraded` on a provider may respond through its stage's `
 - [Capability Negotiation](Capability-Negotiation)
 - [Extension Lifecycle](Extension-Lifecycle)
 - [Bundled commands](Bundled)
+- [Provider Params](Provider-Params) — diagnostic taxonomy for `defaultParams` validation.
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- Two axes: extension health (continuous; reported by extensions through the Host API) and core diagnostics (load / reload / resume / runtime).
+- Health kinds: `HealthReady`, `HealthUnready`, `HealthDegraded`, `HealthDown`, `HealthRecovered`. Bundled commands `/health` and `/diagnostics` surface the projection.
+- Startup-failure UX: hard-fail in critical category exits cleanly with diagnostic block and non-zero exit code; warn-and-skip continues startup with `WarningSkipped` audit entry.
+
+### 1.1.0 — provider-params diagnostic taxonomy
+
+- Runtime diagnostics table extended with the [provider-params](Provider-Params) diagnostic family: `ParamUnsupportedOnActive`, `ParamForbiddenKey`, `ParamSecretValue`, `ParamWireShape`, `ParamUnknown`, `ParamReserved`, `ParamCrossFieldInvalid`, plus the runtime-side `ParamsChanged`, `RuntimeParamsNotResumed`, `ManifestSizeBudgetExceeded`, `ReasoningProviderPortabilityWarning`, `DoubleCompactionConfigured`, `CompactionReasoningDowngraded`, `CompactionDoubleRan`.
+- The `CapabilityMismatch` row gains a pointer to the new `paramsAffected` field documented in [Capability Negotiation § Diagnostic shape](Capability-Negotiation#diagnostic-shape).
+- No removal of pre-existing diagnostics or change to the two-axis split.

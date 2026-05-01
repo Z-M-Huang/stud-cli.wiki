@@ -1,5 +1,7 @@
 # Event Bus
 
+> `contractVersion`: **1.1.0**
+
 Core's outbound event transport. A typed stream of records that describe what happened, surfaced to subscribers in deterministic order. **Projection only** — the bus carries observations, never control.
 
 ---
@@ -109,16 +111,18 @@ Extensions that require event timing for decisions are non-conformant.
 
 | Domain | Example kinds |
 |---|---|
-| Session | `SessionStarted`, `SessionPersisted`, `SessionResumed`, `SessionClosed` |
+| Session | `SessionStarted`, `SessionPersisted`, `SessionResumed`, `SessionClosed`, `RuntimeParamsNotResumed`, `ManifestSizeBudgetExceeded` |
 | Turn | `SessionTurnStart`, `SessionTurnEnd`, `StagePreFired`, `StagePostFired` |
 | Tools | `ToolInvocationProposed`, `ToolInvocationStarted`, `ToolInvocationSucceeded`, `ToolInvocationFailed`, `ToolInvocationCancelled` |
-| Provider | `ProviderRequestStarted`, `ProviderTokensStreamed`, `ProviderReasoningStreamed`, `ProviderRequestCompleted`, `ProviderRequestFailed` |
+| Provider | `ProviderRequestStarted`, `ProviderTokensStreamed`, `ProviderReasoningStreamed`, `ProviderRequestCompleted`, `ProviderRequestFailed`, `ReasoningProviderPortabilityWarning` |
+| Params | `ParamsChanged{paramPath, sourceLayer, redactedDelta, correlationId}` (emitted by `/params` and `--param` mutations; payload is a redacted delta, never raw values; see [Command Model § Mutation events](Command-Model#mutation-events) and [Provider Params](Provider-Params)) |
 | SM | `SMAttached`, `SMDetached`, `StageEntered`, `StageInitFailed`, `StageCheckGateResult`, `StageAssertOutcome`, `StageExited`, `StageCancelled`, `StageGranted`, `WorkflowExit` |
 | Hooks | `HookFired` (includes guard decisions) |
 | Manifest | `ManifestRevised` |
-| Capability | `CapabilityNegotiated`, `CapabilityMismatch` |
+| Capability | `CapabilityNegotiated`, `CapabilityMismatch` (the `paramsAffected` field on `CapabilityMismatch` enumerates session params that won't apply after the switch — see [Capability Negotiation § Diagnostic shape](Capability-Negotiation#diagnostic-shape)) |
 | Trust | `ProjectTrusted`, `MCPServerTrusted` |
-| Diagnostics | `ValidationDiagnostic`, `DeprecationWarning`, `SubscriberOverflow` |
+| Compaction | `CompactionThresholdHit`, `CompactionStarted`, `CompactionCompleted`, `CompactionFailed`, `CompactionReasoningDowngraded`, `CompactionDoubleRan`, `DoubleCompactionConfigured` |
+| Diagnostics | `ValidationDiagnostic`, `DeprecationWarning`, `SubscriberOverflow`, `ParamUnsupportedOnActive`, `ParamForbiddenKey`, `ParamSecretValue`, `ParamWireShape`, `ParamUnknown`, `ParamReserved`, `ParamCrossFieldInvalid` |
 | Env | `EnvResolved` (metadata only) |
 
 Per-domain pages document the full set.
@@ -152,3 +156,20 @@ See [Secrets Hygiene](Secrets-Hygiene).
 - [Audit Trail](Audit-Trail)
 - [Event and Command Ordering](Event-and-Command-Ordering)
 - [Loggers](Loggers)
+- [Provider Params](Provider-Params) — `ParamsChanged` event payload shape.
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- Typed event stream with `eventId`, `correlationId`, `sessionId`, `revisionId`, `turnId`, `emittedAt`, `kind`, `payload`. Total order per session; causality preserved across stages; bounded subscriber queues with `SubscriberOverflow` events on drop.
+- Projection-only invariant: control flow does not ride the bus. Authority flows through Interaction Protocol, Command Model, and SM authority surfaces.
+- Subscription filters: `kinds`, `minSeverity`, `correlationId`. Filters are advisory; core delivers; the subscriber discards what does not match.
+
+### 1.1.0 — Params domain; new diagnostic kinds
+
+- New `Params` domain row with `ParamsChanged{paramPath, sourceLayer, redactedDelta, correlationId}` event payload. Emitted by `/params` and `--param` mutations; payload is a redacted delta. See [Provider Params](Provider-Params) and [Command Model § Mutation events](Command-Model#mutation-events).
+- Existing rows extended with new diagnostic kinds: `RuntimeParamsNotResumed`, `ManifestSizeBudgetExceeded` (Session domain); `ReasoningProviderPortabilityWarning` (Provider domain); `paramsAffected` enrichment on `CapabilityMismatch` (Capability domain); `CompactionThresholdHit`, `CompactionStarted`, `CompactionCompleted`, `CompactionFailed`, `CompactionReasoningDowngraded`, `CompactionDoubleRan`, `DoubleCompactionConfigured` (new Compaction domain row); `ParamUnsupportedOnActive`, `ParamForbiddenKey`, `ParamSecretValue`, `ParamWireShape`, `ParamUnknown`, `ParamReserved`, `ParamCrossFieldInvalid` (Diagnostics domain).
+- No changes to delivery semantics, ordering guarantees, or projection-only invariant.

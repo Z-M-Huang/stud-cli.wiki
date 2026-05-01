@@ -43,9 +43,11 @@ Each step is observable via bus events.
 | Input | Source |
 |---|---|
 | System prompt | Any `system-message` Context Provider contributions, merged into a single string. The bundled [SystemPromptFile](System-Prompt-File) is one such CP and is the path for both the shipped default text (written to `~/.stud/system.md` on first-run setup) and the user's own edits. The merged string is delivered to the protocol adapter as the `system` argument — see [Protocol Adapters § Narrow adapter surface](Protocol-Adapters#narrow-adapter-surface). |
-| Conversation history | Session state — user turns, prior assistant responses, prior tool calls and results. |
+| Conversation history | Session state — user turns, prior assistant responses (including thinking blocks when Anthropic `defaultParams.sendReasoning: true`), prior tool calls and results. |
 | Tool manifest | The registered, active Tools filtered for the current security mode and any SM gating. |
-| Model parameters | Session config + SM overrides. |
+| Model parameters | Assembled at request time from two layers, lowest to highest precedence: provider `defaultParams` (per [Provider Params](Provider-Params)) ← session/runtime overrides set via `--param` (see [Launch Arguments](Launch-Arguments)) or the `/params` slash command. **SM-stage-local params are out of scope in v1** — stage executions inherit the orchestrator's effective params bag per [Stage Definitions](Stage-Definitions). |
+
+The single `system` argument delivered to the adapter is the canonical source. **OpenAI's `systemMessageMode: "remove"` and `instructions` interact with this surface**: `remove` would omit the assembled system layer entirely (loud diagnostic; **rejected** when the system layer is load-bearing — i.e., when an SM stage body or a `system-message` Context Provider contribution is present). The OpenAI `instructions` field is reserved (see [OpenAI-Compatible](OpenAI-Compatible#native-fields)) so it does not become a second system-prompt surface that bypasses Context Assembly.
 
 The base request is the minimum viable LLM call for this turn. Context Providers add; they do not define the base.
 

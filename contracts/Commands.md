@@ -2,7 +2,7 @@
 
 Command extensions are **UI-agnostic slash-commands** that act on the main session. `/model`, `/save`, `/resume`, `/reload`, `/provider`, `/tools`, `/sm attach` — all commands regardless of whether the user typed them in a TUI, web UI, or script.
 
-> `contractVersion`: **1.0.0**
+> `contractVersion`: **1.0.1**
 
 ---
 
@@ -171,6 +171,7 @@ A command does not:
 |---|---|
 | `/model` | Switch the current model (fails fast on capability mismatch). |
 | `/provider` | Switch the current provider. |
+| `/params` | Get or set session-runtime [provider params](Provider-Params). Mutation profile is documented below. |
 | `/save` | Persist the session snapshot via the active Session Store. |
 | `/resume` | Resume a session by ID from the active Session Store. |
 | `/reload` | Re-run discovery and validation across scopes; apply reload per category. |
@@ -178,6 +179,18 @@ A command does not:
 | `/ui` | List active UI extensions, roles, and default-TUI region contributions. |
 | `/sm attach` | Attach a named State Machine (between turns only). |
 | `/sm detach` | Detach the current State Machine. |
+
+### `/params` mutation profile
+
+| Aspect | Behavior |
+|---|---|
+| Reads | `/params` with no arguments lists the effective params bag (after merging `defaultParams` and prior runtime overrides), with values redacted per the audit pipeline. |
+| Writes | `/params <path>=<value>` (repeatable) sets a runtime override. Validates against the active adapter's `configSchema` plus the [common bucket](Provider-Params#common-bucket-curated-subset); rejects wire snake_case, forbidden credential-shaped keys, and secret-shaped values. |
+| Turn safety | `turn-safe` — does **not** bump the per-turn `revisionId`; the override lands in session-runtime state and is visible to the next turn's request. |
+| Validity vs SM stages | **Refused** while an SM stage is mid-`Act`. Allowed between stages and at the orchestrator session level. See [Event and Command Ordering](Event-and-Command-Ordering). |
+| Audit | Every invocation lands as a redacted delta in [Audit Trail](Audit-Trail) (path + shape-marker, never raw value). |
+| Event | Emits `ParamsChanged` on the [Event Bus](Event-Bus) (subscribers may rerender; nothing controls flow by subscribing). |
+| Persistence | Runtime overrides are **not** persisted to the [session manifest](Session-Manifest). Resume re-applies `defaultParams` only and emits `RuntimeParamsNotResumed` when prior audit records show non-persisted changes. |
 
 See [Bundled commands](Bundled) for the operator view.
 
@@ -212,3 +225,8 @@ There is no bundled `/interactor <id>` selector in the multi-interactor model. U
 
 ### 1.0.0 — initial
 - Command contract as documented above. Flat-name identity; SM orthogonality; `in-turn` reload.
+
+### 1.0.1 — `/params` bundled command
+
+- Bundled commands list gains `/params`. New "Mutation profile" subsection documents reads (lists effective params with redacted values), writes (validates against [Provider Params](Provider-Params); rejects wire snake_case, forbidden credential-shaped keys, secret-shaped values), turn-safety (`turn-safe`; refused while a stage is mid-`Act`), audit (redacted deltas), event (`ParamsChanged`), and persistence (not persisted; resume re-applies `defaultParams`).
+- No removal or renaming of pre-existing commands; the additions are additive on top of 1.0.0.

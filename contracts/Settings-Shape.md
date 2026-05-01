@@ -2,7 +2,7 @@
 
 The normative shape of `settings.json` — the user-facing configuration file that exists at each [configuration scope](Configuration-Scopes) layer (bundled, `~/.stud/`, `<cwd>/.stud/`). Scope-merge rules live in [Configuration Scopes](Configuration-Scopes); this page is the per-field shape.
 
-> `contractVersion`: **1.0.1**
+> `contractVersion`: **1.1.0**
 
 ---
 
@@ -117,7 +117,7 @@ The map key is the user-chosen identifier for one provider entry — typically t
 
 `ProviderConfig` is defined by the Provider's `configSchema`; see [Providers](Providers#configuration-schema). Every `ProviderConfig` includes the standard `enabled` / `disable` fields plus the provider-specific options declared by its schema (`protocol`, `apiKeyRef`, `baseURL`, `models`, etc.).
 
-A minimal multi-provider example with two `openai-compatible` backends:
+A minimal multi-provider example with two `openai-compatible` backends, plus an Anthropic entry showing the `defaultParams` and `stream` blocks:
 
 ```json
 {
@@ -132,12 +132,31 @@ A minimal multi-provider example with two `openai-compatible` backends:
       "protocol": "openai-compatible",
       "apiKeyRef": { "kind": "env", "name": "OPENAI_API_KEY" },
       "baseURL": "https://api.openai.com/v1",
-      "models": ["gpt-4o", "gpt-4o-mini"]
+      "models": ["gpt-4o", "gpt-4o-mini"],
+      "defaultParams": {
+        "temperature": 0.7,
+        "reasoningEffort": "high"
+      }
+    },
+    "anthropic-prod": {
+      "protocol": "anthropic",
+      "apiKeyRef": { "kind": "env", "name": "ANTHROPIC_API_KEY" },
+      "models": ["claude-opus-4-7"],
+      "defaultParams": {
+        "effort": "high",
+        "sendReasoning": true
+      },
+      "stream": {
+        "passReasoningToLoop": false,
+        "emitStepMarkers": false
+      }
     }
   },
   "active": { "provider": "bailian", "model": "qwen3.6-plus" }
 }
 ```
+
+Both `defaultParams` and `stream` are optional and default to `{}`. The shape of `defaultParams` is pinned by [Provider Params](Provider-Params); per-adapter native fields live on each adapter page. The two `stream` flags govern event-bus delivery only — manifest persistence of reasoning content is governed separately by adapter-specific options (Anthropic `defaultParams.sendReasoning`).
 
 ---
 
@@ -258,3 +277,9 @@ Every effective setting's origin layer is reported by [Extension Discovery](Exte
 
 - `### providers` documents that the map key is the user-chosen provider id (typically the backend name), not the protocol; multi-provider example shows two same-protocol entries differing in `baseURL` / `apiKeyRef` / `models`.
 - `### active` adds the optional `active.model` selector with a "first `models[]` entry wins" default; documents that `/model` is restricted to the active provider's `models[]`.
+
+### 1.1.0 — `defaultParams` and `stream` worked example
+
+- `### providers` example expanded to include a worked `defaultParams` (with both common-bucket and adapter-native fields) and a `stream` sibling block on an Anthropic entry. Both fields are optional with default `{}`.
+- The shape of `defaultParams` and the semantics of `stream` are pinned by the new [Provider Params](Provider-Params) contract; this page documents only the position of the two fields within a provider entry and their defaulting behavior. Per-adapter native field tables live on each adapter page.
+- Minor user-facing config surface added — bumped to a minor version.

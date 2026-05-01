@@ -207,6 +207,15 @@ A named model identifier listed in a provider entry's `models[]` array. The acti
 ### capability
 A runtime-discoverable feature of a model: streaming, tool-calling, structured output, multimodal, context size, reasoning, … A `/model` or `/provider` switch that would drop a capability the session depends on **fails fast**. See [Capability Negotiation](Capability-Negotiation).
 
+### provider params
+The bag of model-tunable knobs assembled at request time from `providers.<id>.defaultParams` (the static layer in `settings.json`) and any session/runtime overrides (`--param`, `/params`). Two zones: a **common bucket** (universal knobs every adapter forwards) and a **provider-native bucket** (fields per the adapter's own `configSchema`). Distinct from request-state structure (`system`, `messages`, `tools`) and from [stream gates](#stream-gates). See [Provider Params](Provider-Params).
+
+### provider-native params
+The per-adapter shape inside [provider params](#provider-params), mirroring the Vercel AI SDK's `providerOptions.<vendor>` shape verbatim. Each bundled adapter's contract page enumerates its accepted fields and value sets. The canonical wire shape is the AI SDK's camelCase form; provider wire snake_case (e.g., `output_config.effort`, `thinking_config.thinking_budget`) is documented as a translation note only.
+
+### stream gates
+The two inbound-stream filters declared per provider entry under a sibling `stream` block: `passReasoningToLoop` (whether reasoning deltas reach the message loop and event-bus subscribers) and `emitStepMarkers` (whether step-start/step-finish events are emitted). Locked at provider config — no runtime mutation. Govern event-bus delivery only; manifest persistence of reasoning content is governed separately by the Anthropic `sendReasoning` field.
+
 ---
 
 ## Persistence

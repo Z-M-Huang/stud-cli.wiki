@@ -43,6 +43,7 @@
 
 ### Category contracts
 - [Providers](Providers)
+- [Provider Params](Provider-Params)
 - [Tools](Tools)
 - [Hooks](Hooks)
 - [UI](UI)

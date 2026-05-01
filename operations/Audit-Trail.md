@@ -1,5 +1,7 @@
 # Audit Trail
 
+> `contractVersion`: **1.1.0**
+
 The durable record of security-relevant, lifecycle, and workflow decisions made during a session. **Audit records never drop.** They are the authoritative operator-facing view of what happened.
 
 ---
@@ -58,9 +60,10 @@ classDiagram
 | Class | What lands here |
 |---|---|
 | `Approval` | Tool-call approvals and denials (every path: SM, mode, allowlist, interactor, guard). |
-| `Compaction` | Context compaction events (threshold hit, summary generated, reassembly). |
+| `Compaction` | Context compaction events (threshold hit, summary generated, reassembly). Includes `CompactionReasoningDowngraded`, `CompactionDoubleRan`, and `DoubleCompactionConfigured` per [Compaction and Memory § Compaction and audit](Compaction-and-Memory#compaction-and-audit). |
 | `StageExecution` | SM stage lifecycle — `StageEntered`, `StageInitFailed` (authoring diagnostic), `StageCheckGateResult`, `StageAssertOutcome`, `StageExited`, `StageCancelled` (strict cancel), `StageGranted` (one-shot tool grant resolved), `WorkflowExit`. |
 | `ModelSwitch` / `ProviderSwitch` | `/model`, `/provider` commands succeeded or failed with capability mismatch. |
+| `Params` | `/params` and `--param` mutations. Records carry **redacted deltas** — `{ paramPath[], sourceLayer, redactedValue }` — never raw values. Includes `RuntimeParamsNotResumed` records emitted on resume when prior records show non-persisted overrides. See [Provider Params](Provider-Params) and [Audit-records-as-redacted-deltas](#audit-records-as-redacted-deltas) below. |
 | `ExtensionsReloaded` | Reload added / removed / replaced extensions; session-internal `revisionId` bumped. |
 | `TrustDecision` | Project trust granted / declined / revoked; MCP server trust changes. |
 | `SMTransition` | State machine transitions, attachments, detachments. |
@@ -125,6 +128,25 @@ Per-record content is subject to the [Loggers § Debug-level redaction](Loggers#
 
 This rule replaces the earlier "references, never content" posture, which was written for a model where audit aggregation across operators was anticipated. The local-only model makes verbatim transcripts strictly more useful and cannot leak across users by design.
 
+### Audit records as redacted deltas {#audit-records-as-redacted-deltas}
+
+The `Params` audit class records [provider params](Provider-Params) mutations issued via `/params` (slash command) or `--param` (launch flag) as **redacted deltas**, not raw payloads:
+
+- **Path** — the `paramPath` array identifying which leaf in the params tree was mutated (e.g., `["effort"]` or `["thinkingConfig", "thinkingLevel"]`).
+- **Source layer** — one of `defaultParams`, `launch`, or `/params`, identifying where the value came from.
+- **Redacted value** — a shape-marker (`<redacted:string>`, `<redacted:integer>`, `<redacted:object>`) for the mutated value, plus the value verbatim only when it passes the same redaction pipeline that produces audit-safe content (token-shape, secret-shape, and credential-key-name patterns are stripped).
+
+This is **stricter than the verbatim transcript rule** above: params surfaces are deliberately tighter because (a) `/params` is a control surface where misuse is plausible (a user pasting a credential), and (b) [Provider Params](Provider-Params) declares forbidden key names and forbidden value shapes at validation time, so any value that ends up in the audit pipeline has already passed validation but the audit pipeline still applies a defense-in-depth redaction.
+
+### Reasoning content as sensitive derived data
+
+When [Anthropic's `sendReasoning: true`](Provider-Params#reasoning-persistence-policy-sendreasoning) is in effect (the v1 default), assistant messages contain thinking blocks alongside text and tool-call structure. Reasoning content is treated as **sensitive derived data**:
+
+- For **persistence** (manifest, durable conversation history): treated like assistant text — durable, full-fidelity by default.
+- For **logs, audit-trail records of provider exchanges, exports, and compaction summaries**: reasoning text is subject to the same redaction patterns as assistant text. A reasoning block that quoted a tool result containing secret-shaped material is redacted in audit even though the tool result itself was already redacted at its own boundary.
+
+This separation matters because reasoning blocks can repeat user secrets or tool output verbatim while reasoning about them. Defense-in-depth redaction applies at every audit boundary the reasoning crosses.
+
 ---
 
 ## Retention and query
@@ -172,3 +194,23 @@ Audit is for the operator question "what happened, why, and who decided it." The
 - [LLM Context Isolation](LLM-Context-Isolation)
 - [Secrets Hygiene](Secrets-Hygiene)
 - [Extension Reloading](Extension-Reloading)
+- [Provider Params](Provider-Params) — the `Params` audit class records redacted deltas, not raw values.
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- Audit class taxonomy: `Approval`, `Compaction`, `StageExecution`, `ModelSwitch`/`ProviderSwitch`, `ExtensionsReloaded`, `TrustDecision`, `SMTransition`, `Integrity`, `SessionLifecycle`, `Turn`, `ProviderExchange`, `ToolInvocation`, `SuppressedError`.
+- Durability discipline: "audit before act" — records written via the active Session Store before logical effects propagate where possible.
+- Content vs references: resolved secrets recorded as references (env names, secret refs); transcript content recorded verbatim with per-field truncation budget; per-record redaction strips token-shaped strings.
+- Retention is store-owned; queries via `/audit` filter by class/kind/correlationId/actor.
+
+### 1.1.0 — `Params` audit class; reasoning content as sensitive derived data
+
+- New `Params` audit class records `/params` and `--param` mutations as **redacted deltas** (`{ paramPath[], sourceLayer, redactedDelta }`). Includes `RuntimeParamsNotResumed` records emitted on resume when prior records show non-persisted overrides.
+- New "Audit records as redacted deltas" subsection documents the redaction pipeline applied to params surfaces: shape-marker redaction over and above value-shape detection, defense in depth against credential paste-misuse.
+- New "Reasoning content as sensitive derived data" subsection documents the audit-pipeline treatment of Anthropic reasoning blocks: durable for persistence, redacted for logs/audit/exports/summaries. Patterns extend to reasoning text quoted from prior tool results.
+- Compaction class extended with `CompactionReasoningDowngraded`, `CompactionDoubleRan`, `DoubleCompactionConfigured` per [Compaction and Memory](Compaction-and-Memory).
+- No removal or shape change for pre-existing audit classes; the additions are additive on top of 1.0.0.

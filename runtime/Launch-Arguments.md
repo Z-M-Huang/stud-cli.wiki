@@ -1,6 +1,6 @@
 # Launch Arguments
 
-> `contractVersion`: **1.0.0**
+> `contractVersion`: **1.1.0**
 
 The canonical list of CLI flags stud-cli accepts at session start. Launch arguments resolve **once** at startup and feed into the session manifest; there is no mid-session flag change.
 
@@ -12,17 +12,18 @@ Flags listed below are referenced across the wiki. Anything not listed here does
 
 ## Fixed launch surface
 
-The accepted launch flags are exactly seven:
+The accepted launch flags are exactly eight:
 
 - `--continue`
 - `--headless`
 - `--yolo`
 - `--mode <ask|yolo|allowlist>`
 - `--sm <id>`
+- `--param <path=value>` (repeatable)
 - `--help`
 - `--version`
 
-Unknown flags fail validation and print usage. No other startup flags are accepted in v1.
+Unknown flags fail validation and print usage. No other startup flags are accepted in v1. Unknown `<path>` values inside `--param` also fail validation per the same rule.
 
 ---
 
@@ -84,6 +85,20 @@ Attaches the named [State Machine](State-Machines) at session start.
 | Example | `stud --sm code-review` |
 | Effects | Runs `attach` after extensions activate on a new session. On resume, attached SM state is restored from persisted manifest state rather than selected anew from argv. |
 
+### `--param <path=value>` (repeatable)
+
+Sets a session-runtime [provider params](Provider-Params) override that takes precedence over `defaultParams` from `settings.json`.
+
+| | |
+|---|---|
+| Type | repeatable string of the form `<path=value>`. |
+| Default | None. |
+| Example | `stud --param effort=max --param temperature=0.5` |
+| Effects | The override applies to the active provider on every turn until the session ends or `/params` mutates the same path. **Not persisted** to the [session manifest](Session-Manifest); resume re-applies `defaultParams` from settings layers and emits a `RuntimeParamsNotResumed` diagnostic when prior audit-trail records show non-persisted params changes. |
+| Validation | The `<path>` must be either a [common-bucket](Provider-Params#common-bucket-curated-subset) field or a field declared by the active adapter's `configSchema`. Unknown paths fail with the same usage error as unknown flags. Wire snake_case (`reasoning_effort` etc.) is rejected with a `ParamWireShape` diagnostic naming the camelCase equivalent. Forbidden key names (`apiKey`, `authorization`, etc.) and secret-shaped values are rejected per [Provider Params § Forbidden key names](Provider-Params#forbidden-key-names). |
+| Conflict | When a `--param` and `defaultParams` set the same path, `--param` wins (it is the higher-precedence layer per [Provider Params § Merge layers](Provider-Params#merge-layers--precedence)). |
+| Audit | Every `--param` invocation lands in the [Audit Trail](Audit-Trail) as a redacted delta (path + shape-marker), never as a raw value. |
+
 ### `--help`
 
 Prints usage and exits.
@@ -108,7 +123,7 @@ The wiki deliberately rejects the following as out-of-scope for v1:
 
 | Not a flag | Why |
 |---|---|
-| `--api-key <value>` | Literal secrets on the command line appear in process listings and shell history. Configure providers through `settings.json` `apiKeyRef` or OS env. |
+| `--api-key <value>` | Literal secrets on the command line appear in process listings and shell history. Configure providers through `settings.json` `apiKeyRef` or OS env. Note: `--param` rejects credential-shaped key names and secret-shaped values for the same reason. |
 | `--resume <sessionId>` | Replaced by `--continue`. No session-id argv resume surface is accepted. |
 | `--provider <id>` | Provider selection belongs in `settings.json`. |
 | `--model <name>` | Model selection belongs in `settings.json`. |
@@ -153,3 +168,10 @@ The launch parser is pure. The shell wrapper acts on the parsed result and, for 
 - `--yolo` is the headless escape valve and the interactive tool-approval skip; never flips the session-fixed mode.
 - No API key via argv: credentials come through `apiKeyRef` or env (invariant #2).
 - Project root is always `<cwd>/.stud` (see [Project Root](Project-Root)); no `--project-root` override.
+
+### 1.1.0 — `--param <path=value>` (repeatable)
+
+- Fixed launch surface grows from seven to eight flags. New flag `--param <path=value>` (repeatable) sets session-runtime [provider params](Provider-Params) overrides, taking precedence over `defaultParams` in `settings.json`.
+- Validation: `<path>` must be a common-bucket or active-adapter field; wire snake_case is rejected; forbidden credential-shaped keys and secret-shaped values are rejected. Unknown paths fail with the same usage error as unknown flags.
+- Persistence: `--param` overrides are NOT persisted to the manifest. Resume re-applies `defaultParams` only and emits `RuntimeParamsNotResumed` when prior audit-trail records show non-persisted overrides.
+- Audit: every `--param` invocation is recorded as a redacted delta in [Audit Trail](Audit-Trail), never as a raw value.

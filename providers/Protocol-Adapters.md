@@ -1,6 +1,6 @@
 # Protocol Adapters
 
-> `contractVersion`: **1.0.0**
+> `contractVersion`: **1.1.0**
 
 How the `protocol` field in a provider config chooses the adapter that translates between core's internal request shape and a vendor's wire protocol. Providers are extensions; adapters are the protocol-recognition layer that lets stud-cli talk to many vendors without knowing about any of them in the kernel.
 
@@ -154,7 +154,7 @@ Adapters receive a protocol request and normalize it into ai-sdk v6 input:
 | `system`   | system instruction | Anthropic emits a top-level `system` field rendered as content blocks; OpenAI Chat Completions prepends a synthetic `{role: "system"}` message; OpenAI Responses sets `instructions`; Gemini sets `systemInstruction`. The cache breakpoint that locks `system + tools` is placed by the adapter at this seam — see [Prompt Caching](Prompt-Caching). |
 | `messages` | `CoreMessage[]`   | Provider message roles and content-parts are normalized before calling ai-sdk.                             |
 | `tools`    | tool definitions  | JSON Schema parameters are forwarded as the tool input schema.                                             |
-| `params`   | model settings    | Temperature, top-p, max-tokens, and vendor-specific knobs are passed through from the readonly params bag. |
+| `params`   | model settings    | Two-zone shape pinned by [Provider Params](Provider-Params): a curated common bucket forwarded by every adapter, plus an adapter-native bucket whose fields each adapter declares per its own `configSchema`. The native bucket mirrors the AI SDK's `providerOptions.<vendor>` shape verbatim. Wire snake_case is rejected; only the AI SDK camelCase form is accepted. |
 | `signal`   | `AbortSignal`     | Passed directly to the ai-sdk request; cancellation stops streaming promptly.                              |
 
 ### Inbound stream mapping
@@ -166,10 +166,10 @@ ai-sdk v6 chunks are translated into `StreamEvent` values as follows:
 | `text-delta`                             | `{ kind: "text-delta", text }`               | `{ kind: "text-delta", text }`               | emit             | Direct mapping of incremental assistant text.                                                 |
 | `tool-call-delta`                        | `{ kind: "tool-call-delta", ... }`           | buffered; later emits `tool-call`            | emit-on-complete | Partial tool name and/or JSON arg text are assembled by `createToolCallAssembler()`.          |
 | `tool-call`                              | `{ kind: "tool-call", callId, name, args }`  | `{ kind: "tool-call", callId, name, args }`  | emit             | Already-complete tool calls pass through unchanged.                                           |
-| `reasoning`                              | `{ kind: "reasoning", text }`                | `{ kind: "reasoning", text }`                | gated off        | Emitted only when `passReasoningToLoop: true`; otherwise dropped.                             |
+| `reasoning`                              | `{ kind: "reasoning", text }`                | `{ kind: "reasoning", text }`                | gated off        | Emitted only when `passReasoningToLoop: true` (see provider config `stream` block; see [Provider Params § Stream gates](Provider-Params#stream-gates-separate-sibling-block)). Otherwise dropped. **Emit-only on the event bus** — manifest persistence of reasoning content is governed separately by adapter-specific options (Anthropic `defaultParams.sendReasoning`). |
 | `source-citation`                        | `{ kind: "source-citation", uri, excerpt? }` | `{ kind: "source-citation", uri, excerpt? }` | emit             | First-class stream event; no opt-in flag required.                                            |
-| `step-start`                             | `{ kind: "step-start", stepId }`             | `{ kind: "step-start", stepId }`             | gated off        | Emitted only when `emitStepMarkers: true`; otherwise dropped.                                 |
-| `step-finish`                            | `{ kind: "step-finish", stepId }`            | `{ kind: "step-finish", stepId }`            | gated off        | Emitted only when `emitStepMarkers: true`; otherwise dropped.                                 |
+| `step-start`                             | `{ kind: "step-start", stepId }`             | `{ kind: "step-start", stepId }`             | gated off        | Emitted only when `emitStepMarkers: true` (see provider config `stream` block). Otherwise dropped.                                 |
+| `step-finish`                            | `{ kind: "step-finish", stepId }`            | `{ kind: "step-finish", stepId }`            | gated off        | Emitted only when `emitStepMarkers: true` (see provider config `stream` block). Otherwise dropped.                                 |
 | `finish-message` / terminal finish chunk | `{ kind: "finish", rawReason, usage? }`      | `{ kind: "finish", reason, usage? }`         | emit once        | `rawReason` is normalized by `mapFinishReason()`. Exactly one finish event may be emitted.    |
 | transport / provider error               | `{ kind: "error", httpStatus?, message }`    | `{ kind: "error", class, code, message }`    | emit             | HTTP status and message text map onto typed `ProviderTransient` / `ProviderCapability` codes. |
 
@@ -325,3 +325,10 @@ The wiki does not prescribe implementation; it prescribes the shape the extensio
 - Wire mapping is **core and unversioned**: future ai-sdk majors update this page in place; the mapping is not part of any per-extension `contractVersion`.
 - Narrow adapter surface: `request({system, messages, tools, params, signal}, host) => AsyncIterable<StreamEvent>`. `system` carries the merged system-prompt layer; each adapter renders it per its wire shape and places the cache breakpoint at the appropriate seam — see [Prompt Caching](Prompt-Caching).
 - Stream invariants: at most one `finish` per request; `error` events carry `ProviderTransient` or `ProviderCapability` only; tool-call assembly completes before emission to `TOOL_CALL`.
+
+### 1.1.0 — `params` shape pinned to Provider Params; stream-gate cross-references
+
+- Outbound `params` row replaces the freeform "Temperature, top-p, max-tokens, and vendor-specific knobs" wording with a reference to [Provider Params](Provider-Params). The shape is the two-zone form (curated common bucket plus adapter-native bucket); the native bucket mirrors the AI SDK's `providerOptions.<vendor>` shape verbatim. Wire snake_case is rejected at validation; only the AI SDK camelCase form is accepted.
+- Inbound stream-mapping rows for `reasoning`, `step-start`, and `step-finish` add a parenthetical pointer to the provider config `stream` block where their gates live. The page does not redefine the gates — see [Provider Params § Stream gates](Provider-Params#stream-gates-separate-sibling-block) for the canonical contract.
+- Reasoning events are documented as **emit-only on the event bus**. Manifest persistence of reasoning content is governed separately by adapter-specific options — Anthropic's `defaultParams.sendReasoning` (default `true` in v1) controls whether prior reasoning blocks are round-tripped through `messages` and persisted in the manifest. See [Provider Params § Reasoning persistence policy](Provider-Params#reasoning-persistence-policy-sendreasoning).
+- The wire-mapping subsection remains **core and unversioned** as in 1.0.0; this version bump is for the `params` shape and stream-gate cross-references, which are part of the contract.

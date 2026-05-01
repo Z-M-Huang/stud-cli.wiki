@@ -2,7 +2,7 @@
 
 How core matches a session's **needs** against a provider/model's **capabilities** at session start and on every `/model` or `/provider` switch.
 
-> `contractVersion`: **1.0.0**
+> `contractVersion`: **1.0.1**
 
 ---
 
@@ -134,7 +134,7 @@ Capability negotiation is runtime. Contract versioning (see [Versioning and Comp
 
 ## Diagnostic shape
 
-A failed negotiation produces a diagnostic carrying:
+A failed or warned negotiation produces a diagnostic carrying:
 
 | Field      | Meaning                                                     |
 | ---------- | ----------------------------------------------------------- |
@@ -142,6 +142,7 @@ A failed negotiation produces a diagnostic carrying:
 | Missing    | List of `{ capability, requiredBy }` pairs.                 |
 | Previous   | The session's pre-switch provider + model (still in force). |
 | Suggestion | Optional — a target that would satisfy the session.         |
+| `paramsAffected` | Optional — list of `{ paramPath[], reason, activeModelId, currentValue, sourceLayer }` entries enumerating session [provider params](Provider-Params) that will not apply on the destination model. Surfaced for `preferred-unmet` and `probe-pending` cases (the switch is not blocked but params are dropped). `currentValue` is redacted via the same pipeline that produces audit redacted-deltas — secret-shaped values never appear verbatim. `sourceLayer` is one of `defaultParams`, `launch`, or `/params`. |
 
 The diagnostic emits on the event bus and into the [Audit Trail](Audit-Trail).
 
@@ -171,3 +172,8 @@ The diagnostic emits on the event bus and into the [Audit Trail](Audit-Trail).
 ### 1.0.0 — initial
 
 - Capability Negotiation spec as documented above. Declared v1 capability set; fail-fast on mid-session switch incompatibility; consumer-declared needs from SM, Context Providers, Hooks.
+
+### 1.0.1 — `paramsAffected` diagnostic enrichment
+
+- Diagnostic shape gains an optional `paramsAffected` field enumerating session [provider params](Provider-Params) that will not apply on the destination model after a `/model` or `/provider` switch. Surfaced for `preferred-unmet` and `probe-pending` cases. Field shape: `{ paramPath[], reason, activeModelId, currentValue, sourceLayer }[]`. `currentValue` is redacted; `sourceLayer` is one of `defaultParams` / `launch` / `/params`.
+- No contract break: pre-existing consumers ignore the new field; the four pre-existing fields are unchanged.

@@ -1,5 +1,7 @@
 # Model Capabilities
 
+> `contractVersion`: **1.0.1**
+
 Model capabilities are declared per `(providerId, modelId)` and feed [Capability Negotiation](Capability-Negotiation). The bundled provider extensions register their known model declarations at provider load time; third-party providers register theirs the same way.
 
 ---
@@ -14,7 +16,7 @@ Every model declaration carries a `ProviderCapabilityClaims` record (see [Provid
 | `toolCalling`      | `CapabilityLevel`    | Model can emit structured tool-call requests core can parse.                            |
 | `structuredOutput` | `CapabilityLevel`    | Model can enforce JSON or another declared structured response shape.                   |
 | `multimodal`       | `CapabilityLevel`    | Model can consume non-text input parts such as images.                                  |
-| `reasoning`        | `CapabilityLevel`    | Model can emit thinking / reasoning deltas or summaries.                                |
+| `reasoning`        | `CapabilityLevel`    | Model can emit thinking / reasoning deltas or summaries. Configuration of reasoning effort and thinking budget is via the active provider's adapter-native [provider params](Provider-Params); each adapter page enumerates the accepted fields (Anthropic `effort`/`thinking`; OpenAI `reasoningEffort`/`reasoningSummary`; Gemini `thinkingConfig.{ thinkingBudget, thinkingLevel, includeThoughts }`). |
 | `contextWindow`    | `number \| 'probed'` | Usable input-token window, or deferred discovery when unknown at load time.             |
 | `promptCaching`    | `CapabilityLevel`    | Provider/model supports prompt-cache semantics. Defaults to `probed` for detect-on-use. See [Prompt Caching](Prompt-Caching) for the cross-provider strategy. |
 
@@ -84,7 +86,23 @@ Remote providers and compatibility proxies can change capabilities between sessi
 - [Capability Negotiation](Capability-Negotiation)
 - [Protocol Adapters](Protocol-Adapters)
 - [Providers (contract)](Providers)
+- [Provider Params](Provider-Params)
 - [Anthropic](Anthropic)
 - [OpenAI-Compatible](OpenAI-Compatible)
 - [Gemini](Gemini)
 - [Capability-Mismatch-Switch flow](Capability-Mismatch-Switch)
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- Seven-capability vector codified: `streaming`, `toolCalling`, `structuredOutput`, `multimodal`, `reasoning`, `contextWindow`, `promptCaching`.
+- `CapabilityLevel` enum with four levels: `hard`, `preferred`, `probed`, `absent`. Conservative default vector for unknown `(providerId, modelId)` pairs.
+- Per-pair declaration model: providers register declarations at load time; first declaration wins on conflict; capability drift treated by re-probing every session.
+
+### 1.0.1 — Provider Params cross-reference on `reasoning`
+
+- The `reasoning` row's "Meaning" cell adds a pointer to [Provider Params](Provider-Params) and the per-adapter native-fields tables. The capability dimension itself is unchanged; configuration of reasoning is a per-adapter concern documented elsewhere.
+- Page now carries an explicit `contractVersion` line. Prior content is codified as `1.0.0 — initial` in this changelog.

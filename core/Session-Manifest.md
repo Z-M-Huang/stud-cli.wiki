@@ -1,6 +1,6 @@
 # Session Manifest
 
-> `contractVersion`: **1.0.0**
+> `contractVersion`: **1.0.1**
 
 The **manifest** is a structured record of what a session is made of. In v1, the persisted manifest is intentionally slim: it stores only the core fields needed to continue a conversation and restore attached SM state. It is the source of truth for resume and audit of session-fixed state.
 
@@ -34,8 +34,32 @@ The manifest does **NOT** carry any of the following — they are deliberately e
 - **Capability probes.** Provider capability negotiation runs at session start every time; the result is not persisted.
 - **Resolved secrets.** Never — only **references** (for example, `apiKeyRef: { kind: "env", name: "ANTHROPIC_API_KEY" }`). Reference, never value (invariant #6).
 - **Per-extension state slot payloads.** Persisted separately by the active Session Store; referenced by opaque state-slot handles only.
+- **Runtime-mutated [provider params](Provider-Params).** Overrides issued via `--param` at launch or via `/params` mid-session live in session-runtime state only and are never serialized into the manifest. On resume, the merged `defaultParams` from the layered `settings.json` is the authoritative starting state for the params bag; runtime overrides are reconstructible from the [Audit Trail](Audit-Trail)'s `Params` class as redacted deltas and the user re-issues any they want. See [Provider Params](Provider-Params) for the canonical merge layers and forbidden-key invariants.
 
 The four authoritative fields are `messages`, `smState`, `mode`, `projectRoot`. The Session Store framing adds `sessionId`, `storeId`, `createdAt`, `updatedAt` as metadata; nothing else.
+
+### Manifest message shape with reasoning content
+
+When [Anthropic's `defaultParams.sendReasoning: true`](Provider-Params#reasoning-persistence-policy-sendreasoning) is in effect (the v1 default), assistant messages within the `messages` array carry a `content` array shape that includes thinking blocks alongside text and tool-call structure:
+
+```
+{ "role": "assistant", "content": [
+  { "type": "thinking", "...": "..." },
+  { "type": "text", "...": "..." },
+  { "type": "tool_use", "...": "..." }
+] }
+```
+
+Reasoning blocks are durable conversation content. Manifest size scales with thinking depth — a session that runs many turns at high effort can produce a substantially larger manifest than a `sendReasoning: false` session of equivalent visible-text length. Compaction handles reasoning blocks per [Compaction and Memory § Reasoning blocks as a compactable content type](Compaction-and-Memory#reasoning-blocks-as-a-compactable-content-type).
+
+### Manifest size threshold
+
+The manifest is bounded by a configurable size threshold. Two checks apply:
+
+- **Pre-save check** — the active [Session Store](Session-Store) emits `ManifestSizeBudgetExceeded` before persisting a new revision when the serialized manifest exceeds the threshold. The store's policy decides whether to refuse the save, force compaction first, or persist anyway with the warning.
+- **Pre-resume check** — see [Session Resume § Pre-hydration size check](Session-Resume#pre-hydration-size-check). Surfaces the diagnostic before the runtime hydrates a large manifest.
+
+The default threshold is store-specific; the bundled filesystem store ships a conservative default. Operators may raise the threshold for high-throughput or long-thinking sessions, accepting the trade-off in resume latency and disk usage.
 
 ---
 
@@ -91,3 +115,10 @@ Anything beyond that richer v2/vNext architecture is non-authoritative for the c
 - Explicit **NOT carried** list: extension set, config hashes, capability probes, resolved secrets, per-extension state-slot payloads.
 - Reference, never value: resolved secrets never appear in the manifest, audit events, or any persisted artifact (invariant #6).
 - `mode` is recorded at session start and never mutates (invariant #3).
+
+### 1.0.1 — runtime params not persisted; reasoning persistence; size threshold
+
+- "What is intentionally absent" gains a row: runtime-mutated [provider params](Provider-Params) are not serialized into the manifest. `--param` and `/params` overrides live in session-runtime state only; resume re-applies the merged `defaultParams` from `settings.json`.
+- New "Manifest message shape with reasoning content" subsection documents the `content` array shape for assistant messages when `sendReasoning: true` (the v1 default for Anthropic): thinking blocks are durable alongside text and tool-call structure.
+- New "Manifest size threshold" subsection introduces the `ManifestSizeBudgetExceeded` diagnostic for both pre-save and pre-resume checks. Threshold is store-specific; bundled filesystem store ships a conservative default.
+- No removal of pre-existing fields; all changes are additive on top of 1.0.0.

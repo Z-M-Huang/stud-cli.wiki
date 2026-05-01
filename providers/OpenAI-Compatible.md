@@ -1,6 +1,8 @@
 # OpenAI-Compatible
 
-> `contractVersion`: **1.0.0**
+> `contractVersion`: **1.1.0**
+
+> **Verified against:** `@ai-sdk/openai@3.0.55` (verification date **2026-05-01**). Re-verified on every dependency bump to this package.
 
 The bundled OpenAI-compatible provider is the reference extension for any backend that speaks an OpenAI-schema API. It supports OpenAI direct, self-hosted gateways, corporate proxies, and local runtimes through one `baseURL` configuration value.
 
@@ -130,6 +132,56 @@ Per-vendor notes: the `probed` defaults exist because OpenAI-compatible backends
 
 ---
 
+## Native fields {#native-fields}
+
+The adapter accepts the AI SDK's `providerOptions.openai` shape verbatim per `@ai-sdk/openai@3.0.55`. The native field set differs slightly between Responses and Chat Completions API shapes; both surfaces are covered below. Wire snake_case (e.g., `reasoning_effort`, `service_tier`, `safety_identifier`) is **not** accepted in `defaultParams`; only the AI SDK camelCase form is canonical. Wire names appear here as translation notes only.
+
+### Responses API (`apiShape: "responses"`)
+
+| Field | Type / Values | Notes |
+|---|---|---|
+| `reasoningEffort` | `"none" \| "minimal" \| "low" \| "medium" \| "high" \| "xhigh"` | Default `"medium"`. Per-model gating per OpenAI's API reference: o-series Chat Completions accepts `minimal | low | medium | high`. GPT-5.1 (Responses) accepts `none | low | medium | high` — **not `minimal`**. GPT-5.1-Codex-Max accepts `none | medium | high | xhigh`. `xhigh` is supported on "models after gpt-5.1-codex-max" per OpenAI's API ref; the wiki does not pin "GPT-5.1-Codex-Max only." Setting an unsupported value on a given model surfaces a server error. Wire name: `reasoning_effort`. |
+| `reasoningSummary` | `"auto" \| "detailed"` | Default `undefined`. When set, reasoning summaries appear in the stream as `reasoning` events and in non-streaming responses under the `reasoning` field. |
+| `forceReasoning` | bool | Forces a reasoning pass even on models where it would otherwise be skipped. |
+| `textVerbosity` | `"low" \| "medium" \| "high"` | Default `"medium"`. |
+| `serviceTier` | `"auto" \| "flex" \| "priority" \| "default"` | Default `"auto"`. `flex` available on o3 / o4-mini / gpt-5; `priority` is Enterprise-gated. Wire name: `service_tier`. |
+| `safetyIdentifier` | string | User-provided safety/abuse identifier. New in latest stable. Wire name: `safety_identifier`. |
+| `systemMessageMode` | `"system" \| "developer" \| "remove"` | Renders the assembled `system` layer as a `system` message, a `developer` message, or omits it entirely. **`"remove"` interaction with [Context Assembly](Context-Assembly) is load-bearing**: when the assembled system layer carries SM-stage bodies or `system-message` Context Provider contributions, `systemMessageMode: "remove"` emits a loud diagnostic and is **rejected** when the system layer is load-bearing. See [Provider Params § Reserved options](Provider-Params#reserved-options-across-adapters). |
+| `parallelToolCalls` | bool | Default `true`. |
+| `store` | bool | Default `true`. |
+| `maxToolCalls` | integer | Cap on built-in tool-call invocations per response. |
+| `metadata` | `Record<string, string>` | Free metadata stored with the generation. |
+| `conversation` | string | OpenAI Conversation id to continue. Mutually exclusive with `previousResponseId`. |
+| `previousResponseId` | string | Continuation handle for the prior response. |
+| `user` | string | End-user identifier (legacy alias of `safetyIdentifier`). |
+| `logprobs` | `bool \| number` | Return token logprobs (or top-N where N is the number). |
+| `truncation` | `"auto" \| "disabled"` | Truncation strategy when input exceeds context window. Default `"disabled"` (request fails on overflow). |
+| `strictJsonSchema` | bool | Default `true`. Strict structured-output schema enforcement. |
+| `include` | `string[]` | Additional content to include in the response (`["file_search_call.results"]`, `["message.output_text.logprobs"]`). |
+
+### Chat Completions API (`apiShape: "chat-completions"`, default)
+
+The Chat Completions surface accepts most of the Responses fields above (where applicable) plus provider-specific sampling controls that live here in the adapter-native bucket (not the [common bucket](Provider-Params#common-bucket-curated-subset)):
+
+| Field | Type / Values | Notes |
+|---|---|---|
+| `presencePenalty` | number | Sampling penalty. |
+| `frequencyPenalty` | number | Sampling penalty. |
+| `logitBias` | `Record<string, number>` | Token-id biases. |
+| `maxCompletionTokens` | integer | Cap on completion tokens (Chat-Completions-specific; the [common bucket](Provider-Params#common-bucket-curated-subset)'s `maxOutputTokens` maps here for o-series and standard models). |
+
+`reasoningEffort` on Chat Completions accepts `minimal | low | medium | high` only — narrower than Responses.
+
+### Reserved (adapter-managed; `defaultParams` MAY NOT set)
+
+The full `defaultParams` shape (zone split, validation, merge layers) is pinned by [Provider Params](Provider-Params). The reservations below are the OpenAI-specific carve-outs:
+
+- **`promptCacheKey`**, **`promptCacheRetention`** — cache identity is owned by [Prompt Caching](Prompt-Caching). The adapter forwards `prompt_cache_key` derived from the session id by default. The AI SDK exposes both as provider options; the wiki spec carves them out so cache identity routing remains an adapter concern in v1. `promptCacheRetention: 'in_memory' | '24h'` ('24h' on 5.1 series only) becomes user-configurable in a future contract revision.
+- **`instructions`** — Reserved. Setting `instructions` would create a second system-prompt surface that bypasses [Context Assembly](Context-Assembly). The single assembled system layer is the canonical source. Future contract revision may define a constrained interaction.
+- **`prediction`** — Speculative-decoding hint. Reserved in v1 pending a dedicated decoding-hints contract.
+
+---
+
 ## System-prompt rendering and prefix caching
 
 The adapter renders the [Protocol Adapters](Protocol-Adapters) `system` argument differently per `apiShape`:
@@ -190,3 +242,11 @@ The adapter honors `signal` and has no filesystem side effects.
 - OpenAI-compatible reference provider: `apiShape` defaults to `chat-completions`; standard provider error taxonomy; `apiKeyRef` resolved at request time.
 - OpenAI-compatible wire-shape specialization on top of ai-sdk v6: both `chat-completions` and `responses` stream shapes with a `baseURL` toggle. `baseURL` URL-routing semantics are forwarded without mutation.
 - System-prompt rendering: `chat-completions` prepends a synthetic system-role message; `responses` uses top-level `instructions`. Automatic prefix caching benefits from byte-stable prefix serialization; optional `prompt_cache_key` / `prompt_cache_retention` forwarded where supported. Cache hits reported via `usage.prompt_tokens_details.cached_tokens`. See [Prompt Caching](Prompt-Caching).
+
+### 1.1.0 — `defaultParams` shape; native fields enumerated; reserved keys
+
+- New "Native fields" section enumerates the AI SDK 3.0.55 `providerOptions.openai` surface verbatim for both API shapes. Responses includes new `safetyIdentifier`, `systemMessageMode`, `forceReasoning` fields; `reasoningEffort` carries the full `none | minimal | low | medium | high | xhigh` enum with per-model gating per OpenAI's API reference (GPT-5.1 has no `minimal`; GPT-5.1-Codex-Max accepts `none | medium | high | xhigh`; `xhigh` for "models after gpt-5.1-codex-max"). Chat Completions section calls out adapter-native sampling fields (`presencePenalty`, `frequencyPenalty`, `logitBias`, `maxCompletionTokens`).
+- Reserved (adapter-managed) subsection: `promptCacheKey` and `promptCacheRetention` (cache identity owned by [Prompt Caching](Prompt-Caching); rationale documented); `instructions` (would create a second system-prompt surface bypassing [Context Assembly](Context-Assembly)); `prediction` (speculative-decoding hint deferred to future contract).
+- `systemMessageMode: "remove"` documented as **rejected** when the assembled system layer is load-bearing (SM stage body, `system-message` Context Provider contributions). Loud diagnostic when allowed; mutually exclusive with the assembled system layer in the load-bearing case.
+- Wire snake_case (`reasoning_effort`, `service_tier`, `safety_identifier`, etc.) documented as translation notes only; canonical accepted shape in `defaultParams` is the AI SDK camelCase form.
+- No removal of pre-existing prose; all changes are additive on top of 1.0.0.

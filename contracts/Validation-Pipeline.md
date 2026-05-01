@@ -2,7 +2,7 @@
 
 The load-time checks every extension passes through before it becomes `Loaded`. This is the gate between [discovery](Extension-Discovery) and the [Extension Lifecycle](Extension-Lifecycle).
 
-> `contractVersion`: **1.0.0**
+> `contractVersion`: **1.1.0**
 
 ---
 
@@ -55,6 +55,25 @@ Failures disable the extension with stage `requiredCoreVersion` and path `/requi
 Core compiles the contract's `configSchema` and validates the extension's config block against it. Failures report the failing JSON Pointer into the config block or schema-adjacent manifest field when available.
 
 If the pipeline itself cannot run — for example, the contract ships an invalid schema that cannot be compiled — core throws `Validation/InternalPipelineFailure`. Extension-caused validation failures never throw.
+
+#### Provider-Params sub-checks (Provider category only)
+
+When a Provider entry's `defaultParams` is present, an additional set of checks runs as part of `configSchema` validation, in this order:
+
+1. **Forbidden keys** — any key matching credential-shaped names at any depth in the params tree (`apiKey`, `api_key`, `authorization`, `bearer`, `x-api-key`, `authorizationToken`, or other credential-shaped HTTP header names) fails with `ParamForbiddenKey`.
+2. **Forbidden values** — values matching the [Secrets Hygiene](Secrets-Hygiene) secret-shape patterns fail with `ParamSecretValue`.
+3. **Wire-shape rejection** — wire snake_case keys (e.g., `reasoning_effort`, `output_config.effort`, `thinking_config.thinking_budget`) fail with `ParamWireShape`. The diagnostic names the AI SDK camelCase equivalent the active adapter expects. The single accepted shape is the AI SDK `providerOptions.<vendor>` form per the package tuple pinned in [Provider Params](Provider-Params).
+4. **Schema** — every key must be listed in either the [Provider Params common bucket](Provider-Params#common-bucket-curated-subset) or the active adapter's `configSchema`. Unknown keys fail with `ParamUnknown`.
+5. **Reserved keys** — keys reserved by another contract (cache identity, second system-prompt surfaces, agent-skills, etc.) fail with `ParamReserved`, naming the owning contract.
+6. **Cross-field constraints** — adapter-specific (e.g., legacy Anthropic `thinking.budgetTokens < maxOutputTokens`; Gemini `thinkingBudget` within model range) fail with `ParamCrossFieldInvalid`.
+
+The first six checks are hard failures. A seventh check is a **warning**, not an error:
+
+7. **Capability-mismatch surfacing** — values that pass the above but cannot apply on at least one model in the entry's `models[]` emit `ParamUnsupportedOnActive`. Two flavors:
+   - **Load-time "declared model may reject"** — informational; emitted once per entry per offending param path; grouped in the validation outcome registrar.
+   - **Active-model diagnostic** — emitted both at validation time and on `/model`/`/provider` switch; appears as `paramsAffected` in the [Capability Negotiation](Capability-Negotiation) diagnostic on switch.
+
+A separate validation surface runs at session start when both core compaction and provider-native context management are configured on the same provider entry: `DoubleCompactionConfigured`. Documented on [Compaction and Memory](Compaction-and-Memory). Precedence is core compaction wins.
 
 ### 5. Register
 
@@ -154,3 +173,9 @@ A reload re-runs validation for the affected extensions. The same disabled-with-
 - No per-extension `validationSeverity` field. Required-by-shape categories (Providers, SessionStore) hard-fail at zero loaded; everything else continues. Failed extensions are disabled; the session **never fails to start** because of a failing extension.
 - Project-scope override fallback: validate project override first; if the override fails, retain the previously valid global extension and surface as `warning`, not `error`.
 - TUI startup outcome registrar with counter rendering `N warnings, M errors` and a navigable detail view; startup surface shape `{ loadedCount, disabledCount, warnings, disabled }` is a read-only projection over the registrar.
+
+### 1.1.0 — Provider-Params sub-checks
+
+- `configSchema` validation gains a Provider-Params sub-pipeline: `ParamForbiddenKey`, `ParamSecretValue`, `ParamWireShape`, `ParamUnknown`, `ParamReserved`, `ParamCrossFieldInvalid` (hard failures, in that order); `ParamUnsupportedOnActive` (warning, two flavors: load-time grouped vs active-model louder).
+- New `DoubleCompactionConfigured` warning emitted when a provider entry configures core compaction adjacent to a provider-native context-management surface (Anthropic `contextManagement`); precedence is core compaction wins.
+- No removal or renaming of pre-existing diagnostics; pre-existing extensions continue to validate the same way. The new sub-checks are additive on Provider entries with `defaultParams` set.

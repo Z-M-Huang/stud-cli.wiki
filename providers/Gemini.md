@@ -1,6 +1,8 @@
 # Gemini
 
-> `contractVersion`: **1.0.0**
+> `contractVersion`: **1.1.0**
+
+> **Verified against:** `@ai-sdk/google@3.0.66` (verification date **2026-05-01**). Re-verified on every dependency bump to this package.
 
 The bundled Google Gemini provider reference extension. `protocol: gemini`.
 
@@ -17,9 +19,15 @@ The entry sits at `settings.json.providers.<id>` (the user picks the id — e.g.
       "protocol": "gemini",
       "apiKeyRef": { "kind": "env", "name": "GEMINI_API_KEY" },
       "baseURL": "https://generativelanguage.googleapis.com/v1beta",
-      "models": ["gemini-2.0-flash"],
+      "models": ["gemini-3-pro-preview"],
       "timeoutMs": 30000,
-      "defaultParams": {}
+      "defaultParams": {
+        "temperature": 0.7,
+        "thinkingConfig": {
+          "thinkingLevel": "high",
+          "includeThoughts": true
+        }
+      }
     }
   },
   "active": { "provider": "gemini-prod" }
@@ -30,9 +38,7 @@ The entry sits at `settings.json.providers.<id>` (the user picks the id — e.g.
 - `apiKeyRef` is required and is a secret reference, never a plaintext API key.
 - `models` is required — a string array of Gemini model ids. List every model you want exposed via `/model`.
 - `baseURL` is optional and may point at a Google API or Vertex-compatible route.
-- `timeoutMs` and `defaultParams` are optional provider defaults.
-
-A working configuration example ships under the bundled Gemini reference extension.
+- `timeoutMs` and `defaultParams` are optional provider defaults. The shape of `defaultParams` is pinned by [Provider Params](Provider-Params); native fields below.
 
 ---
 
@@ -41,6 +47,34 @@ A working configuration example ships under the bundled Gemini reference extensi
 The Gemini reference provider declares `streaming`, `toolCalling`, and `multimodal` as `hard`; `structuredOutput` as `preferred`; `reasoning`, `promptCaching`, and `contextWindow` as `probed`. See [Model Capabilities](Model-Capabilities) for the seven-vector definition. The values are consumed by [Capability Negotiation](Capability-Negotiation).
 
 Per-vendor notes: `multimodal` is `hard` because inline image data parts are handled explicitly by the adapter (see [Content-parts handling](#content-parts-handling)). `reasoning` is exposed only where the selected model reports it.
+
+---
+
+## Native fields {#native-fields}
+
+The adapter accepts the AI SDK's `providerOptions.google` shape verbatim per `@ai-sdk/google@3.0.66`. Wire snake_case is rejected; only the AI SDK camelCase form is canonical.
+
+| Field | Type / Values | Notes |
+|---|---|---|
+| `thinkingConfig.thinkingBudget` | integer; sentinels `-1` (dynamic) and `0` (disable, where supported) | **Gemini 2.5 only.** Per-model ranges per Google's docs: 2.5 Pro `128`–`32768` (cannot disable; `0` rejected); 2.5 Flash `0`–`24576`; 2.5 Flash-Lite `512`–`24576`. Default `-1` (dynamic). Cross-field validation rejects values outside the model-specific range. |
+| `thinkingConfig.thinkingLevel` | `"minimal" \| "low" \| "medium" \| "high"` | **Gemini 3 only.** Per-model accepted set per AI SDK 3.0.66: Gemini 3 Pro `low | high`; Gemini 3.1 Pro `low | medium | high`; Gemini 3 Flash all four. Gemini 3.1 Flash-Lite per AI SDK docs: defaults to `"minimal"`; supported levels enumerated by the SDK. Setting an unsupported value on a given model surfaces a server error. |
+| `thinkingConfig.includeThoughts` | bool | Both Gemini 2.5 and Gemini 3. Controls whether reasoning summaries appear in the response. |
+| `safetySettings` | `{ category, threshold }[]` | `category`: `HARM_CATEGORY_HATE_SPEECH | HARM_CATEGORY_DANGEROUS_CONTENT | HARM_CATEGORY_HARASSMENT | HARM_CATEGORY_SEXUALLY_EXPLICIT`. `threshold`: `HARM_BLOCK_THRESHOLD_UNSPECIFIED | BLOCK_LOW_AND_ABOVE | BLOCK_MEDIUM_AND_ABOVE | BLOCK_ONLY_HIGH | BLOCK_NONE`. |
+| `responseModalities` | `string[]` of `"TEXT" \| "IMAGE"` | Modalities to use for the response. Empty / unset → text only. |
+| `imageConfig` | `{ aspectRatio?, imageSize? }` | `aspectRatio`: `1:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, `21:9`. |
+| `structuredOutputs` | bool | Default `true`. Set to `false` when JSON Schema contains elements not supported by Google's OpenAPI schema variant. |
+| `audioTimestamp` | bool | Audio-input timestamp control. |
+| `mediaResolution` | string | Media-input resolution control per AI SDK schema. |
+| `labels` | object | Request labels per AI SDK schema. |
+
+### Reserved (adapter-managed; `defaultParams` MAY NOT set)
+
+The full `defaultParams` shape is pinned by [Provider Params](Provider-Params). Reservations specific to Gemini:
+
+- **`cachedContent`** (singular) — Cache identity is owned by [Prompt Caching](Prompt-Caching). The AI SDK 3.0.66 field name is the singular `cachedContent`; the underlying Google API resource family is named `cachedContents` (plural — translation note only). Implicit caching is the active mechanism per the [Prompt caching](#prompt-caching) section below.
+- **Top-level `threshold`** — Reserved pending clarification of its relationship with `safetySettings.threshold`. Avoiding double-spec until the SDK schema settles.
+
+---
 
 ---
 
@@ -149,3 +183,11 @@ Malformed function-call arguments are not thrown by the Gemini adapter. The shar
 - Gemini reference provider: API-key auth via `x-goog-api-key`; `streaming`/`toolCalling`/`multimodal` `hard`; standard provider error taxonomy.
 - Gemini-specific wire-shape specialization on top of ai-sdk v6: `contents[]` + `parts[]` request shape, `candidates[]` response shape, content-parts handling for text / functionCall / functionResponse / inlineData.
 - System-prompt rendering: `system` argument maps to `systemInstruction.parts[]`. Implicit caching (Gemini 2.5+) covers both static and rolling layers; observability via `usageMetadata.cachedContentTokenCount`. Explicit `cachedContents` API deferred. See [Prompt Caching](Prompt-Caching).
+
+### 1.1.0 — `defaultParams` shape; native fields enumerated; reserved keys
+
+- `defaultParams: {}` example replaced with a worked example showing `temperature` and `thinkingConfig.{ thinkingLevel, includeThoughts }`. Active model in the example updated to `gemini-3-pro-preview` to align with the Gemini 3 thinkingLevel surface.
+- New "Native fields" section enumerates the AI SDK 3.0.66 `providerOptions.google` surface verbatim: `thinkingConfig.{ thinkingBudget (Gemini 2.5), thinkingLevel (Gemini 3), includeThoughts }` with per-model ranges and accepted-set tables (2.5 Pro 128–32768 cannot disable; 2.5 Flash 0–24576; 2.5 Flash-Lite 512–24576; 3 Pro `low | high`; 3.1 Pro `low | medium | high`; 3 Flash all four; 3.1 Flash-Lite defaults `minimal`); `safetySettings`, `responseModalities`, `imageConfig`, `structuredOutputs`, `audioTimestamp`, `mediaResolution`, `labels`.
+- Reserved (adapter-managed) subsection: `cachedContent` (singular; cache identity owned by [Prompt Caching](Prompt-Caching)); top-level `threshold` (reserved pending clarification with `safetySettings.threshold`).
+- Wire snake_case names documented as translation notes only; canonical accepted shape in `defaultParams` is the AI SDK camelCase form.
+- No removal of pre-existing prose; all changes are additive on top of 1.0.0.

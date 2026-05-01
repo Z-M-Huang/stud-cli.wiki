@@ -1,5 +1,7 @@
 # Event and Command Ordering
 
+> `contractVersion`: **1.0.1**
+
 How the event bus and command dispatcher preserve deterministic ordering inside a single session.
 
 ---
@@ -35,6 +37,15 @@ Commands dispatched via any UI are serialized FIFO per session. If `/a` and `/b`
 
 Within a command handler, events may be emitted. Those event observations keep their monotonic turn timestamp and are delivered through the same single-threaded event bus. Commands themselves do not interleave with other commands in the same session.
 
+### `/params` turn-safety
+
+`/params` mutates the session-runtime params bag without bumping the per-turn `revisionId`. It is **`turn-safe`** with one exception:
+
+- **Refused while an SM stage is mid-`Act`.** The dispatcher rejects `/params` with a `CommandRefused` outcome (and a `StageActive` reason code) when an attached State Machine has a stage in its `Act` step. The override would otherwise change the request shape mid-stage, which would fight the stage's declared `allowedTools` / `completionSchema` boundaries.
+- Allowed at the orchestrator session level (between turns) and between stages (after a stage's `Exit` and before the next stage's `Setup`).
+
+The mutation lands in session-runtime state and is visible to the next turn's request. It is not persisted to the [session manifest](Session-Manifest); resume re-applies `defaultParams` only. See [contracts/Commands § /params mutation profile](Commands#params-mutation-profile) and [Provider Params](Provider-Params).
+
 ---
 
 ## Non-guarantees
@@ -52,3 +63,21 @@ Within a command handler, events may be emitted. Those event observations keep t
 - [Interaction Protocol](Interaction-Protocol)
 - [Execution Model](Execution-Model)
 - [Determinism and Ordering](Determinism-and-Ordering)
+- [Provider Params](Provider-Params) — `/params` and `--param` audit shape.
+
+---
+
+## Changelog
+
+### 1.0.0 — initial
+
+- Two surfaces, distinct jobs: event bus (projection, lossy, single-threaded per session); command dispatcher (control, FIFO per session).
+- Event delivery: registration order; snapshot before delivery; suppressed handler failures via `SuppressedError`; monotonic turn anchor.
+- Command ordering: serialized FIFO per session; commands do not interleave; events emitted within a command handler keep monotonic turn timestamps.
+- Non-guarantees: no cross-session ordering; event timing is not authoritative; wall-clock timestamps are not deterministic ordering anchors.
+
+### 1.0.1 — `/params` turn-safety
+
+- New "`/params` turn-safety" subsection: `/params` is `turn-safe` and does not bump the per-turn `revisionId`, but is **refused while an SM stage is mid-`Act`** with a `CommandRefused` outcome (reason code `StageActive`).
+- Allowed at the orchestrator session level (between turns) and between stages (after a stage's `Exit` and before the next stage's `Setup`).
+- Mutations land in session-runtime state and are visible to the next turn's request; not persisted to the manifest. See [contracts/Commands § /params mutation profile](Commands#params-mutation-profile).

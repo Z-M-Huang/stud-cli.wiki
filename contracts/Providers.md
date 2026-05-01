@@ -2,7 +2,7 @@
 
 Provider extensions are the LLM-backend boundary. Each Provider speaks one `protocol` (OpenAI-compatible, Anthropic, Gemini, or a third-party protocol) via a [Protocol Adapter](Protocol-Adapters) sub-component, and exposes one or more models to the session. **Provider** is the user-facing extension category; **Protocol Adapter** is the wire-shape translation that lives inside it. The two are not interchangeable.
 
-> `contractVersion`: **1.0.1**
+> `contractVersion`: **1.1.0**
 
 ---
 
@@ -82,6 +82,8 @@ A provider config entry lives at `settings.json.providers.<id>`, where `<id>` is
 | `baseURL` | yes for remote protocols | Base URL the adapter targets. Forwarded without mutation. |
 | `apiKeyRef` | as protocol requires | Credential reference. May be `{ kind: "env", name }`, `{ kind: "keyring", name }`, or omitted if the protocol handles auth differently. See [Secrets Hygiene](Secrets-Hygiene). |
 | `models` | yes | The list of model names this provider entry serves from one backend. Each entry is selectable via `/model` while this provider is active. |
+| `defaultParams` | no | Adapter-tunable knobs assembled at request time as the request's `params` argument. Two-zone shape: a curated common bucket plus an adapter-native bucket. Single canonical AI SDK camelCase form. See [Provider Params](Provider-Params) for the contract; see each adapter page for the per-vendor native fields. |
+| `stream` | no | Sibling block carrying the inbound-stream filters `passReasoningToLoop` and `emitStepMarkers`. Locked at provider config; no runtime mutation. Govern event-bus delivery only — manifest persistence of reasoning content is governed separately by adapter-specific options (Anthropic `sendReasoning`). See [Provider Params § Stream gates](Provider-Params#stream-gates-separate-sibling-block). |
 
 The provider id (the map key) is never persisted as a field inside the entry; reading and writing the id goes through `settings.json.providers.<id>` directly. Two entries may share `protocol` (e.g., `bailian` and `openai-prod` both at `protocol: "openai-compatible"`) and remain independently selectable.
 
@@ -98,7 +100,7 @@ The provider id (the map key) is never persisted as a field inside the entry; re
 | `system` | The merged system-prompt layer — the bundled `SystemPromptFile` content plus any other `system-message` Context Provider contributions. A single string regardless of how many providers contributed. |
 | `messages` | The conversation history for this turn (user, assistant, and tool messages). |
 | `tools` | The active tool manifest, filtered by security mode and any SM gating. Includes MCP-discovered tools — see [MCP](MCP). |
-| `params` | Model-tunable knobs (temperature, top-p, max-tokens, vendor-specific extras). |
+| `params` | Adapter-tunable knobs assembled from the provider entry's `defaultParams` plus any session/runtime overrides. Two-zone shape: common bucket (universal knobs every adapter forwards) plus adapter-native bucket (per the active adapter's `configSchema`, mirroring the AI SDK's `providerOptions.<vendor>` shape). See [Provider Params](Provider-Params). |
 | `signal` | The turn-scoped `AbortSignal`. The provider must stop streaming promptly on abort. |
 
 How each field reaches the wire is the protocol adapter's job — see [Protocol Adapters § Outbound request translation](Protocol-Adapters#outbound-request-translation). The cache-prefix discipline that locks `system + tools` is described in [Prompt Caching](Prompt-Caching).
@@ -238,3 +240,9 @@ Either way, capability claims feed [Capability Negotiation](Capability-Negotiati
 - Configuration-schema example and field table corrected to match the schema named in the `1.0.0` changelog (`apiKeyRef`, `baseURL`, `models`). Removed the legacy `api_url` / `api_key` / nested `id` fields from the page body — `api_url`/`api_key` were never the canonical names, and the provider entry's id is the `settings.json.providers` map key, not a field inside the entry.
 - Protocol example normalized from `openai-compat` to `openai-compatible` to match the bundled reference provider page and the actual `protocol` key emitted by the OpenAI-Compatible adapter.
 - Lifecycle table clarifies that every entry of `models[]` registers a `(providerId, modelId)` pair in the [model registry](Model-Capabilities) at `activate` — the unit of capability negotiation is the pair, not the provider alone.
+
+### 1.1.0 — `defaultParams` and `stream` block formalized
+
+- Configuration schema gains two optional rows: `defaultParams` (adapter-tunable knobs; shape pinned by [Provider Params](Provider-Params)) and `stream` (sibling block with `passReasoningToLoop` and `emitStepMarkers` gates).
+- Request-args `params` row now references [Provider Params](Provider-Params) instead of the freeform "Temperature, top-p, max-tokens, vendor-specific extras" wording. The shape of `params` is the same two-zone shape declared on the contract page; the request-args description points there for the canonical enumeration.
+- No removal of pre-existing fields; pre-existing provider extensions continue to load. Providers that ignore `defaultParams` or omit a `stream` block remain valid; defaults are `{}` for both.

@@ -12,6 +12,7 @@ The set of commands that ship bundled with stud-cli. These are **reference imple
 |---|---|---|
 | `/model` | Switch active model within current provider. | `turn-unsafe` |
 | `/provider` | Switch active provider. | `turn-unsafe` |
+| `/params` | Get or set session-runtime [provider params](Provider-Params). Audit records carry redacted deltas, never raw values. | `turn-safe` (refused while an SM stage is mid-`Act`) |
 | `/save` | Persist session now (snapshot). | `turn-safe` |
 | `/resume` | Resume a prior session by id. | N/A (invoked before session) |
 | `/reload` | Re-run discovery; apply extension changes. | `turn-safe` (held during in-flight) |
