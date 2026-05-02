@@ -1,6 +1,6 @@
 # Headless and Interactor
 
-> `contractVersion`: **1.0.0**
+> `contractVersion`: **1.1.0**
 
 The matrix of session-start combinations of SM, security mode, and interactor — covering headless runs (CI, scripts, scheduled jobs) and interactive sessions. Resolves every case unambiguously so operators don't discover "session stuck waiting for input" at runtime.
 
@@ -44,6 +44,28 @@ The SM does **not** answer individual approval requests. The stage's `allowedToo
 | no | any | `allowlist` | yes | Matched approval-keys run; unmatched prompt interactor. Interactive-safe. |
 | no | matched | `allowlist` | no | Runs (no IP request fires for an approval-key match). Headless-safe. |
 | no | unmatched | `allowlist` | no | **Emit-and-halt** at first unmatched call. |
+
+---
+
+## Subagent IP requests
+
+[Subagent sessions](Subagent-Sessions) raise their own [Interaction Protocol](Interaction-Protocol) requests through the parent's shared interactor set. They follow the **uniform emit-and-halt rule** (Q-7) without exception: any IP request from a child session under headless without `--yolo` halts the **child session's own turn**, emits `HeadlessInteractionRequired` carrying `subagentId` and the full request shape, and lets the parent's `delegate` tool call return a typed `haltStatus` to the orchestrator. The parent's turn does not halt — it never raised the IP request, only its long-running `delegate` tool call observed the child's halt.
+
+| Source of IP request | Mode | Interactor | Result |
+|---|---|---|---|
+| Child session — `approveSubagentEnvelope` at spawn | any | yes | Interactor prompts. Approve grants envelope-bypass for the child session's lifetime; deny aborts the spawn (`Subagent/EnvelopeDenied`). |
+| Child session — `approveSubagentEnvelope` at spawn | any | no, no `--yolo` | **Emit-and-halt** the parent's `delegate` tool call returns `haltStatus`; child is not opened. |
+| Child session — `approveSubagentEnvelope` at spawn | any | no, with `--yolo` | Auto-approves; child opens and runs. |
+| Child session — out-of-envelope tool, inherited mode = `ask` | n/a | yes | Interactor prompts (Approve), attributed to the subagent. Same FIFO + race-to-answer as the parent. |
+| Child session — out-of-envelope tool, inherited mode = `ask` | n/a | no, no `--yolo` | **Emit-and-halt** the child's turn; `delegate` returns `haltStatus`. |
+| Child session — out-of-envelope tool, inherited mode = `yolo` | n/a | any | Runs without prompt. |
+| Child session — out-of-envelope tool, inherited mode = `allowlist` | n/a | per matrix above | Same as the parent's allowlist behavior; matched approval-keys run, unmatched prompt. |
+| Child session — `Ask` from the subagent | any | yes | Interactor prompts; user's answer enters the child's transcript. Attribution per [LLM Context Isolation](LLM-Context-Isolation#interaction-protocol-and-secrets). |
+| Child session — `Ask` | any | no, no `--yolo` | **Emit-and-halt** the child's turn. |
+
+**No SM in the child.** A child session does not attach a State Machine; the SM column in the main decision table does not apply to subagent IP requests. The only governance for subagent tool approvals is the user-approved envelope plus the inherited mode gate. See [Subagent Sessions § Coexistence with attached State Machines](Subagent-Sessions#coexistence-with-attached-state-machines).
+
+**`--yolo` propagates.** When the parent session is launched with `--yolo`, every child session inherits it. There is no `--child-yolo` flag and no way for a child to opt out — child sessions run with the same automation posture as the parent.
 
 ---
 
@@ -130,9 +152,9 @@ The `--yolo` CLI flag is the escape valve when headless workflows **must** auto-
 | Context | `--yolo` behavior |
 |---|---|
 | `--headless --yolo` | All Interaction Protocol prompts auto-approve. No emit-and-halt; the session runs through. |
-| Interactive mode `--yolo` | Tool approvals are skipped (equivalent to `mode: yolo` for the approval gate). The security mode is **not** flipped — `mode` remains whatever was recorded at session start (invariant #3). |
+| Interactive mode `--yolo` | Tool approvals are skipped (equivalent to `mode: yolo` for the approval gate). [`approveSubagentEnvelope`](Interaction-Protocol#approvesubagentenvelope) is also auto-approved because it is a tool-trust prompt — authorizing a subagent's tool envelope is the same trust class as authorizing a tool call. The security mode is **not** flipped — `mode` remains whatever was recorded at session start (invariant #3). |
 
-`--yolo` does not turn off the SM (an SM-deny still blocks) and does not bypass guard hooks (a guard-deny still wins). It bypasses only the human-in-the-loop prompts.
+`--yolo` does not turn off the SM (an SM-deny still blocks) and does not bypass guard hooks (a guard-deny still wins). It bypasses only the human-in-the-loop prompts that authorize tool execution; `Ask`, `Select`, `Confirm`, and `Auth.*` continue to prompt in interactive mode (they ask for content, not authorization). The full uniform rule applies only in **headless** mode.
 
 ### No API key via argv
 
@@ -205,3 +227,11 @@ See:
 - `--yolo` escape: in headless, skips all Interaction Protocol prompts (auto-approves all); in interactive, skips tool approvals only without flipping the session-fixed mode.
 - No API key via argv: credentials come from env / `settings.json` only; no `--api-key` flag exists.
 - Pre-configured provider/model requirement; missing defaults fail fast with `Validation/MissingHeadlessDefaults`.
+
+### 1.1.0 — Subagent IP requests
+
+- New "Subagent IP requests" section documents how [child session](Subagent-Sessions) IP requests map onto the existing matrix. Uniform emit-and-halt rule applies unchanged; halt scope is the **child session's own turn**, observed by the orchestrator as a structured `haltStatus` returned from the [`delegate` tool](Delegate-Tool).
+- New table rows cover `approveSubagentEnvelope` at spawn (interactive prompt / `--yolo` auto-approve / headless no-yolo halt), out-of-envelope tool calls inside the child session under each inherited mode, and `Ask` from a subagent.
+- `--yolo` propagation rule: child sessions inherit the parent's `--yolo` posture; no per-child override.
+- Child sessions do not attach an SM; the main decision table's SM column does not apply to subagent IP requests.
+- No removal or shape change to the existing matrix; additions are layered on top of 1.0.0.

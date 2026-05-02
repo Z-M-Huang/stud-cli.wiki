@@ -1,6 +1,6 @@
 # Event Bus
 
-> `contractVersion`: **1.1.0**
+> `contractVersion`: **1.2.0**
 
 Core's outbound event transport. A typed stream of records that describe what happened, surfaced to subscribers in deterministic order. **Projection only** — the bus carries observations, never control.
 
@@ -86,6 +86,8 @@ A subscriber declares a filter in its contract / registration:
 | `kinds` | Specific event kinds (or `*`). |
 | `minSeverity` | Diagnostic severity floor (informational, warn, error). |
 | `correlationId` | Scope to a correlation — useful for debug subscribers. |
+| `parentSessionId` | Restrict to events from a specific orchestrator session. `null` matches the orchestrator session itself; a session id matches its [child sessions](Subagent-Sessions). Useful for UIs that render a per-orchestrator subagent panel. |
+| `subagentId` | Restrict to events from a specific [child session](Subagent-Sessions). `null` matches non-subagent events. |
 
 Filters are advisory — core still delivers; the subscriber discards what does not match. This keeps filtering semantics simple and debuggable.
 
@@ -117,6 +119,7 @@ Extensions that require event timing for decisions are non-conformant.
 | Provider | `ProviderRequestStarted`, `ProviderTokensStreamed`, `ProviderReasoningStreamed`, `ProviderRequestCompleted`, `ProviderRequestFailed`, `ReasoningProviderPortabilityWarning` |
 | Params | `ParamsChanged{paramPath, sourceLayer, redactedDelta, correlationId}` (emitted by `/params` and `--param` mutations; payload is a redacted delta, never raw values; see [Command Model § Mutation events](Command-Model#mutation-events) and [Provider Params](Provider-Params)) |
 | SM | `SMAttached`, `SMDetached`, `StageEntered`, `StageInitFailed`, `StageCheckGateResult`, `StageAssertOutcome`, `StageExited`, `StageCancelled`, `StageGranted`, `WorkflowExit` |
+| Subagent | `SubagentSpawned`, `SubagentEnvelopeApproved`, `SubagentEnvelopeDenied`, `SubagentEscalated`, `SubagentCompleted`, `SubagentHalted`, `SubagentAborted`. Payloads carry `parentSessionId`, `subagentId`, `depth`. See [Subagent Sessions](Subagent-Sessions) |
 | Hooks | `HookFired` (includes guard decisions) |
 | Manifest | `ManifestRevised` |
 | Capability | `CapabilityNegotiated`, `CapabilityMismatch` (the `paramsAffected` field on `CapabilityMismatch` enumerates session params that won't apply after the switch — see [Capability Negotiation § Diagnostic shape](Capability-Negotiation#diagnostic-shape)) |
@@ -124,6 +127,12 @@ Extensions that require event timing for decisions are non-conformant.
 | Compaction | `CompactionThresholdHit`, `CompactionStarted`, `CompactionCompleted`, `CompactionFailed`, `CompactionReasoningDowngraded`, `CompactionDoubleRan`, `DoubleCompactionConfigured` |
 | Diagnostics | `ValidationDiagnostic`, `DeprecationWarning`, `SubscriberOverflow`, `ParamUnsupportedOnActive`, `ParamForbiddenKey`, `ParamSecretValue`, `ParamWireShape`, `ParamUnknown`, `ParamReserved`, `ParamCrossFieldInvalid` |
 | Env | `EnvResolved` (metadata only) |
+
+### Events from inside a child session
+
+Every event emitted from the turn loop of a [child session](Subagent-Sessions) — `SessionTurnStart`, `ToolInvocationProposed`, `ProviderTokensStreamed`, etc. — carries the child's `subagentId` and the `parentSessionId` in the event payload alongside the existing locator fields. Subscribers that already subscribe to these kinds receive child-session events without changes; subscribers that want to filter to *only* the orchestrator session use the `parentSessionId` filter (subscribe with `parentSessionId == null`) or the `subagentId == null` filter for the same effect.
+
+UIs that render the running subagent set MUST reconcile against an audit-backed snapshot — the canonical "which subagents are running" view exposed through the [Host API audit service](Host-API#audit--auditlogger) — rather than rely on event projection alone. The bus drops on subscriber overflow ([§ Delivery model](#delivery-model)); a UI that misses a `SubagentSpawned` would otherwise show a phantom-state panel until the next event reconciliation. Events are the fast path; the audit query is the source of truth.
 
 Per-domain pages document the full set.
 
@@ -173,3 +182,10 @@ See [Secrets Hygiene](Secrets-Hygiene).
 - New `Params` domain row with `ParamsChanged{paramPath, sourceLayer, redactedDelta, correlationId}` event payload. Emitted by `/params` and `--param` mutations; payload is a redacted delta. See [Provider Params](Provider-Params) and [Command Model § Mutation events](Command-Model#mutation-events).
 - Existing rows extended with new diagnostic kinds: `RuntimeParamsNotResumed`, `ManifestSizeBudgetExceeded` (Session domain); `ReasoningProviderPortabilityWarning` (Provider domain); `paramsAffected` enrichment on `CapabilityMismatch` (Capability domain); `CompactionThresholdHit`, `CompactionStarted`, `CompactionCompleted`, `CompactionFailed`, `CompactionReasoningDowngraded`, `CompactionDoubleRan`, `DoubleCompactionConfigured` (new Compaction domain row); `ParamUnsupportedOnActive`, `ParamForbiddenKey`, `ParamSecretValue`, `ParamWireShape`, `ParamUnknown`, `ParamReserved`, `ParamCrossFieldInvalid` (Diagnostics domain).
 - No changes to delivery semantics, ordering guarantees, or projection-only invariant.
+
+### 1.2.0 — Subagent domain; child-session attribution on existing kinds
+
+- New `Subagent` domain row with kinds `SubagentSpawned`, `SubagentEnvelopeApproved`, `SubagentEnvelopeDenied`, `SubagentEscalated`, `SubagentCompleted`, `SubagentHalted`, `SubagentAborted`. Payloads carry `parentSessionId`, `subagentId`, `depth`.
+- New "Events from inside a child session" subsection: every existing event kind (turn, tool, provider, hooks, etc.) emitted from a child session's turn loop carries `parentSessionId` and `subagentId` alongside its existing locator fields. New filter shapes (`parentSessionId`, `subagentId`) are accepted in subscriber registration.
+- Reconciliation guidance: UIs rendering the running subagent set MUST reconcile against an audit-backed snapshot, not pure event projection — events drop on subscriber overflow.
+- No removal or shape change for pre-existing kinds; additive on top of 1.1.0.

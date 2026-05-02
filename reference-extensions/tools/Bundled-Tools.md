@@ -14,6 +14,8 @@ agentool also ships `task-create`, `task-get`, `task-list`, and `task-update`. s
 
 [Context-Compaction](Context-Compaction) is bundled too, but is implemented in-tree as a thin wrapper that delegates summarization to agentool's `compactMessages` function. It stays in stud-cli because it must persist its result into session state — see its page.
 
+[Delegate](Delegate-Tool) is also bundled in-tree, for the same reason: it integrates with core's child-session machinery and the [`approveSubagentEnvelope`](Interaction-Protocol#approvesubagentenvelope) interaction kind. Sourcing it from agentool is not viable because the subagent surface is core. See [Subagent Sessions](Subagent-Sessions) for the architecture.
+
 ---
 
 ## Identity

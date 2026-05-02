@@ -1,6 +1,6 @@
 # LLM Context Isolation
 
-> `contractVersion`: **1.0.0**
+> `contractVersion`: **1.1.0**
 
 The core rule that keeps credentials, environment values, and `settings.json` internals out of the LLM request. This is the single most load-bearing security invariant for a coding-assistant CLI — the model has no business seeing your API keys.
 
@@ -143,6 +143,12 @@ The user may paste a secret into an [Interaction Protocol](Interaction-Protocol)
 
 A tool that needs a secret should use Path A (ask the user through the Interaction Protocol). There is no extension-side path for env surfacing.
 
+## Subagent sessions
+
+The hard ban applies unchanged inside a [subagent session](Subagent-Sessions). The child session has its own LLM transcript and its own [Context Assembly](Context-Assembly) pass, both subject to the same `Validation/ContextContainsForbiddenSource` enforcement. The orchestrator-supplied `prompt` argument (the only thing the parent's LLM controls about the child's transcript) is treated as **untrusted user-source material** crossing into the child — it is the orchestrator LLM's text, not trusted code, and is not allowed to reach for env / settings / credential / secret material on the child's behalf.
+
+A subagent that needs a secret follows Path A: it raises an `Ask` through the [Interaction Protocol](Interaction-Protocol), the user types the value into the dialog, and the value enters the **child session's** transcript. The interactor MUST attribute the prompt to the subagent so the user understands which agent's model context will see the answer. See [Subagent Sessions § Interaction Protocol routing](Subagent-Sessions#interaction-protocol-routing).
+
 ---
 
 ## MCP resource content
@@ -172,3 +178,10 @@ MCP resource content flows via MCP trust (Q-10). It is not exempt from the hard 
 - No capability flag, no Context Provider escape, no consent-gated session opt-in.
 - `Validation/ContextContainsForbiddenSource` is the assembly-time rejection for any fragment containing env / settings / credential / secret material.
 - Worked examples: db-query tool that reads env never returns the resolved value; Context Provider that reads its own config emits zero env-derived text; bash tool that lets `$VAR` substitution leak into stdout is non-conformant.
+
+### 1.1.0 — Subagent sessions
+
+- New "Subagent sessions" subsection extends the hard ban into [child sessions](Subagent-Sessions). The child has its own LLM transcript and its own Context Assembly pass, both subject to the same `Validation/ContextContainsForbiddenSource` enforcement.
+- The orchestrator-supplied `prompt` argument crossing into the child is treated as untrusted user-source material — it cannot reach for env / settings / credential / secret material on the child's behalf.
+- Subagent `Ask` requests follow the same Path-A rule: the user's typed answer is the only sanctioned channel for credential-shaped material into the child's transcript. Interactor MUST attribute the prompt to the subagent so the user knows which model context will see the answer.
+- No removal or relaxation of the existing ban; additive enforcement at the child-session boundary.

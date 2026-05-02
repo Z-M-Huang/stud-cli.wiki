@@ -42,10 +42,11 @@ After this you should be able to answer: *What does stud-cli do that existing to
    - [Commands](Commands)
    - [Session Stores](Session-Store)
    - [Context Providers](Context-Providers)
-9. [Versioning and Compatibility](Versioning-and-Compatibility) — how your contract version interacts with core versions.
-10. [Conformance and Testing](Conformance-and-Testing) — what contract tests you should run.
-11. A matching **reference extension**, when available, under `reference-extensions/`.
-12. [Prompt Caching](Prompt-Caching) — required reading if you write a Provider or Protocol Adapter; optional but useful for Context Provider authors who shape the system layer.
+9. [Subagent Sessions](Subagent-Sessions) — read if your tool, hook, or UI may interact with delegated child sessions, or if your provider should expect concurrent requests from the same parent session's subagents. The bundled [`delegate` tool](Delegate-Tool) is the reference example.
+10. [Versioning and Compatibility](Versioning-and-Compatibility) — how your contract version interacts with core versions.
+11. [Conformance and Testing](Conformance-and-Testing) — what contract tests you should run.
+12. A matching **reference extension**, when available, under `reference-extensions/`.
+13. [Prompt Caching](Prompt-Caching) — required reading if you write a Provider or Protocol Adapter; optional but useful for Context Provider authors who shape the system layer.
 
 Before shipping, also read anything under `security/` that applies to your category — especially [Secrets Hygiene](Secrets-Hygiene) if you touch env or config, and [LLM Context Isolation](LLM-Context-Isolation) if you contribute to context.
 
@@ -88,12 +89,13 @@ After this you should be able to answer: *What does my SM own? What does a stage
 6. [LLM Context Isolation](LLM-Context-Isolation) — env / settings never enter the LLM by default.
 7. [Secrets Hygiene](Secrets-Hygiene) — env provider; settings.json permissions; project-env commit footgun; session-manifest secret ban.
 8. [Security Modes](Security-Modes) — mode is session-fixed.
-9. [Tool Approvals](Tool-Approvals) — SM precedence + mode gate + interactor.
-10. [MCP Trust](MCP-Trust) — server startup inherits project trust.
-11. [Sandboxing](Sandboxing) — container guidance for `yolo`; what core does not enforce in v1.
-12. [Audit Trail](Audit-Trail) — durable record of authoritative actions.
-13. [Project First-Run Trust flow](Project-First-Run-Trust) — trust prompt in context.
-14. [Headless Run flow](Headless-Run) — headless + SM / headless + yolo / headless + ask (error).
+9. [Tool Approvals](Tool-Approvals) — SM precedence + mode gate + interactor; subagent envelope and child-session approvals.
+10. [Subagent Sessions](Subagent-Sessions) — the user-approved spawn envelope; what an orchestrator LLM can and cannot launder through `delegate`. Read in tandem with the [Subagent Delegation flow](Subagent-Delegation).
+11. [MCP Trust](MCP-Trust) — server startup inherits project trust.
+12. [Sandboxing](Sandboxing) — container guidance for `yolo`; what core does not enforce in v1.
+13. [Audit Trail](Audit-Trail) — durable record of authoritative actions; subagent attribution chain (`parentSessionId` / `subagentId` / `depth`).
+14. [Project First-Run Trust flow](Project-First-Run-Trust) — trust prompt in context.
+15. [Headless Run flow](Headless-Run) — headless + SM / headless + yolo / headless + ask (error). Subagent IP requests follow the same uniform emit-and-halt rule.
 
 After this you should be able to answer: *What is trusted by default? What is the blast radius of a malicious extension in v1? Where can secrets leak? What is audited?*
 

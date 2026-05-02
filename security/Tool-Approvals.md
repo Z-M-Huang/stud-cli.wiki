@@ -1,6 +1,6 @@
 # Tool Approvals
 
-> `contractVersion`: **1.0.0**
+> `contractVersion`: **1.1.0**
 
 The end-to-end sequence that decides whether a proposed tool call runs: **SM → mode gate (which may prompt the interactor) → guard hooks → execute**, or a deny at any layer. Consolidates the precedence rules scattered across SM, mode, and hook pages into one reference sequence. Interactor approval is part of the approval/mode-gate step; guard hooks run **after** approval is obtained and **before** execute.
 
@@ -145,13 +145,12 @@ A deny at any layer surfaces to the caller (typically the LLM via the tool-resul
 | Denier | Error class | Error code | Audit decider |
 |---|---|---|---|
 | `grantStageTool` → interactor returned `deny` or `defer` | `ToolTerminal` | `GrantDenied` | `interactor` (with `grantProposalId`) |
-| `grantStageTool` → auto-denied in a headless session (no interactor active) | `ToolTerminal` | `GrantDenied` | `headless` (with `grantProposalId`) |
 | Mode / interactor (no SM attached) | `ToolTerminal` | `UserDenied` or `ModeDenied` | `mode` or `interactor` |
 | Guard hook | `ToolTerminal` | `GuardDenied` (with guard name) | `guardHook` |
 
 With an attached SM, a proposal is either in envelope (runs) or out of envelope (routes through `grantStageTool` — the denial path above). There is no separate "`SMDenied`" code; the stage expresses approval policy through `allowedTools` and the grant-interaction outcome, not through a per-call deny.
 
-All `grantStageTool` denials (interactor `deny`, interactor `defer`, or headless auto-deny) surface to the LLM with the same `GrantDenied` error code; the audit record distinguishes them by `decider` and records the `grantProposalId` so the audit trail links back to the originating proposal. See [Headless and Interactor — grantStageTool auto-deny](Headless-and-Interactor#headless-behavior-per-interaction-kind) for the headless rule.
+All `grantStageTool` denials (interactor `deny` or interactor `defer`) surface to the LLM with the `GrantDenied` error code; the audit record distinguishes them by `decider` and records the `grantProposalId` so the audit trail links back to the originating proposal. **Headless without `--yolo` is a separate path** — the IP request emits-and-halts the turn instead of producing a denial result that reaches the LLM. See [Headless and Interactor § Headless emit-and-halt](Headless-and-Interactor#headless-behavior-emit-and-halt-q-7) for the canonical rule; the audit record for a halted request is the `HeadlessInteractionRequired` decision, not a `GrantDenied`.
 
 The LLM sees a typed error shape — not a stack trace, not a guard implementation detail. See [Error Model](Error-Model).
 
@@ -163,9 +162,9 @@ Each approval outcome emits one record:
 
 | Record | Fields |
 |---|---|
-| `ToolCallApproved` | `toolName`, `origin`, `decider` (`sm` / `mode` / `allowlist` / `interactor`), `argsReferences`; if consumed a grant token, adds `grantProposalId`. |
-| `ToolCallDenied` | `toolName`, `origin`, `decider` (`mode` / `interactor` / `headless` / `guardHook`), `errorCode`, `argsReferences`; if originated from a `grantStageTool` proposal, adds `grantProposalId`. |
-| `ToolCallModeInvoked` | `modeAtDecision` (`ask` / `yolo` / `allowlist`). Only emitted when the mode gate ran — omitted when an SM was attached and the proposal resolved via `allowedTools` or `grantStageTool`. |
+| `ToolCallApproved` | `toolName`, `origin`, `decider` (`sm` / `mode` / `allowlist` / `interactor` / `subagent-envelope`), `argsReferences`; if consumed a grant token, adds `grantProposalId`; if approved via a child session's envelope, adds `subagentId`. |
+| `ToolCallDenied` | `toolName`, `origin`, `decider` (`mode` / `interactor` / `headless` / `guardHook`), `errorCode`, `argsReferences`; if originated from a `grantStageTool` proposal, adds `grantProposalId`; if from a child session, adds `subagentId`. |
+| `ToolCallModeInvoked` | `modeAtDecision` (`ask` / `yolo` / `allowlist`). Only emitted when the mode gate ran — omitted when an SM was attached and the proposal resolved via `allowedTools` or `grantStageTool`, or when a subagent envelope bypassed the mode gate. |
 
 Arguments are **referenced**, not inlined. Redaction is defense in depth — sensitive fields should be redacted or referenced by the tool contract. See [Secrets Hygiene](Secrets-Hygiene).
 
@@ -224,6 +223,78 @@ Allowlist entries are **approval-key string patterns**, not tool IDs. A pattern 
 
 ---
 
+## Subagent envelope and child-session approvals
+
+Tool approvals inside a [subagent session](Subagent-Sessions) follow the same precedence stack as the parent session, with one addition: a **user-approved envelope** at child-session spawn that bypasses the inherited mode gate for the listed tools.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Orch as Orchestrator LLM
+    participant Core
+    participant Interactor
+    participant Child as Child session loop
+    participant Tool
+
+    Orch->>Core: delegate(prompt, requestedEnvelope)
+    Core->>Core: validate envelope is subset of parent's active tool manifest
+    Core->>Interactor: approveSubagentEnvelope (subagentId, envelope, promptSummary)
+    Interactor-->>Core: approve | deny
+    alt approved
+        Core->>Child: open child session<br/>seed envelope<br/>inherit mode + interactors + provider
+        loop child session turn loop
+            alt in-envelope tool
+                Child->>Tool: call (mode gate bypassed; guard hooks still run)
+            else out-of-envelope tool
+                Child->>Core: tool call
+                Core->>Core: evaluate inherited mode gate per Tool Approvals
+                alt approve
+                    Core->>Tool: call
+                else deny
+                    Core-->>Child: denied (typed error)
+                end
+            end
+        end
+    else denied
+        Core-->>Orch: Subagent/EnvelopeDenied
+    end
+```
+
+### Envelope mechanics
+
+- The orchestrator LLM proposes a `requestedEnvelope` — a list of tool flat-names. Each name is validated as a strict subset of the parent session's currently-active tool manifest. Unknown names fail the `delegate` call with `Subagent/EnvelopeInvalid` before any prompt fires.
+- Core auto-issues an [`approveSubagentEnvelope`](Interaction-Protocol#approvesubagentenvelope) request. The user sees the proposed envelope, the redacted prompt summary, and the inherited `(providerId, modelId)`. Approval is binary: `approve` or `deny`. There is no `defer`.
+- An approved envelope grants **mode-gate-bypass** for the named tools for the **lifetime of the child session**. This is broader than the SM `grantStageTool` shape — `grantStageTool` is single-use per proposal; the subagent envelope covers an unbounded number of in-envelope calls until the child session terminates.
+- Guard hooks still run on every executed call. A guard-deny still wins (per the SM-precedence safety-critical invariant, applied to subagents by analogy).
+
+### Out-of-envelope inside a subagent
+
+An out-of-envelope tool call inside a child session runs through the **inherited mode gate** as if there were no SM and no envelope. Concretely:
+
+| Inherited mode | Out-of-envelope behavior |
+|---|---|
+| `ask` | Interactor prompts (`Approve`), attributed to the subagent. The cache scope is still session-scoped — the cache is on the child session, not the parent. |
+| `yolo` | Runs without prompt. |
+| `allowlist` | Approval-key matching as in the parent; matched runs, unmatched prompts. |
+
+There is **no `grantSubagentTool` interaction**. The subagent envelope is a one-shot bundle approved at spawn; widening it mid-run is not a v1 capability. If the subagent needs a tool the user did not pre-authorize, that tool flows through the inherited mode gate normally — which means in `mode: ask` the user is prompted per call, attributed to the subagent.
+
+### Why the user, not the LLM, owns the envelope
+
+Letting the orchestrator's LLM unilaterally pick a mode-bypassing envelope would be a prompt-injection laundering channel. The envelope-approval IP kind closes the channel: the **user** decides whether to trust the subagent with the listed tools for this task. `--yolo` is the documented escape: when set on the parent, the envelope auto-approves for every spawn (matching `--yolo`'s general "skip all Interaction Protocol prompts" semantics in [Headless and Interactor § yolo escape](Headless-and-Interactor#yolo-escape)).
+
+### Attribution
+
+Every dialog raised on behalf of a child session — `approveSubagentEnvelope` at spawn, per-call `Approve` for out-of-envelope calls under `ask` mode, `Ask` and `Confirm` and `Auth.*` raised by the subagent — MUST display the `subagentId` and a short label of the subagent's task. The bundled UI's surface for this is described at [Default TUI § Subagents panel](Default-TUI#subagents-panel).
+
+### Audit
+
+Subagent-related approval audits land under the same `Approval` audit class as parent approvals, with the additional `parentSessionId`, `subagentId`, and `depth` fields described in [Audit Trail](Audit-Trail). The envelope-approval round-trip emits its own `SubagentEnvelopeApproved` / `SubagentEnvelopeDenied` records.
+
+See [Subagent Sessions](Subagent-Sessions) for the full child-session spec.
+
+---
+
 ## What approval does not cover
 
 - Tool **outputs**. Approving a tool call does not approve its output; hooks on the post-tool stage may transform or redact.
@@ -255,3 +326,11 @@ Allowlist entries are **approval-key string patterns**, not tool IDs. A pattern 
 - Cache scope: session-default, project-optional; `/trust --clear-approvals` clears the project-scope cache.
 - Mode matrix operates on approval-keys; allowlist entries are approval-key string patterns, not tool IDs.
 - SM precedence (invariant #1): SM-approve runs in any mode, SM-deny blocks in any mode; the mode gate uses `deriveApprovalKey(args)` output to match allowlist patterns.
+
+### 1.1.0 — Subagent envelope and child-session approvals
+
+- New "Subagent envelope and child-session approvals" section documents how tool approvals work inside a [child session](Subagent-Sessions). The orchestrator LLM proposes a `requestedEnvelope` (strict subset of the parent's active tool manifest); the user approves the envelope once at spawn via [`approveSubagentEnvelope`](Interaction-Protocol#approvesubagentenvelope). Approved envelope tools bypass the child session's mode gate for that child session's lifetime; out-of-envelope tools follow the inherited mode gate normally.
+- No `grantSubagentTool` analog — out-of-envelope inside a subagent runs through the standard mode-gate path attributed to the subagent.
+- `--yolo` propagation rule: child sessions inherit the parent's `--yolo`, so the envelope auto-approves under `--yolo`.
+- Attribution: every dialog raised on behalf of a child session displays `subagentId`. Audit records carry `parentSessionId`, `subagentId`, `depth` per [Audit Trail](Audit-Trail).
+- No removal or shape change to existing approval rules; additive on top of 1.0.0.

@@ -20,6 +20,8 @@ A stage is **not** a session. It is a fresh LLM transcript inside the orchestrat
 
 This contract governs the **pipeline** the attached SM runs. An extension's implementation may, on its own responsibility, call the [Host API](Host-API) to open additional stud-cli sessions for its own purposes — for example, a script that orchestrates a sub-agent in a separate session. Those are **not** stage executions and are not governed by the SM contract; the SM contract neither blocks nor defines them. The SDK's job is to make the pipeline work; extension-authored sessions outside the pipeline are the extension author's business.
 
+The bundled [`delegate` tool](Delegate-Tool) takes that allowance and gives it a contracted shape — a [child session](Subagent-Sessions) whose IP requests, audit chain, and cancellation cascade are linked to the parent session. See [Subagent Sessions](Subagent-Sessions) for the full child-session spec; that page is normative for subagents and stands alongside, not on top of, this stage-execution contract. Extension-opened sessions that do **not** go through `delegate` remain ungoverned by the wiki — they are the extension author's responsibility.
+
 ---
 
 ## Scope: stage-local, inherited, ambient

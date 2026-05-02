@@ -153,9 +153,9 @@ Process-backed widgets:
 
 | Event kind | UI behavior |
 |---|---|
-| `SessionTurnStart` | Mark new turn; scroll to bottom. |
-| `ProviderTokensStreamed` | Append to current assistant message. |
-| `ToolInvocationProposed` | Render an inline pending tool card in the transcript. |
+| `SessionTurnStart` | Mark new turn; scroll to bottom. (When the event payload carries `subagentId`, route to the subagent's card instead of the main transcript.) |
+| `ProviderTokensStreamed` | Append to current assistant message. (Subagent-attributed streams render inline on the subagent's card; see [Subagents panel](#subagents-panel).) |
+| `ToolInvocationProposed` | Render an inline pending tool card in the transcript (or on the subagent's card if `subagentId` is set). |
 | `ToolInvocationStarted` | Update the inline card to running. |
 | `ToolInvocationSucceeded` | Render an inline result preview; large results collapse by default. |
 | `ToolInvocationFailed` | Render typed error inline with retry hint. |
@@ -164,6 +164,12 @@ Process-backed widgets:
 | `ManifestRevised` | Status notice; `/health` shortcut. |
 | `DeprecationWarning` | Footer toast. |
 | `SubscriberOverflow` | Footer warning. |
+| `SubagentSpawned` | Add a card to the [Subagents panel](#subagents-panel); render a one-line transcript notice with the subagent label and depth. |
+| `SubagentEnvelopeApproved` / `SubagentEnvelopeDenied` | Update the subagent card; on deny, render a transcript notice citing the user's `note`. |
+| `SubagentEscalated` | Bump the card's escalation counter; the actual approval prompt fires through the Interaction Protocol with attribution. |
+| `SubagentCompleted` | Mark the card complete; fade after the grace window. The orchestrator's `delegate` tool result renders in the main transcript. |
+| `SubagentHalted` | Mark the card halted; render a transcript notice with the `requestKind` and a `--yolo` hint. |
+| `SubagentAborted` | Mark the card aborted; render a transcript notice with the abort reason. |
 
 ---
 
@@ -178,12 +184,56 @@ The TUI handles typed requests from core:
 - `Auth.Password` → secure input dialog; value is not echoed or logged.
 - `Confirm` → focused yes/no dialog.
 - `grantStageTool` → one-shot stage-tool grant dialog with redacted args summary.
+- `approveSubagentEnvelope` → subagent envelope approval dialog. Renders the requested tool list, the redacted prompt summary, the inherited `(providerId, modelId)`, and the depth. Approve grants envelope-bypass for the child session's lifetime; deny aborts the spawn. See [Interaction Protocol § approveSubagentEnvelope](Interaction-Protocol#approvesubagentenvelope).
 
 Responses go back through the Interaction Protocol synchronously.
 
+### Subagent attribution on dialogs
+
+The bundled TUI displays a `subagentId` chip and the subagent's `label` (or a truncation of the subagent's task prompt) on every dialog raised on behalf of a [child session](Subagent-Sessions). This applies uniformly across every kind — `Ask`, `Approve`, `Select`, `Confirm`, `Auth.*`, `approveSubagentEnvelope`. The user always sees which agent is asking. The normative requirement that interactors surface subagent attribution lives at [Subagent Sessions § Attribution in dialogs](Subagent-Sessions#attribution-in-dialogs); this section describes how the bundled TUI satisfies that requirement.
+
+The chip is also the visual link between a dialog and the corresponding card in the Subagents panel below.
+
+For `Ask` dialogs raised by a subagent, the bundled TUI additionally surfaces a "answer is visible to subagent <label>'s model context" cue under the input field. This makes the [LLM Context Isolation](LLM-Context-Isolation#subagent-sessions) Path-A nature of the answer explicit before the user types.
+
 ---
 
-## Slash palette and model picker
+## Subagents panel
+
+The bundled TUI ships a renderer-local **Subagents panel** as a region contributor on the `transcript` region. The panel renders a list of currently-running [subagents](Subagent-Sessions) with their state, label, depth, and short progress summary. It collapses to nothing when no subagents are in flight.
+
+```mermaid
+flowchart LR
+    Bus[Event Bus<br/>Subagent* + parented turn/tool events] -->|fast path| Panel[Subagents panel state]
+    Audit[host.audit.activeSubagents] -->|reconciliation snapshot| Panel
+    Panel -->|render| Card1[Subagent card #1<br/>label, depth, state, escalations]
+    Panel -->|render| Card2[Subagent card #2]
+    Card1 -->|click| Trail[scroll transcript to subagent's<br/>most recent activity]
+```
+
+### Data sources
+
+The panel binds two sources to keep state consistent:
+
+- **Event bus (fast path).** Subscribes to `SubagentSpawned`, `SubagentEnvelopeApproved`, `SubagentEnvelopeDenied`, `SubagentEscalated`, `SubagentCompleted`, `SubagentHalted`, `SubagentAborted`, plus the parented `SessionTurnStart` / `ProviderTokensStreamed` / `ToolInvocationProposed` events filtered by `subagentId`. Updates land in real time.
+- **Audit-backed snapshot (source of truth).** The panel reconciles every N seconds (default: 2s) against the canonical "which subagents are running" view exposed through the [Host API audit service](Host-API#audit--auditlogger) — every `SubagentSpawned` whose corresponding terminal record has not yet landed. Reconciliation handles event-bus drops ([Event Bus § Delivery model](Event-Bus#delivery-model)), so a panel cannot show phantom subagents or miss real ones.
+
+### Card content
+
+Each subagent card displays:
+
+- **Label** — the orchestrator-supplied `label` from the `delegate` call, truncated.
+- **Depth chip** — the subagent's depth in the delegation chain (`d1`, `d2`, …).
+- **State** — `running`, `awaiting envelope`, `escalated`, `halted`, `aborted`, or `completed (just now)` for a brief grace period.
+- **Envelope** — the approved tool flat-names, comma-joined.
+- **Escalation count** — incremented per `SubagentEscalated` event; click drills into the escalation history in the transcript.
+- **Last activity** — the most recent `ProviderTokensStreamed` or `ToolInvocationProposed` event emitted under this `subagentId`, summarized.
+
+A child session is removed from the panel after `SubagentCompleted` / `SubagentHalted` / `SubagentAborted` plus a short fade window (default 5s) so the user notices the terminal state.
+
+### Region replacement
+
+The panel is implemented as a UI extension with `roles: ['region']` and `region: 'transcript'`, `mode: 'append'`. Other UIs may replace it with `mode: 'replace'` per the [region rules](#ui-regions) above; replacements remain bound by the same data-source contract (event bus + audit-backed reconciliation).
 
 Typing `/` opens the slash palette. The palette is a UI projection over the command catalog; executing an entry still dispatches through [Commands](Commands).
 

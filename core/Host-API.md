@@ -107,7 +107,7 @@ Access to environment values routed through the core [env provider](Env-Provider
 
 There is **no bulk-read API**. Listing all env names is not exposed. See [LLM Context Isolation](LLM-Context-Isolation) and Risk F6 in the plan.
 
-Values resolved through EnvReader may be used inside the extension. They may **not** enter the LLM request except via a [Context Provider](Context-Providers) that has declared the capability.
+Values resolved through EnvReader may be used inside the extension. They may **not** enter the LLM request under any condition — the [LLM Context Isolation](LLM-Context-Isolation) hard ban is enforced at Context Assembly time, and the Context Provider capability path described in earlier drafts was removed by Q-6. The one sanctioned path for environment-shaped material reaching the LLM is the user typing the value directly into the interactor.
 
 ---
 
@@ -134,7 +134,13 @@ An extension publishing a custom event must declare the event's schema in its co
 
 ## `audit` — AuditLogger
 
-Records a durable audit event. Audit is distinct from logs: audit is a structured record of authoritative actions (approvals, forced prompts, compaction fires, model/provider switches, extension-set reloads, trust decisions, SM transitions). See [Audit Trail](Audit-Trail).
+Records a durable audit event and exposes a narrow read surface for callers that need to project authoritative state. Audit is distinct from logs: audit is a structured record of authoritative actions (approvals, forced prompts, compaction fires, model/provider switches, extension-set reloads, trust decisions, SM transitions). See [Audit Trail](Audit-Trail).
+
+| Call | Semantics |
+|---|---|
+| `record(event)` | Append a durable audit record. Caller is the actor (subject to the actor-type rules in [Audit Trail](Audit-Trail)). |
+| `query({ class?, kind?, correlationId?, parentSessionId?, subagentId?, since? })` | Read the session's audit history filtered by the supplied criteria. Returns immutable records. |
+| `activeSubagents()` | Convenience derived view: every [`SubagentSpawned`](Subagent-Sessions) record in the current session whose terminal record (`SubagentCompleted` / `SubagentHalted` / `SubagentAborted`) has not yet landed. The canonical answer to "which subagents are running right now?" — UIs reconcile their event-projected subagent panels against this view (see [Default TUI § Subagents panel](Default-TUI#subagents-panel)). |
 
 Audit records:
 - Never contain resolved secrets (see [Secrets Hygiene](Secrets-Hygiene)).
@@ -177,10 +183,13 @@ Read/append to the session. The session's **shape** is core-owned (see [Session 
 | `read()` | Read the current session view (respects scope). |
 | `append(record)` | Append a record attributed to the caller. |
 | `stateSlot(extId)` | Read/write the caller's own [state slot](Extension-State). |
+| `openChild({ prompt, requestedEnvelope, label?, depth })` | Open a [subagent session](Subagent-Sessions) on behalf of the caller. Restricted: only the bundled `delegate` tool may invoke this in v1. The validation pipeline rejects calls from any other extension. The call validates the depth cap and envelope-subset rules, then auto-issues the [`approveSubagentEnvelope`](Interaction-Protocol#approvesubagentenvelope) interaction; on approval, the child session is constructed with inherited posture and seeded envelope. The call resolves with the child's terminal state (`Completed` / `Halted` / `Aborted` / `Rejected`). |
 
 An extension cannot read another extension's state slot. Cross-extension communication rides events, commands, or contracts.
 
 SessionAccessor serializes mutations — two commands racing to append do so in a defined order. See [Command Model](Command-Model) and [Event and Command Ordering](Event-and-Command-Ordering).
+
+`openChild` is restricted because subagent spawning is a trust-amplification surface — opening sessions outside of `delegate` would let an extension bypass the user-approved envelope flow. The wiki's allowance at [Stage Executions § What extensions may still do on their own](Stage-Executions#what-extensions-may-still-do-on-their-own) for "additional sessions" remains valid for fully ungoverned ad-hoc use, but those sessions are not [subagent sessions](Subagent-Sessions) and do not get the audit-chain attribution, IP routing, cancellation cascade, or headless behavior the contract specifies.
 
 ---
 

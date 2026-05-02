@@ -1,6 +1,6 @@
 # Audit Trail
 
-> `contractVersion`: **1.1.0**
+> `contractVersion`: **1.2.0**
 
 The durable record of security-relevant, lifecycle, and workflow decisions made during a session. **Audit records never drop.** They are the authoritative operator-facing view of what happened.
 
@@ -21,6 +21,9 @@ classDiagram
     class AuditRecord {
         recordId : UUID
         sessionId : UUID
+        parentSessionId : UUID?
+        subagentId : string?
+        depth : int
         revisionId : int
         correlationId : UUID
         emittedAt : Instant
@@ -32,11 +35,11 @@ classDiagram
         data : References
     }
     class Actor {
-        type : user | sm | mode | interactor | guardHook | core
+        type : user | sm | mode | interactor | guardHook | core | subagent
         id : string?
     }
     class Subject {
-        type : tool | extension | server | path | prompt | resource | session
+        type : tool | extension | server | path | prompt | resource | session | subagent
         id : string
     }
 ```
@@ -47,11 +50,14 @@ classDiagram
 | `correlationId` | Threads related records (same turn, same tool call, same trust exchange). |
 | `class` | High-level category. |
 | `kind` | Typed discriminator. |
-| `actor` | Who decided or caused the event (user / SM / mode / guard / core). |
-| `subject` | What was decided about (tool, server, extension, path, ...). |
-| `outcome` | `approved`, `denied`, `executed`, `failed`, `registered`, `revoked`, etc. |
+| `actor` | Who decided or caused the event (user / SM / mode / guard / core / subagent). |
+| `subject` | What was decided about (tool, server, extension, path, subagent, ...). |
+| `outcome` | `approved`, `denied`, `executed`, `failed`, `registered`, `revoked`, `spawned`, `halted`, `aborted`, etc. |
 | `data` | **References**, never resolved secrets. Argument references, env name references, prompt IDs. |
 | `revisionId` | Session-internal monotonic counter — bumped on reload to thread audit records to the configuration in force. **Not persisted in the [session manifest](Session-Manifest)** (the slim manifest does not carry per-revision history); preserved only on emitted records and event-stream reconstructions. |
+| `parentSessionId` | Present on every record emitted from a [child session](Subagent-Sessions). Equals the orchestrator session's `sessionId`. Absent on records from the orchestrator itself. |
+| `subagentId` | Present on every record emitted from a child session. Session-unique identifier minted at the child's `Requested` lifecycle state. Threads every record produced by one subagent. |
+| `depth` | The session's depth in the delegation chain. Orchestrator is depth 0; first-level subagents are depth 1; nested subagents (when `maxDepth > 1` is configured) are depth 2+. |
 
 ---
 
@@ -72,6 +78,7 @@ classDiagram
 | `Turn` | Turn-shape lifecycle — `TurnStarted` (user input observed, turn correlation opened), `TurnEnded` (turn finished cleanly with finish reason and tool-call count), `TurnError` (turn aborted with class / code / cause chain / accumulator state). |
 | `ProviderExchange` | Provider request-shape lifecycle — `ProviderRequest` (composed messages + tools), `ProviderResponse` (assistant text + tool calls + finish reason + token counts). |
 | `ToolInvocation` | Tool-call lifecycle — `ToolCallStarted`, `ToolCallSucceeded`, `ToolCallFailed`. The args / result are full payloads per [content vs references](#content-vs-references). |
+| `SubagentExecution` | [Subagent](Subagent-Sessions) child-session lifecycle — `SubagentSpawned` (child session opened with envelope and inherited posture), `SubagentEnvelopeApproved` / `SubagentEnvelopeDenied` (the [`approveSubagentEnvelope`](Interaction-Protocol#approvesubagentenvelope) round trip outcome with the user's `note`), `SubagentEscalated` (an out-of-envelope tool call inside the child session triggered an inherited mode-gate prompt; carries the originating `(toolName, approvalKey)` for cross-link), `SubagentCompleted` (child session ended naturally with first text-only assistant response; records the result digest), `SubagentHalted` (child IP request hit headless emit-and-halt; carries the `requestKind` and `correlationId`), `SubagentAborted` (cascade cancel or crash). |
 | `SuppressedError` | An extension explicitly suppressed an error with a reason. |
 
 Each class has a stable set of `kind` values listed on the relevant pages.
@@ -137,6 +144,22 @@ The `Params` audit class records [provider params](Provider-Params) mutations is
 - **Redacted value** — a shape-marker (`<redacted:string>`, `<redacted:integer>`, `<redacted:object>`) for the mutated value, plus the value verbatim only when it passes the same redaction pipeline that produces audit-safe content (token-shape, secret-shape, and credential-key-name patterns are stripped).
 
 This is **stricter than the verbatim transcript rule** above: params surfaces are deliberately tighter because (a) `/params` is a control surface where misuse is plausible (a user pasting a credential), and (b) [Provider Params](Provider-Params) declares forbidden key names and forbidden value shapes at validation time, so any value that ends up in the audit pipeline has already passed validation but the audit pipeline still applies a defense-in-depth redaction.
+
+### Subagent attribution chain
+
+Every record emitted from a [child session](Subagent-Sessions) carries `parentSessionId`, `subagentId`, and `depth`. This lets operator queries thread the full delegation tree:
+
+- "What did orchestrator session X delegate?" → filter by `parentSessionId == X`, group by `subagentId`.
+- "What did subagent Y do?" → filter by `subagentId == Y`.
+- "What is the call chain that produced this tool call?" → walk back through `parentSessionId` from depth N to depth 0.
+
+`Approval` records emitted from a child session under the inherited mode gate carry the same fields, so a `ToolCallApproved` on a subagent's tool call links cleanly back to the orchestrator's `delegate` invocation. The orchestrator's own `delegate` tool call audits as a normal `ToolInvocation` record (no `parentSessionId`); the subagent it spawned audits with `parentSessionId` pointing at the orchestrator. The two are joined by sharing the same `correlationId` on the `delegate` proposal and the resulting `SubagentSpawned`.
+
+The `SubagentSpawned` record carries the **requested envelope** verbatim, the **approved envelope** verbatim, and the user's `note` from the `approveSubagentEnvelope` response. This is the audit anchor a reviewer reads to answer "what was the user trusting this subagent with?"
+
+The `SubagentEscalated` records produce a one-row-per-out-of-envelope-call trail. A subagent that the user trusted narrowly (envelope of one tool) and then prompted twenty times for additional tools in `mode: ask` produces a long `SubagentEscalated` chain — that signal indicates the orchestrator-supplied envelope was a poor fit for the task, and reviewers can use it to retune the orchestrator prompt.
+
+---
 
 ### Reasoning content as sensitive derived data
 
@@ -214,3 +237,11 @@ Audit is for the operator question "what happened, why, and who decided it." The
 - New "Reasoning content as sensitive derived data" subsection documents the audit-pipeline treatment of Anthropic reasoning blocks: durable for persistence, redacted for logs/audit/exports/summaries. Patterns extend to reasoning text quoted from prior tool results.
 - Compaction class extended with `CompactionReasoningDowngraded`, `CompactionDoubleRan`, `DoubleCompactionConfigured` per [Compaction and Memory](Compaction-and-Memory).
 - No removal or shape change for pre-existing audit classes; the additions are additive on top of 1.0.0.
+
+### 1.2.0 — `SubagentExecution` audit class; subagent attribution fields
+
+- New `AuditRecord` fields `parentSessionId`, `subagentId`, `depth` on every record emitted from a [child session](Subagent-Sessions). Threads the full delegation tree for operator query.
+- New `SubagentExecution` audit class with kinds `SubagentSpawned`, `SubagentEnvelopeApproved`, `SubagentEnvelopeDenied`, `SubagentEscalated`, `SubagentCompleted`, `SubagentHalted`, `SubagentAborted`. The `SubagentSpawned` record carries requested + approved envelopes verbatim and the user's `note` for full reviewer context.
+- `Actor.type` extended with `subagent`. `Subject.type` extended with `subagent` for records that target the subagent itself (e.g., the `delegate` tool's `Subject` is the spawned subagent).
+- New "Subagent attribution chain" subsection under Content vs references documents how operators query the delegation tree, how `Approval` records inside a child session link cleanly to the orchestrator's `delegate` proposal via shared `correlationId`, and how a long `SubagentEscalated` chain signals envelope-fit problems.
+- No removal or shape change for pre-existing audit classes; additive on top of 1.1.0.

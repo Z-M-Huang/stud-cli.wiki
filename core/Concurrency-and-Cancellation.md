@@ -12,7 +12,8 @@ A turn has a few bounded pockets of parallelism:
 |---|---|---|
 | Parallel tool calls | `TOOL_CALL` turn stage. | Bounded by the model's parallelism and the session's configured cap. |
 | Parallel SM stage fan-out | A `NextResult` with `execution: "parallel"`. | Bounded by the session's **parallel stage cap** (see below); over-cap siblings run in batches. |
-| Streaming token delivery | `STREAM_RESPONSE` turn stage. | Single stream per turn. |
+| Concurrent subagents | The bundled [`delegate` tool](Delegate-Tool) opens a [child session](Subagent-Sessions) per call; the orchestrator may have several in-flight when its LLM proposes parallel `delegate` calls or when the user delegates serially before earlier subagents finish. | Bounded by the same **parallel stage cap** as SM fan-out; rationale is the same human-approval bandwidth and provider-concurrency reality. Depth bounded separately by the `delegate` tool's `maxDepth` config (default 1). |
+| Streaming token delivery | `STREAM_RESPONSE` turn stage. | Single stream per turn. (Each child session has its own turn loop; token streams are per-session.) |
 | Sync hook fan-out | Every turn stage. | Hooks fire in ordering-manifest order; the turn stage awaits each. |
 | Async observer fan-out | Every turn stage. | Dispatched on detached tasks; the turn stage does not await. See [Hooks](Hooks). |
 | UI event fan-out | Every turn stage. | Bounded queue per subscriber. |
@@ -27,24 +28,30 @@ The "parallel stage cap" is the session-configured maximum for simultaneously in
 
 ```mermaid
 flowchart TD
-    Session[session cancel] --> Turn1[turn cancel]
-    Session --> Turn2[turn cancel]
-    Turn1 --> Stage1[stage cancel]
-    Turn1 --> Stage2[stage cancel]
-    Stage1 --> Tool1[tool cancel]
-    Stage1 --> Inter1[interaction cancel]
+    Session[parent session cancel] -->|cascades to| Child1[child session cancel]
+    Session -->|cascades to| Turn1[parent turn cancel]
+    Session -->|cascades to| Turn2[parent turn cancel]
+    Child1 -->|cascades to| ChildTurn[child turn cancel]
+    Turn1 -->|cascades to| Stage1[stage cancel]
+    Turn1 -->|cascades to| Stage2[stage cancel]
+    Stage1 -->|cascades to| Tool1[tool cancel]
+    Stage1 -->|cascades to| Inter1[in-flight interaction cancel]
+    ChildTurn -->|cascades to| ChildTool[tool cancel inside child]
 ```
 
-Four cancellation scopes, nesting upward:
+Five cancellation scopes, nesting upward:
 
 | Scope | Signals |
 |---|---|
 | Tool | A single tool invocation. Triggered by timeout, guard-hook deny mid-call (rare), or explicit parent cancel. |
 | Stage | A single SM [stage execution](Stage-Executions). Triggered by a sibling's failure, explicit strict-cancel from the orchestrator, or a parent turn cancel. |
 | Turn | The current turn. Triggered by user action (`/cancel`), unrecoverable error, or session cancel. |
-| Session | The entire session. Triggered by shutdown, crash, explicit `/save-and-close`. |
+| Child Session | A single [subagent session](Subagent-Sessions). Triggered by parent-session cancel, or by the orchestrator's `delegate` tool call being cancelled (via tool-scope cancel on the in-flight `delegate` invocation). A child session cancel kills every turn, stage, and tool inside that child. |
+| Session | The entire orchestrator session. Triggered by shutdown, crash, explicit `/save-and-close`. **Cascades to every running child session** before tearing down the parent. |
 
 Cancellation at a higher scope cascades to lower scopes. A tool that handles cancellation cooperatively (checks its token between steps) exits cleanly. A tool that ignores the token is force-terminated after a grace period.
+
+A child-session cancel **does not cascade upward** to the parent. The orchestrator's `delegate` tool call observes the cancel as a typed `Subagent/Aborted` result and the orchestrator's turn continues — the orchestrator decides whether to retry, fail, or report up. This matches the in-flight-tool-call semantics elsewhere: cancelling a tool returns a typed `Cancelled` error from its promise without aborting the parent stage.
 
 ### Strict cancel for stage executions
 

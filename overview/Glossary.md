@@ -104,7 +104,25 @@ The declared shape of a stage: a markdown body (the system-prompt template) plus
 A single running instance of a [stage](#stage) — a fresh LLM transcript block inside the [orchestrator session](#orchestrator-session). Inherits the orchestrator's extension set, consent posture, active interactor set, and provider/model. Has no independent manifest. See [Stage Executions](Stage-Executions).
 
 ### orchestrator session
-The outer [session](#session) that owns the manifest and runs the attached SM. Every stage execution runs **inside** this session — same session manifest, same `revisionId`, same store, same active interactor set. The SM contract does not forbid an extension script from creating additional sessions via the [Host API](#host-api) for its own purposes; those are not stages and are not governed by the SM contract. See [Stage Executions](Stage-Executions).
+The outer [session](#session) that owns the manifest and runs the attached SM. Every stage execution runs **inside** this session — same session manifest, same `revisionId`, same store, same active interactor set. The SM contract does not forbid an extension script from creating additional sessions via the [Host API](#host-api) for its own purposes; those are not stages and are not governed by the SM contract. The bundled [`delegate` tool](Delegate-Tool) uses that allowance to open a [subagent](#subagent) child session. See [Stage Executions](Stage-Executions) and [Subagent Sessions](Subagent-Sessions).
+
+### subagent
+An LLM agent running in a [child session](#child-session) opened on behalf of an [orchestrator session](#orchestrator-session). A subagent has its own LLM transcript and turn loop, but is linked to the parent for shared interactor set, audit chain, cancellation cascade, and inheritance of mode, provider/model, and project trust. Spawned by the bundled [`delegate` tool](Delegate-Tool); never a [stage execution](#stage-execution). Distinct from the orchestrator's own LLM exchange — a subagent runs in a separate session, not as a turn-internal block. See [Subagent Sessions](Subagent-Sessions).
+
+### subagent session
+The [session](#session) a [subagent](#subagent) runs inside. Aliased as **child session** in prose. Has its own ephemeral [session manifest](#session-manifest)-shaped record (not persisted in v1) and its own turn loop, but inherits the parent session's mode, provider/model, interactor set, project trust, and `--yolo` posture at spawn. Its IP requests fan out through the parent's active interactor set with a `subagentId` field for attribution. See [Subagent Sessions](Subagent-Sessions).
+
+### child session
+Synonym for [subagent session](#subagent-session). Used in prose where the parent-child relationship is the salient framing. See [Subagent Sessions](Subagent-Sessions).
+
+### delegation
+The act of an [orchestrator session](#orchestrator-session) opening a [subagent session](#subagent-session) by calling the bundled [`delegate` tool](Delegate-Tool). The orchestrator's tool call blocks until the subagent's turn ends naturally (first text-only assistant response), errors, or halts under headless mode. See [Subagent Sessions](Subagent-Sessions) and [Subagent Delegation flow](Subagent-Delegation).
+
+### subagent envelope
+The set of tool calls a [subagent session](#subagent-session) may invoke without per-call mode-gate prompting. Distinct from the SM-stage [envelope](#envelope): a subagent envelope is **proposed by the orchestrator's LLM and approved by the user** at spawn through the [`approveSubagentEnvelope`](Interaction-Protocol#approvesubagentenvelope) interaction; once approved, in-envelope tools bypass the child session's mode gate for that child session's lifetime. Out-of-envelope proposals follow the inherited mode gate normally. Under `--yolo`, the envelope auto-approves with no prompt. See [Subagent Sessions § Envelope](Subagent-Sessions#envelope) and [Tool Approvals § Subagent envelope](Tool-Approvals#subagent-envelope-and-child-session-approvals).
+
+### escalation
+Generic term for a tool call or question raised by a [subagent](#subagent) (or [SM stage](#stage)) that requires a fresh authoritative decision: an [Interaction Protocol](Interaction-Protocol) prompt to an interactor, or — when none is active — the headless emit-and-halt rule. The wiki prefers naming the specific interaction kind (`Approve`, `Ask`, `grantStageTool`, `approveSubagentEnvelope`) over the umbrella term in normative prose. See [Tool Approvals](Tool-Approvals) and [Headless and Interactor](Headless-and-Interactor).
 
 ### NextResult
 The return value of a stage's `Next()` step: `{ stages, execution: "sequential" | "parallel", join? }`. The optional `join` stage runs once after all siblings reach `Exit` successfully and receives their aggregated outputs. See [SM Stage Lifecycle](SM-Stage-Lifecycle).

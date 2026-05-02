@@ -1,6 +1,6 @@
 # Session Manifest
 
-> `contractVersion`: **1.0.1**
+> `contractVersion`: **1.0.2**
 
 The **manifest** is a structured record of what a session is made of. In v1, the persisted manifest is intentionally slim: it stores only the core fields needed to continue a conversation and restore attached SM state. It is the source of truth for resume and audit of session-fixed state.
 
@@ -97,6 +97,16 @@ Anything beyond that richer v2/vNext architecture is non-authoritative for the c
 
 ---
 
+## Child sessions are not persisted
+
+A [subagent session](Subagent-Sessions) opened by the bundled [`delegate` tool](Delegate-Tool) is **ephemeral in v1**. It has its own in-memory transcript, in-flight tool-call state, and session-scoped approval cache, but does not produce a persisted manifest entry through the parent's [Session Store](Session-Store). The parent manifest does not record the running subagent set, and crash-resume of the parent session does not rehydrate any child.
+
+The only durable trace of a subagent run is the [Audit Trail](Audit-Trail) — `SubagentSpawned`, `SubagentCompleted`, `SubagentHalted`, `SubagentAborted` records carry `parentSessionId`, `subagentId`, and `depth`. On resume, an orchestrator session whose audit shows a `SubagentSpawned` without a corresponding terminal record can surface that as `Subagent/Aborted` to the orchestrator's transcript.
+
+Persistent / resumable child sessions are out of scope for v1.
+
+---
+
 ## Related pages
 
 - [Session Lifecycle](Session-Lifecycle)
@@ -104,6 +114,7 @@ Anything beyond that richer v2/vNext architecture is non-authoritative for the c
 - [Session Resume](Session-Resume)
 - [Session Resume + Critical Drift](Session-Resume-Drift)
 - [Session Store](Session-Store)
+- [Subagent Sessions](Subagent-Sessions)
 
 ---
 
@@ -122,3 +133,9 @@ Anything beyond that richer v2/vNext architecture is non-authoritative for the c
 - New "Manifest message shape with reasoning content" subsection documents the `content` array shape for assistant messages when `sendReasoning: true` (the v1 default for Anthropic): thinking blocks are durable alongside text and tool-call structure.
 - New "Manifest size threshold" subsection introduces the `ManifestSizeBudgetExceeded` diagnostic for both pre-save and pre-resume checks. Threshold is store-specific; bundled filesystem store ships a conservative default.
 - No removal of pre-existing fields; all changes are additive on top of 1.0.0.
+
+### 1.0.2 — Child sessions are not persisted
+
+- New "Child sessions are not persisted" subsection documents that [subagent sessions](Subagent-Sessions) opened by the bundled [`delegate` tool](Delegate-Tool) are **ephemeral in v1**. The parent manifest does not record running subagents and does not persist any subagent state. The only durable trace is the [Audit Trail](Audit-Trail) `SubagentExecution` records.
+- The slim manifest's existing four authoritative fields (`messages`, `smState`, `mode`, `projectRoot`) are unchanged; no new field was added.
+- No removal of pre-existing fields; clarification only.

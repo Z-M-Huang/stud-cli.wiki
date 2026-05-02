@@ -53,6 +53,14 @@ Every surface below ships with the runtime and **cannot be replaced by an extens
 
 ---
 
+## Subagent sessions are core, not a new category
+
+[Subagent sessions](Subagent-Sessions) are a core surface — they extend the existing session machinery rather than introducing a new extension category. The bundled [`delegate` tool](Delegate-Tool) is the only sanctioned entry point; it is a [Tools](Tools) extension (category 2 above), bundled in-tree because it integrates with the core child-session machinery and the [`approveSubagentEnvelope`](Interaction-Protocol#approvesubagentenvelope) interaction kind. No new extension category is added; nothing in the table above moves.
+
+The trust principal for subagent envelope authorization is the **user**, via the `approveSubagentEnvelope` Interaction Protocol kind. Letting an extension type pre-authorize subagent envelopes (an extensible "subagent policy" surface) was considered and rejected on the same grounds as security modes — a self-reported capability flag would let any project ship one that approves everything. If richer per-project subagent governance is needed, it goes through a State Machine: the SM can refuse to call `delegate` from its stages, or guard hooks can deny the `delegate` tool call before it spawns.
+
+---
+
 ## Why some surfaces are core that might look extensible
 
 A few choices surprise readers. They are documented here so the rationale is collocated with the boundary.

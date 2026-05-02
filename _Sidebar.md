@@ -29,6 +29,7 @@
 - [Session Manifest](Session-Manifest)
 - [Persistence and Recovery](Persistence-and-Recovery)
 - [Stage Executions](Stage-Executions)
+- [Subagent Sessions](Subagent-Sessions)
 
 ### Contracts
 - [Contract Pattern](Contract-Pattern)
@@ -105,6 +106,7 @@
 **Tools**
 - [Bundled Tools](Bundled-Tools)
 - [Context-Compaction](Context-Compaction)
+- [Delegate Tool](Delegate-Tool)
 
 **UI**
 - [Default TUI](Default-TUI)
@@ -149,6 +151,7 @@
 - [Interaction Timeout](Interaction-Timeout)
 - [Headless Run](Headless-Run)
 - [Parallel Tool Approvals](Parallel-Tool-Approvals)
+- [Subagent Delegation](Subagent-Delegation)
 - [Scope Layering](Scope-Layering)
 - [Project First-Run Trust](Project-First-Run-Trust)
 - [Reload Mid-Turn](Reload-Mid-Turn)

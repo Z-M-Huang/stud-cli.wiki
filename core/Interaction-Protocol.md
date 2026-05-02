@@ -1,6 +1,6 @@
 # Interaction Protocol
 
-> `contractVersion`: **1.0.0**
+> `contractVersion`: **1.1.0**
 
 The typed request/response channel between core and active UI **interactors**. Used for ask-user, approval, and auth/device-code flows. Sits next to the [event bus](Event-Bus) but is a different shape.
 
@@ -79,10 +79,23 @@ The protocol is typed. Core and interactors share a fixed schema.
 | `Auth.Password` | Password/secret | Yes | Enters the value via secure input; never logged |
 | `Confirm` | Yes/no with default | Yes | Used by destructive operations |
 | `grantStageTool` | One-shot tool grant inside an SM stage | Yes | Stage-scoped; see below |
+| `approveSubagentEnvelope` | One-shot subagent envelope approval at child-session spawn | Yes | Session-scoped to the child; see [§ approveSubagentEnvelope](#approvesubagentenvelope) |
 
 Response payloads are typed per kind (approval has an `allowOnce` flag, `Select` has an `index`, etc.). The shapes are normative — extensions speak through the contracted shape and nothing else.
 
 New request kinds are added via a minor contract bump. Removing a kind is a major bump. See [Versioning and Compatibility](Versioning-and-Compatibility).
+
+### Common attribution fields
+
+Every request kind carries the following attribution fields in addition to its kind-specific payload:
+
+| Field | Meaning |
+|---|---|
+| `correlationId` | Threads the request and its response across the bus and audit. Existing in 1.0.0. |
+| `parentSessionId` | Present when the request originates inside a [child session](Subagent-Sessions); equals the orchestrator session's id. Absent when the orchestrator session itself raised the request. Added in 1.1.0. |
+| `subagentId` | Present when the request originates inside a child session; identifies which subagent is asking. Added in 1.1.0. Interactor implementations MUST surface this in the dialog (chip + subagent label) so the user can attribute the prompt to the agent that raised it. |
+
+Attribution applies to **every** kind — `Ask`, `Approve`, `Select`, `Auth.DeviceCode`, `Auth.Password`, `Confirm`, `grantStageTool` (when an attached SM's stage runs inside a child session — out of scope in v1 since child sessions do not attach an SM, but the field shape is reserved), and `approveSubagentEnvelope`.
 
 ### `grantStageTool`
 
@@ -115,7 +128,38 @@ New request kinds are added via a minor contract bump. Removing a kind is a majo
 
 **Why not SM-attached callbacks?** The SM contract does not expose a per-call author callback that could auto-approve proposals; per-call argument-sensitive policy lives in guard hooks (see [State Machines — SM authority vs hook authority](State-Machines#sm-authority-vs-hook-authority)). `grantStageTool` is the sole channel that lets an interactor widen a stage's tool envelope for a single call.
 
-The retry-persistence rule and headless fallback are specified in [Stage Executions](Stage-Executions#one-shot-tool-grants) and [Headless and Interactor](Headless-and-Interactor#headless-behavior-per-interaction-kind).
+The retry-persistence rule and headless fallback are specified in [Stage Executions](Stage-Executions#one-shot-tool-grants) and [Headless and Interactor § Headless emit-and-halt](Headless-and-Interactor#headless-behavior-emit-and-halt-q-7).
+
+### `approveSubagentEnvelope`
+
+**Trigger.** Core auto-issues an `approveSubagentEnvelope` request immediately after the bundled [`delegate` tool](Delegate-Tool) is called and the requested envelope passes strict-subset validation against the parent session's currently-active tool manifest. The request is **not** an API the orchestrator's LLM or any extension invokes ad-hoc; it is the system's deterministic response to a delegate call. The child [subagent session](Subagent-Sessions) is not opened until this request resolves.
+
+**Binding to the spawn boundary.** A grant from this request authorizes a single child session's lifetime, not a named tool name. There is no per-call re-evaluation; the user's decision at spawn binds the entire child session.
+
+| Request field | Meaning |
+|---|---|
+| `subagentId` | The child session's identifier (unique within the parent session). |
+| `parentSessionId` | The orchestrator session's `sessionId` for audit threading. |
+| `depth` | The child's depth — orchestrator is depth 0; first-level subagents are depth 1. Distinguishes nested-subagent envelope prompts. |
+| `requestedEnvelope` | The list of tool flat-names the orchestrator's LLM proposed. Each name is guaranteed to resolve in the parent's active tool manifest at request mint time (validation rejects unknowns before the request is issued). |
+| `promptSummary` | A redacted, human-readable summary of the orchestrator-supplied subagent task prompt for the interactor to display. The full prompt is held in core and used only at child-session spawn; only the summary crosses the interaction boundary. |
+| `model` | The `(providerId, modelId)` the child will inherit from the parent. Surfaced for transparency; not user-mutable in v1. |
+
+| Response field | Meaning |
+|---|---|
+| `outcome` | `approve` or `deny`. Unlike `grantStageTool` there is no `defer` — the child session either spawns or does not. |
+| `note` | Optional text the user can attach. Audited on the `SubagentEnvelopeApproved` / `SubagentEnvelopeDenied` record. |
+
+**Consumption semantics.**
+
+- `approve` → core marks the envelope as authorized for this `subagentId` and proceeds to spawn the child session. Tools whose flat-name matches the envelope **bypass the child session's mode gate** for the child session's lifetime (mode-gate-bypass equivalent to a stage's in-envelope tool, except scoped to the whole child session, not a single proposal). Guard hooks still run.
+- `deny` → the child session does not spawn. The parent's `delegate` tool call returns a typed `Subagent/EnvelopeDenied` result to the orchestrator's LLM on the same transcript so the orchestrator can continue.
+
+**Grant scope.** The envelope authorization is bound to the `subagentId`. It does not apply to other subagents, does not outlive the child session, and is not re-evaluable mid-run. The user cannot grow the envelope after spawn — out-of-envelope tool calls inside the child session follow the inherited mode gate normally (see [Tool Approvals § Subagent envelope and child-session approvals](Tool-Approvals#subagent-envelope-and-child-session-approvals)).
+
+**Why session-scoped, not per-call.** The trust principal for envelope authorization is the **user**, not an SM author. Per-call re-prompting (the `grantStageTool` shape) would defeat the user's pre-decision and turn every subagent run into an interrupt cascade. The single-prompt-per-spawn shape mirrors the user's natural mental model: "I am delegating this task to a subagent; here are the tools I trust it with for this task."
+
+The headless rule and the interaction with [`--yolo`](Headless-and-Interactor#yolo-escape) are specified in [Headless and Interactor § Headless emit-and-halt](Headless-and-Interactor#headless-behavior-emit-and-halt-q-7).
 
 ---
 
@@ -150,7 +194,7 @@ For the `InteractionAnswered` event payload and the `Session/InteractionAlreadyA
 
 ## Headless and SM behavior
 
-Interaction-request resolution when no interactor is active — including the `grantStageTool` auto-deny rule — is specified in [Headless and Interactor](Headless-and-Interactor#headless-behavior-per-interaction-kind). Parallel tool-call approvals serialize in core by proposal order before each request fans out to active interactors; see [Tool Approvals](Tool-Approvals) for the full precedence stack.
+Interaction-request resolution when no interactor is active — including the `grantStageTool` auto-deny rule — is specified in [Headless and Interactor § Headless emit-and-halt](Headless-and-Interactor#headless-behavior-emit-and-halt-q-7). Parallel tool-call approvals serialize in core by proposal order before each request fans out to active interactors; see [Tool Approvals](Tool-Approvals) for the full precedence stack.
 
 ---
 
@@ -179,3 +223,10 @@ Secrets collected via `Auth.Password` or similar are **never** recorded in the a
 - **Multiple interactors may be active concurrently** (race-to-answer; first response wins; late responses receive `Session/InteractionAlreadyAnswered`).
 - `InteractionAnswered` core event with payload `{ correlationId, status, value?, extId }` — `extId` attributes the winning interactor for audit.
 - Per-interactor FIFO: each interactor serializes its own dialog queue; cross-interactor resolution is concurrent.
+
+### 1.1.0 — `approveSubagentEnvelope`
+
+- New request kind `approveSubagentEnvelope` for the [bundled `delegate` tool](Delegate-Tool). Auto-issued at child-session spawn; payload carries `subagentId`, `parentSessionId`, `depth`, `requestedEnvelope`, `promptSummary`, `model`. Response is `approve` / `deny` (no `defer`).
+- Approval grants envelope-bypass of the **child session's** mode gate for in-envelope tools for the lifetime of that child session; out-of-envelope tools follow the inherited mode gate. Guard hooks still run.
+- Parent-session-level serialization invariant for IP requests originating from concurrent subagents — see [Subagent Sessions § Cross-subagent serialization](Subagent-Sessions#cross-subagent-serialization). No change to per-interactor FIFO or cross-interactor race-to-answer.
+- No removal of pre-existing kinds; additive on top of 1.0.0.

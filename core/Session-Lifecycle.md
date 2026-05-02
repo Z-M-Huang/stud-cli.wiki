@@ -1,6 +1,6 @@
 # Session Lifecycle
 
-> `contractVersion`: **1.0.0**
+> `contractVersion`: **1.1.0**
 
 A session is the unit of stud-cli's work. It has a well-defined sequence of states from start to close, persisted by the active [Session Store](Session-Store).
 
@@ -103,12 +103,21 @@ Shutdown drains in-flight work when possible, writes the final acknowledged snap
 
 ---
 
+## Child sessions (subagents)
+
+A session may open child sessions through the bundled [`delegate` tool](Delegate-Tool) on behalf of its LLM. A child session has its own lifecycle following the same `Idle → Active → {Closed | Halted | Aborted}` shape, but is **ephemeral in v1** — it does not transition through `Persisted` and is not resumed across crashes. The child inherits the parent's mode, provider/model, interactor set, project trust, and `--yolo` posture at spawn; it does not inherit an attached SM. See [Subagent Sessions](Subagent-Sessions) for the full child-session spec.
+
+The orchestrator-session lifecycle here governs only the parent session. Parent-session cancel cascades to every running child session before the parent itself is torn down ([Concurrency and Cancellation](Concurrency-and-Cancellation#cancellation-scopes)).
+
+---
+
 ## Related pages
 
 - [Session Manifest](Session-Manifest)
 - [Persistence and Recovery](Persistence-and-Recovery)
 - [Session Resume](Session-Resume)
 - [Session Store](Session-Store)
+- [Subagent Sessions](Subagent-Sessions)
 
 ---
 
@@ -120,3 +129,10 @@ Shutdown drains in-flight work when possible, writes the final acknowledged snap
 - **Always-core-works resume:** the four manifest fields (`messages`, `smState`, `mode`, `projectRoot`) load unconditionally and core resume never fails due to extension drift.
 - SM backward compatibility across `smState` shape drift is the SM author's concern, not core's.
 - Cross-store resume hard-fail (`Session.ResumeMismatch`) is the only resume-blocking guard alongside corrupt manifests.
+
+### 1.1.0 — Child sessions (subagents)
+
+- New "Child sessions (subagents)" section documents how a session may open child sessions through the bundled [`delegate` tool](Delegate-Tool). Child sessions follow the same `Idle → Active → {Closed | Halted | Aborted}` shape but are **ephemeral in v1** — no `Persisted`, no resume.
+- Cancellation cascade: parent-session cancel cascades to every running child session before parent teardown. Cross-link to [Concurrency and Cancellation § Cancellation scopes](Concurrency-and-Cancellation#cancellation-scopes).
+- Inheritance from parent at spawn: mode, provider/model, interactor set, project trust, `--yolo`, `projectRoot`. Attached SM is **not** inherited.
+- No removal or shape change to existing parent-session lifecycle; additive on top of 1.0.0.
