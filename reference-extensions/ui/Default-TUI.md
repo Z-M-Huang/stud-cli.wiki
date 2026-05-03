@@ -278,9 +278,23 @@ The TUI **is not** the headless path. Headless sessions either attach an SM or r
 
 ---
 
+## Rendering modes
+
+The Default TUI ships with a single rendering mode in v1: the live frame draws inline in the terminal's normal scrollback and is repositioned with cursor-move escapes on each redraw. This is the same approach Ink-based CLIs use by default, and it works for the typical interactive case.
+
+Two known symptoms surface on heavy turns:
+
+- The viewport jumps back to the live frame on every redraw, making it impossible to read earlier transcript while the model is working.
+- Some terminals (the VS Code integrated terminal, tmux, iTerm2 under load) flicker as the redraw rate climbs.
+
+A planned alternative — alternate-screen buffer, fixed viewport, in-app scrolling, mouse capture, transcript-mode search — addresses both. See [Default TUI — Fullscreen rendering mode](Default-TUI-Fullscreen-Mode) for the full design and phased plan. **Not in v1.**
+
+---
+
 ## Related pages
 
 - [UI (contract)](UI)
+- [Default TUI — Fullscreen rendering mode](Default-TUI-Fullscreen-Mode)
 - [Interaction Protocol](Interaction-Protocol)
 - [Event Bus](Event-Bus)
 - [Headless and Interactor](Headless-and-Interactor)

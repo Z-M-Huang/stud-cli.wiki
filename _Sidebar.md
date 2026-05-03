@@ -110,6 +110,7 @@
 
 **UI**
 - [Default TUI](Default-TUI)
+- [Default TUI — Fullscreen rendering mode](Default-TUI-Fullscreen-Mode)
 
 **Session Stores**
 - [Filesystem](Filesystem)
