@@ -56,6 +56,8 @@ A session's required set is computed from:
 
 The session's required set is fixed at session start for the **initial** provider/model choice and re-evaluated on each switch. A provider/model that cannot satisfy `toolCalling: hard` fails the capability check on `/sm attach` and on `/model` or `/provider` switch while an SM is attached.
 
+A [subagent session](Subagent-Sessions) inherits the parent's required capability set at spawn. If the orchestrator's LLM overrides the subagent's `(providerId, modelId)` via the [`delegate` tool](Delegate-Tool)'s `model` arg (see [Subagent Sessions § Model selection](Subagent-Sessions#model-selection)), the new model must satisfy the same set. A mismatch fails the spawn with `Subagent/ModelCapabilityMismatch` **before** any IP request fires — distinct from the `/model` mid-session switch path, which negotiates against the orchestrator session's required set rather than a child's.
+
 ---
 
 ## The negotiation flow

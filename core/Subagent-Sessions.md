@@ -1,6 +1,6 @@
 # Subagent Sessions
 
-> `contractVersion`: **1.0.0**
+> `contractVersion`: **1.1.0**
 
 A **subagent** is an LLM agent running in a child [session](Session-Lifecycle) opened by the bundled [`delegate` tool](Delegate-Tool). The child session has its own LLM transcript and turn loop, but is linked to the parent for: shared interactor set, audit chain, cancellation cascade, and inheritance of mode, provider/model, project trust, and `--yolo` posture. This page is the source of truth for subagent identity, lifecycle, inheritance, the envelope mechanism, IP routing, audit, cancellation, headless behavior, and v1 limitations.
 
@@ -57,7 +57,7 @@ A child session inherits the following from the orchestrator session at the mome
 | Surface | Inherited | Mutation in child? |
 |---|---|---|
 | Security mode (`ask` / `yolo` / `allowlist`) | Yes — same value | No (mode is session-fixed; the parent rule binds the child) |
-| Provider and model | Yes — same `(providerId, modelId)` | No in v1 — per-subagent provider/model selection is out of scope |
+| Provider and model | Yes by default — same `(providerId, modelId)` at spawn. Optionally overridden by the [`delegate` tool](Delegate-Tool)'s `model` arg, validated at spawn against loaded providers and the model's required capability set before any approval prompt fires. See [§ Model selection](#model-selection). | No (model is fixed at spawn within the child's lifetime; the child cannot change it during its turn loop) |
 | Active interactor set | Yes — child's IP requests fan out through the parent's interactors | No |
 | Project trust | Yes — same trust posture for the same project root | No |
 | `--yolo` launch flag | Yes — propagates to the child session | No |
@@ -105,6 +105,52 @@ Once approved:
 ### Why the user, not the LLM, approves
 
 Letting the orchestrator's LLM unilaterally pick a mode-bypassing envelope would be a prompt-injection laundering channel: a compromised orchestrator could call `delegate(requestedEnvelope: ["bash"])` and run arbitrary shell without user awareness. The envelope-approval IP kind closes this channel — the user is the trust principal who decides whether the subagent gets a free hand for the listed tools. `--yolo` is the documented escape valve: in interactive mode it auto-approves tool-trust prompts (including `approveSubagentEnvelope`); in headless mode it auto-approves every Interaction Protocol prompt. See [Headless and Interactor § --yolo escape](Headless-and-Interactor#--yolo-escape) for the precise scope of `--yolo` in each mode.
+
+---
+
+## Model selection
+
+By default, a child session inherits the orchestrator's `(providerId, modelId)` at spawn. The orchestrator's LLM may **override** this by passing a `model` arg to the [`delegate` tool](Delegate-Tool):
+
+```
+delegate(
+  prompt: "...",
+  requestedEnvelope: [...],
+  model: { providerId?: string, modelId: string }
+)
+```
+
+The whole `model` arg is optional. When present, `modelId` is required (a JSON-schema validation rejects an object lacking it); `providerId` may be omitted and falls back to the parent's. When the entire `model` arg is omitted, both fields fall back to the parent's `(providerId, modelId)` so the inherited default applies.
+
+### Validation at spawn — before any approval prompt
+
+The resolved `(providerId, modelId)` is checked **before** core auto-issues `approveSubagentEnvelope`. The check fails fast with a typed result returned to the orchestrator's LLM and **no IP request fires**:
+
+| Check | Failure | Reason |
+|---|---|---|
+| `providerId` resolves to a loaded provider entry in the layered [`settings.json`](Settings-Shape) `providers` map | `Subagent/ModelInvalid` | The orchestrator referenced a provider id that is not configured. |
+| `modelId` is present in the resolved provider's `models[]` list per [Providers](Providers) | `Subagent/ModelInvalid` | The orchestrator referenced a model that the provider does not advertise. |
+| The resolved `(providerId, modelId)` satisfies the subagent's required capability set | `Subagent/ModelCapabilityMismatch` | The override drops a capability the subagent needs. |
+
+The subagent's required capability set is **inherited from the parent** at spawn. At minimum, whenever the `requestedEnvelope` is non-empty, `toolCalling: hard` is required so the child can invoke the envelope's tools (per [Capability Negotiation § Required capabilities](Capability-Negotiation#required-capabilities)). Other capabilities the parent declared as required (e.g., `streaming: hard` from a hook) carry into the child's required set unchanged.
+
+Validation order in `delegate`'s preflight is **depth → model → envelope**. A failed check terminates the call before any of the later steps run.
+
+### Trust principal is still the user
+
+Per-spawn model override does not bypass the user-approval flow. After model and envelope validation pass, core auto-issues `approveSubagentEnvelope` with the **resolved** `(providerId, modelId)` in the request payload (see [Interaction Protocol § approveSubagentEnvelope](Interaction-Protocol#approvesubagentenvelope)). The user sees which model the subagent will run on; the chip and label in the dialog surface this for explicit consent.
+
+The [`delegate` tool's approval-key derivation](Delegate-Tool#approval-key-derivation) includes the resolved `(providerId, modelId)` so that approving "delegate to model X" does not implicitly approve "delegate to model Y" with the same envelope. Different model = different cache key.
+
+### Audit attribution
+
+The `SubagentSpawned` audit record carries the resolved `(providerId, modelId)` verbatim alongside the requested and approved envelopes. A reviewer reading the audit trail sees both the parent's `(providerId, modelId)` and (when overridden) the orchestrator-supplied target. See [Audit Trail § Subagent attribution chain](Audit-Trail#subagent-attribution-chain).
+
+### What model selection does not unlock
+
+- The child is still **read-only** with respect to its model after spawn — it cannot mutate `(providerId, modelId)` mid-run. Mid-run model switching within a subagent is out of v1 scope.
+- The orchestrator's own session `(providerId, modelId)` is unaffected by a `delegate` model override; only the spawned child runs on the override.
+- The [`approveSubagentEnvelope`](Interaction-Protocol#approvesubagentenvelope) prompt is unchanged in shape — the existing `model` field carries the resolved (possibly overridden) value rather than always inheriting from the parent.
 
 ---
 
@@ -230,7 +276,7 @@ Called out so they are not rediscovered in production:
 - **No per-session token / cost budget.** Concurrent subagents amplify provider cost; operators relying on cost ceilings must enforce them at the provider tier.
 - **No persistent child sessions.** Crash loses in-flight subagents; resume reports them aborted.
 - **No per-subagent cancel from the UI.** Only session-level cancel cascades.
-- **No per-subagent provider/model selection.** Inherits from the parent at spawn.
+- **No mid-run model switch within a subagent.** The model is fixed at spawn — either inherited from the parent or chosen by the orchestrator's LLM via the [`delegate` tool](Delegate-Tool)'s `model` arg (see [§ Model selection](#model-selection)) — but it cannot change during the child's turn loop.
 - **No envelope amendment after spawn.** The user cannot grow or shrink the envelope mid-run; if a subagent needs a new tool, the inherited mode gate applies for that call.
 - **No subagent-of-subagent in default config.** Depth cap default is 1.
 
@@ -250,6 +296,7 @@ Each of these is a deliberate v1 scoping decision — the design space is large 
 - [Event Bus](Event-Bus) — `Subagent*` event kinds
 - [Concurrency and Cancellation](Concurrency-and-Cancellation) — cascade, depth and sibling caps
 - [LLM Context Isolation](LLM-Context-Isolation) — child session subject to the same hard ban
+- [Capability Negotiation](Capability-Negotiation) — required capabilities inherited from parent and re-checked on a `model` override
 - [Default TUI](Default-TUI) — Subagents panel and dialog attribution
 
 ---
@@ -269,3 +316,12 @@ Each of these is a deliberate v1 scoping decision — the design space is large 
 - Headless rule unchanged: IP requests emit-and-halt the child's own turn; `delegate` returns a structured `haltStatus`. `--yolo` propagates to the child.
 - Child sessions are ephemeral in v1; in-flight subagents do not survive a crash.
 - Coexistence with attached SMs: orthogonal; subagents do not enter the SM's `Next()` pipeline.
+
+### 1.1.0 — Per-spawn model selection
+
+- The orchestrator's LLM may now override the subagent's `(providerId, modelId)` at spawn via the [`delegate` tool](Delegate-Tool)'s optional `model` arg. Default behavior (inheritance from parent) is unchanged when the arg is omitted.
+- Inheritance row "Provider and model" updated: now reads "Yes by default ... optionally overridden ... validated at spawn."
+- New "Model selection" subsection documents the override shape, the validation order (depth → model → envelope, all before any approval prompt), the typed errors `Subagent/ModelInvalid` and `Subagent/ModelCapabilityMismatch`, and the audit attribution carrying the resolved `(providerId, modelId)`.
+- Limitation "No per-subagent provider/model selection" removed; replaced with "No mid-run model switch within a subagent" (model is still fixed for the child's lifetime once spawned).
+- Added `Capability-Negotiation` to Related pages — the subagent's required capability set is inherited from the parent and re-checked on an override.
+- No removal of pre-existing inheritance, validation order, IP routing, audit chain, or cancellation cascade rules; additive on top of 1.0.0.

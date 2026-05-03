@@ -1,6 +1,6 @@
 # Interaction Protocol
 
-> `contractVersion`: **1.1.0**
+> `contractVersion`: **1.1.1**
 
 The typed request/response channel between core and active UI **interactors**. Used for ask-user, approval, and auth/device-code flows. Sits next to the [event bus](Event-Bus) but is a different shape.
 
@@ -143,7 +143,7 @@ The retry-persistence rule and headless fallback are specified in [Stage Executi
 | `depth` | The child's depth — orchestrator is depth 0; first-level subagents are depth 1. Distinguishes nested-subagent envelope prompts. |
 | `requestedEnvelope` | The list of tool flat-names the orchestrator's LLM proposed. Each name is guaranteed to resolve in the parent's active tool manifest at request mint time (validation rejects unknowns before the request is issued). |
 | `promptSummary` | A redacted, human-readable summary of the orchestrator-supplied subagent task prompt for the interactor to display. The full prompt is held in core and used only at child-session spawn; only the summary crosses the interaction boundary. |
-| `model` | The `(providerId, modelId)` the child will inherit from the parent. Surfaced for transparency; not user-mutable in v1. |
+| `model` | The resolved `(providerId, modelId)` the child will run with — either inherited from the parent or overridden by the [`delegate` tool](Delegate-Tool)'s `model` arg (see [Subagent Sessions § Model selection](Subagent-Sessions#model-selection)). Surfaced for user transparency at envelope approval; not user-mutable from this dialog. |
 
 | Response field | Meaning |
 |---|---|
@@ -230,3 +230,8 @@ Secrets collected via `Auth.Password` or similar are **never** recorded in the a
 - Approval grants envelope-bypass of the **child session's** mode gate for in-envelope tools for the lifetime of that child session; out-of-envelope tools follow the inherited mode gate. Guard hooks still run.
 - Parent-session-level serialization invariant for IP requests originating from concurrent subagents — see [Subagent Sessions § Cross-subagent serialization](Subagent-Sessions#cross-subagent-serialization). No change to per-interactor FIFO or cross-interactor race-to-answer.
 - No removal of pre-existing kinds; additive on top of 1.0.0.
+
+### 1.1.1 — `approveSubagentEnvelope.model` carries the resolved (providerId, modelId)
+
+- Clarification of the existing `model` field on the `approveSubagentEnvelope` request payload. In 1.1.0 the field always reflected the parent's `(providerId, modelId)`. In 1.1.1, the value is the **resolved** `(providerId, modelId)` for the child — either inherited from the parent or overridden by the [`delegate` tool](Delegate-Tool)'s `model` arg per [Subagent Sessions § Model selection](Subagent-Sessions#model-selection). The wire shape and field name are unchanged; only the semantic widens.
+- No new request kinds. No payload shape changes. Patch-version bump.

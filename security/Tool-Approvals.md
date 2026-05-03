@@ -1,6 +1,6 @@
 # Tool Approvals
 
-> `contractVersion`: **1.1.0**
+> `contractVersion`: **1.1.1**
 
 The end-to-end sequence that decides whether a proposed tool call runs: **SM → mode gate (which may prompt the interactor) → guard hooks → execute**, or a deny at any layer. Consolidates the precedence rules scattered across SM, mode, and hook pages into one reference sequence. Interactor approval is part of the approval/mode-gate step; guard hooks run **after** approval is obtained and **before** execute.
 
@@ -189,8 +189,11 @@ The compound approval identity used by the gate, the cache, and the audit trail 
 | `bash` | `{ cmd: "rm -rf /tmp/cache" }` | `bash:rm-rf-*` |
 | `web-fetch` | `{ url: "https://api.github.com/..." }` | `web-fetch:api.github.com` |
 | `read` | `{ path: "docs/index.md" }` | `read:docs/*` |
+| `delegate` | `{ prompt: "...", requestedEnvelope: ["read"], model: { modelId: "haiku" } }` from a parent on `(anthropic, sonnet)` at depth 0 | `delegate:provider=anthropic:model=haiku:depth=0:envelope=read` |
 
 The exact pattern shape is per-tool — tools with destructive variants will derive distinct keys for the destructive form. Tools with simple read shapes may derive a single key over the entire tool surface. The wiki does not prescribe the pattern; the contract requires only the four properties above.
+
+When a tool's approval-key includes operational identity beyond the user-visible args (e.g., the resolved `(providerId, modelId)` for `delegate`), differing identities produce differing keys — the user's trust decision is bound to that identity. The function still satisfies "pure over args" because the canonical identity is populated into the args before `deriveApprovalKey` is invoked. See [Delegate Tool § Approval-key derivation](Delegate-Tool#approval-key-derivation) for the canonical-args pattern that lets `delegate` include the resolved model in its key without breaking purity.
 
 ---
 
@@ -334,3 +337,10 @@ See [Subagent Sessions](Subagent-Sessions) for the full child-session spec.
 - `--yolo` propagation rule: child sessions inherit the parent's `--yolo`, so the envelope auto-approves under `--yolo`.
 - Attribution: every dialog raised on behalf of a child session displays `subagentId`. Audit records carry `parentSessionId`, `subagentId`, `depth` per [Audit Trail](Audit-Trail).
 - No removal or shape change to existing approval rules; additive on top of 1.0.0.
+
+### 1.1.1 — Approval-key may include operational identity (clarification for delegate's per-spawn model selection)
+
+- Clarification of the §Approval-key derivation principle: when a tool's approval-key includes operational identity beyond user-visible args (e.g., the resolved `(providerId, modelId)` for [`delegate`](Delegate-Tool)), differing identities produce differing keys. The user's trust decision is bound to that identity. The function still satisfies the "pure over args" property because the canonical identity is populated into the args before `deriveApprovalKey` is invoked.
+- New table row showing `delegate`'s approval-key shape with a `model` override.
+- Tools-contract `deriveApprovalKey(args)` purity unchanged — the canonical-args pattern is documented in [Delegate Tool § Approval-key derivation](Delegate-Tool#approval-key-derivation).
+- Patch-version bump; no removal or shape change to existing rules.

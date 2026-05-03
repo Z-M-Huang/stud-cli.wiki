@@ -170,6 +170,88 @@ The cascade is `Session → Child Session → Turn → Stage → Tool` per [Conc
 
 ---
 
+## Scenario 5 — Delegation with model override
+
+The parent runs on `(anthropic, sonnet)`. The user asks the orchestrator to "summarize the last commit." The orchestrator decides this is a routine task that can run on a smaller model and delegates with `model: { modelId: "haiku" }`.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as User
+    participant Orch as Orchestrator session<br/>(anthropic, sonnet)
+    participant Core
+    participant TUI as Default TUI
+    participant Child as Child session<br/>(anthropic, haiku)
+
+    U->>Orch: "summarize the last commit"
+    Orch->>Core: tool call delegate(prompt: "Summarize the changes...", requestedEnvelope: ["read"], model: { modelId: "haiku" })
+    Core->>Core: validate depth (passes)
+    Core->>Core: validate model (resolve providerId from parent → anthropic; modelId in anthropic.models[] → ok; capabilities ok)
+    Core->>Core: validate envelope ["read"] subset of parent manifest (passes)
+    Core->>TUI: Approve(delegate, approvalKey="delegate:provider=anthropic:model=haiku:depth=0:envelope=read")
+    TUI->>U: prompt approve delegate (note model)
+    U-->>TUI: approve
+    Core->>TUI: approveSubagentEnvelope(subagentId, envelope=["read"], model=(anthropic, haiku), depth=1, promptSummary)
+    TUI->>U: prompt approve envelope (chip shows "haiku · d1")
+    U-->>TUI: approve
+    Core->>Child: open child session<br/>inherit mode, interactors, trust, --yolo<br/>resolved model = (anthropic, haiku)
+    Note over Child: SubagentSpawned audit<br/>records resolved (anthropic, haiku)
+    Child->>Child: read commit; LLM response: "The commit ..."
+    Note over Child: SubagentCompleted audit
+    Core-->>Orch: tool result { result: "The commit ...", subagentId, transcriptRef }
+    Orch->>U: assistant text: "The commit ..."
+```
+
+**What changed compared to scenario 1:**
+
+- The `delegate` Approve dialog and the `approveSubagentEnvelope` dialog both display the resolved model `(anthropic, haiku)` rather than the parent's `sonnet`. The user sees the override before consenting.
+- The approval-key for `delegate` includes `model=haiku`. A subsequent `delegate(prompt: "...", requestedEnvelope: ["read"])` with no `model` override would derive a different key (`model=sonnet`) and prompt afresh — different model = different trust.
+- The `SubagentSpawned` audit record carries `(anthropic, haiku)` in addition to the envelope. Reviewers see the resolved model on the child.
+- The orchestrator's own session continues running on `(anthropic, sonnet)`; only the child runs on `haiku`.
+
+---
+
+## Scenario 6 — Delegation with invalid model
+
+Same starting point, but the orchestrator's LLM passes a model identifier that is not configured:
+
+```
+delegate(
+  prompt: "Summarize the last commit.",
+  requestedEnvelope: ["read"],
+  model: { modelId: "haiku-omega-7" }
+)
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Orch as Orchestrator session
+    participant Core
+
+    Orch->>Core: tool call delegate(...)
+    Core->>Core: validate depth (passes)
+    Core->>Core: validate model — modelId "haiku-omega-7" not in anthropic.models[]
+    Note over Core: preflight rejects with Subagent/ModelInvalid<br/>NO IP request fires
+    Core-->>Orch: tool result { aborted: { reason: "modelInvalid", subagentId } }
+```
+
+**What the user saw in order:**
+
+1. **Nothing.** No `Approve` dialog for `delegate`; no `approveSubagentEnvelope` dialog; no Subagents panel card. The model-validation failure is a fast, silent reject — the user is never asked to authorize a delegation that cannot run.
+
+**What the orchestrator's LLM saw:**
+
+```json
+{ "aborted": { "reason": "modelInvalid", "subagentId": "..." } }
+```
+
+The orchestrator may retry with a different model identifier (or omit the `model` arg to inherit the parent's). The audit trail records the validation failure but no `SubagentSpawned` because no spawn occurred.
+
+**Why fail before approval, not after:** the user's trust decision authorizes a specific `(model, envelope)` pair. Prompting for a delegation that cannot run is a UX bug and an attention trap. The same principle applies to `Subagent/DepthExceeded`, `Subagent/EnvelopeInvalid`, and `Subagent/ModelCapabilityMismatch` — all reject pre-approval.
+
+---
+
 ## Related pages
 
 - [Subagent Sessions](Subagent-Sessions) — normative architecture
@@ -178,6 +260,7 @@ The cascade is `Session → Child Session → Turn → Stage → Tool` per [Conc
 - [Interaction Protocol](Interaction-Protocol) — `approveSubagentEnvelope` kind
 - [Headless and Interactor](Headless-and-Interactor) — emit-and-halt for subagent IP requests
 - [Audit Trail](Audit-Trail) — `SubagentExecution` audit class
+- [Capability Negotiation](Capability-Negotiation) — required capabilities re-checked on a model override
 - [Default TUI](Default-TUI) — Subagents panel and dialog attribution
 - [Concurrency and Cancellation](Concurrency-and-Cancellation) — cascade and caps
 - [Headless Run](Headless-Run) — the broader headless flow context

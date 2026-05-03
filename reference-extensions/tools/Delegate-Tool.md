@@ -48,6 +48,22 @@ Lets the orchestrator's LLM open a child session that runs a focused sub-task wi
     "label": {
       "type": "string",
       "description": "Optional short human-readable label for the subagent. Surfaces in the TUI subagent panel and on every dialog raised by the subagent. Defaults to a truncation of `prompt`."
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["modelId"],
+      "properties": {
+        "providerId": {
+          "type": "string",
+          "description": "Optional. Defaults to the parent session's active providerId. Must refer to a loaded provider id in the layered settings.json `providers` map."
+        },
+        "modelId": {
+          "type": "string",
+          "description": "Required when `model` is present. Must appear in the resolved provider's `models[]` list."
+        }
+      },
+      "description": "Optional override of the subagent's (providerId, modelId). Default: same as parent. Validated at spawn against the loaded providers' configuration and the model's required capability set before any approval prompt fires. See Subagent Sessions § Model selection."
     }
   }
 }
@@ -56,9 +72,10 @@ Lets the orchestrator's LLM open a child session that runs a focused sub-task wi
 **Validation order:**
 
 1. Depth cap enforced before any other check. A `delegate` call from a session whose `depth` already equals the configured `maxDepth` (default 1) fails immediately with `Subagent/DepthExceeded`. No envelope-approval prompt fires.
-2. Strict-subset envelope validation. Each name in `requestedEnvelope` must resolve in the parent's currently-active tool manifest. Unknown or unavailable names fail with `Subagent/EnvelopeInvalid`. No envelope-approval prompt fires.
-3. The orchestrator's `delegate` tool call itself is approval-gated like any other tool call ([Tool Approvals](Tool-Approvals)). In `mode: ask` the user is prompted to approve the `delegate` invocation; the `approvalKey` derivation includes the `requestedEnvelope` so the same envelope to the same model produces a stable cache key.
-4. Once `delegate` is approved, core auto-issues `approveSubagentEnvelope` (see [Subagent Sessions § Envelope](Subagent-Sessions#envelope)).
+2. Model resolution and validation. Resolve `(providerId, modelId)`: if the `model` arg is omitted, both fall back to the parent's `(providerId, modelId)`; if the `model` arg is present, `modelId` is required by JSON schema (a missing leaf field returns `Validation/InputInvalid`) and `providerId` falls back to the parent's when omitted. Reject with `Subagent/ModelInvalid` if the resolved providerId is not a loaded provider or the resolved modelId is not in that provider's `models[]`. Reject with `Subagent/ModelCapabilityMismatch` if the resolved model does not satisfy the subagent's required capability set inherited from the parent (at minimum `toolCalling: hard` whenever the envelope is non-empty, per [Capability Negotiation § Required capabilities](Capability-Negotiation#required-capabilities)). No envelope-approval prompt fires. See [Subagent Sessions § Model selection](Subagent-Sessions#model-selection) for the full design rationale.
+3. Strict-subset envelope validation. Each name in `requestedEnvelope` must resolve in the parent's currently-active tool manifest. Unknown or unavailable names fail with `Subagent/EnvelopeInvalid`. No envelope-approval prompt fires.
+4. The orchestrator's `delegate` tool call itself is approval-gated like any other tool call ([Tool Approvals](Tool-Approvals)). In `mode: ask` the user is prompted to approve the `delegate` invocation; the `approvalKey` derivation includes the resolved `(providerId, modelId)` and the `requestedEnvelope` so a delegation with a given model and envelope to the same task shape caches as one approval.
+5. Once `delegate` is approved, core auto-issues `approveSubagentEnvelope` (see [Subagent Sessions § Envelope](Subagent-Sessions#envelope)). The IP request payload's `model` field carries the resolved `(providerId, modelId)`, which may differ from the parent's when the orchestrator passed an override.
 
 ---
 
@@ -119,10 +136,14 @@ The orchestrator's LLM sees one of three result shapes: a successful `result`, a
 The `delegate` tool's `deriveApprovalKey(args)` returns a string of the form:
 
 ```
-delegate:depth=<n>:envelope=<sorted tool names joined by '+'>
+delegate:provider=<providerId>:model=<modelId>:depth=<n>:envelope=<sorted tool names joined by '+'>
 ```
 
-For example, `delegate(prompt: "Look up the Linear issue", requestedEnvelope: ["http-request", "read"])` at depth 0 derives the approval key `delegate:depth=0:envelope=http-request+read`. The `prompt` is **not** part of the approval key — different prompts with the same envelope cache as one approval. The approval-key contract requires this: the user is consenting to the **shape of delegation**, not the verbatim task text. The full prompt is still surfaced to the user at the gate, just not used to fragment the cache.
+For example, `delegate(prompt: "Look up the Linear issue", requestedEnvelope: ["http-request", "read"])` from a parent on `(anthropic, sonnet)` at depth 0 derives the approval key `delegate:provider=anthropic:model=sonnet:depth=0:envelope=http-request+read`. The same call with `model: { modelId: "haiku" }` derives `delegate:provider=anthropic:model=haiku:depth=0:envelope=http-request+read` — a **different cache key**, because the user's trust decision is bound to model identity, not just the envelope.
+
+The `prompt` is **not** part of the approval key — different prompts with the same `(provider, model, depth, envelope)` cache as one approval. The approval-key contract requires this: the user is consenting to the **shape of delegation**, not the verbatim task text. The full prompt is still surfaced to the user at the gate, just not used to fragment the cache.
+
+`deriveApprovalKey` is pure-of-args per [Tools § `deriveApprovalKey`](Tools). The `(providerId, modelId)` it reads is the **resolved** pair populated by `delegate`'s preflight validator (which fills in parent fallbacks before the resolver invokes the function). There is no resolver sidechannel; the approval key never contains an `<inherit>` placeholder.
 
 The `approveSubagentEnvelope` request that follows uses its own correlation ID and is not cached — every spawn re-prompts unless `--yolo` is set.
 
@@ -162,8 +183,8 @@ Per [Configuration Scopes](Configuration-Scopes), a project that wants nested de
 
 ## Sensitivity and audit
 
-- `delegate`'s `args` are recorded verbatim in audit per the [Audit Trail § Content vs references](Audit-Trail#content-vs-references) rule for tool arguments. The `requestedEnvelope` is verbatim; the `prompt` text is verbatim subject to the standard per-record truncation budget and token-shape redaction.
-- The subagent the call spawns produces its own audit chain rooted at `SubagentSpawned`, with `parentSessionId` pointing back at the orchestrator session. See [Audit Trail § Subagent attribution chain](Audit-Trail#subagent-attribution-chain).
+- `delegate`'s `args` are recorded verbatim in audit per the [Audit Trail § Content vs references](Audit-Trail#content-vs-references) rule for tool arguments. The `requestedEnvelope` is verbatim; the resolved `model: { providerId, modelId }` is verbatim; the `prompt` text is verbatim subject to the standard per-record truncation budget and token-shape redaction.
+- The subagent the call spawns produces its own audit chain rooted at `SubagentSpawned`, with `parentSessionId` pointing back at the orchestrator session and the resolved `(providerId, modelId)` recorded so reviewers see what model the user authorized. See [Audit Trail § Subagent attribution chain](Audit-Trail#subagent-attribution-chain).
 - The orchestrator's own `delegate` tool call audits as a normal `ToolInvocation` record (no `parentSessionId`, since the orchestrator IS the parent).
 
 ---
@@ -205,6 +226,34 @@ delegate(
 
 User sees the envelope dialog and clicks `deny` (the envelope is too broad for an unattended subagent). The orchestrator's `delegate` tool call resolves with `{ aborted: { reason: "envelopeDenied", subagentId: "..." } }`. The orchestrator's LLM sees the abort and decides what to do — possibly retry with a narrower envelope.
 
+### Delegation with model override
+
+Orchestrator's LLM calls:
+
+```
+delegate(
+  prompt: "Summarize the changes in the last commit.",
+  requestedEnvelope: ["read"],
+  model: { modelId: "haiku" }
+)
+```
+
+The parent runs on `(anthropic, sonnet)`; the orchestrator chooses `haiku` for this sub-task because it is cheaper for a routine summarization. Preflight resolves `(anthropic, haiku)` (providerId inherits from parent), checks that `haiku` is in `anthropic.models[]`, and confirms the inherited capability set is satisfied. The user sees an `approveSubagentEnvelope` dialog showing "Subagent requests envelope `[read]` on model `(anthropic, haiku)`. Task: 'Summarize the changes...'." After approval, the child runs on `haiku`. The `SubagentSpawned` audit records `(anthropic, haiku)` for review.
+
+### Delegation with invalid model
+
+Orchestrator's LLM calls:
+
+```
+delegate(
+  prompt: "...",
+  requestedEnvelope: ["read"],
+  model: { modelId: "haiku-omega-7" }
+)
+```
+
+`haiku-omega-7` is not in any loaded provider's `models[]` list. Preflight rejects with `Subagent/ModelInvalid`; **no IP request fires**; no envelope-approval prompt is shown. The orchestrator's `delegate` tool call resolves with `{ aborted: { reason: "modelInvalid", subagentId: "..." } }`. The orchestrator's LLM sees the abort and may retry with a different model identifier or none.
+
 ### Headless halt
 
 Parent session is launched headless without `--yolo`. Orchestrator's LLM calls `delegate(prompt: "...", requestedEnvelope: [...])`. The `approveSubagentEnvelope` request fires; in headless without `--yolo`, the [uniform emit-and-halt rule](Headless-and-Interactor#headless-behavior-emit-and-halt-q-7) applies. The `delegate` tool call resolves with `{ haltStatus: { requestKind: "approveSubagentEnvelope", correlationId: "...", subagentId: "...", decision: "halt", reason: "headless: no interactor and no --yolo escape" } }`. The orchestrator can surface the halt or fail the turn.
@@ -218,7 +267,7 @@ Same scenario, but parent launched with `--headless --yolo`. The envelope auto-a
 ## Limitations (v1)
 
 - **No subagent-of-subagent by default.** `maxDepth` defaults to 1; configurable upward per project.
-- **No model override per call.** The subagent inherits the parent's `(providerId, modelId)`; per-spawn model selection is out of v1 scope.
+- **Per-call model override at spawn (new in 1.1.0).** The orchestrator's LLM may pass an optional `model` arg to override the subagent's inherited `(providerId, modelId)`. Validated at spawn before any approval prompt fires. Once spawned, the child cannot change its model during its turn loop.
 - **No envelope amendment after spawn.** The user cannot grow or shrink the approved envelope mid-run.
 - **No streaming back to the orchestrator.** The orchestrator's `delegate` tool call resolves only when the subagent reaches a terminal state — the orchestrator does not see the subagent's intermediate output. UIs project the subagent's progress through the [Event Bus](Event-Bus#events-from-inside-a-child-session); the orchestrator's LLM does not.
 - **No persistent / resumable subagents.** Crash loses in-flight subagents; resume reports them aborted via the [Audit Trail](Audit-Trail#subagent-attribution-chain).
