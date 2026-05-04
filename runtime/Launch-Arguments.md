@@ -8,6 +8,8 @@ Flags listed below are referenced across the wiki. Anything not listed here does
 
 > **Launch arguments are runtime-mode toggles only.** Nothing about extension, provider, model, or project identity is settable on the command line — that all lives in [`settings.json`](Settings-Shape). The project root is always `<cwd>/.stud` (see [Project Root](Project-Root)); to target a different project, change directory before launching.
 
+There is also **no CLI flag** for the default-chat continuation budget. That execution policy is configured in `settings.json.runtime.continuation.maxIterations` and defaults to `50`.
+
 ---
 
 ## Fixed launch surface

@@ -22,11 +22,16 @@ Reference only. Normative UI contract in [UI](UI).
 
 Partial customization should target the region system below. Full replacement should implement the [UI contract](UI) directly; it may expose its own renderer-local regions, but it is not required to use the `default-tui` region ABI.
 
+The bundled UI has a two-step startup model:
+
+- **Descriptor / startup surface** — enough to report startup errors and declare that an interactive renderer exists.
+- **Renderer materialization** — the Ink / React renderer loads only when an interactive session actually starts.
+
 ---
 
 ## Visual direction
 
-The bundled TUI uses an Ink / React terminal renderer. The default visual target is a single-column, color-rich "Concept C" layout:
+When materialized, the bundled TUI uses an Ink / React terminal renderer. The default visual target is a single-column, color-rich "Concept C" layout:
 
 ![Default TUI Concept C reference mockup](../../assets/ui/default-tui-concept-c.png)
 

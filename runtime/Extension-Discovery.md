@@ -13,8 +13,9 @@ flowchart LR
     Scan[scan bundled<br/>+ global<br/>+ project] -->|discovered set| Resolve[resolve deps &<br/>layer merge]
     Resolve -->|merged set| Order[order within<br/>categories]
     Order -->|ordered set| Validate[validate shape,<br/>version, config]
-    Validate -->|valid set| Register[register + activate]
-    Register -->|summary| Health[health report]
+    Validate -->|valid set| Register[register descriptors]
+    Register -->|selected / first use| Materialize[materialize + activate runtime]
+    Materialize -->|summary| Health[health report]
 ```
 
 Each stage emits diagnostic events. See [Health and Diagnostics](Health-and-Diagnostics), [Validation Pipeline](Validation-Pipeline).
@@ -143,8 +144,8 @@ Any failing extension is **disabled**; the session continues (Q-3 — `validatio
 
 Registration and activation are separate lifecycle steps:
 
-- **Registered** — the extension's contract is validated and it is known to core.
-- **Activated** — the extension's `activate()` has returned. It can now be routed to.
+- **Registered** — the startup-safe descriptor is validated and known to core. This phase may expose labels, config schemas, capabilities, discovery rules, and other metadata without constructing the heavyweight runtime implementation.
+- **Materialized / Activated** — the executable runtime implementation has been loaded and its `activate()` has returned. It can now be routed to.
 
 Activation respects **active cardinality** rules from [Cardinality and Activation](Cardinality-and-Activation):
 
@@ -152,6 +153,12 @@ Activation respects **active cardinality** rules from [Cardinality and Activatio
 - UI — unlimited subscribers, interactors, and region contributors; roles come from the UI contract.
 - State Machine — one **attached** may drive the session; other loaded SMs remain available but unattached.
 - Session Store — one active.
+
+Bundled implementations may defer materialization until first use. Examples:
+
+- Provider entries register their metadata at startup; the selected provider contract and protocol adapter materialize lazily.
+- Bundled tools register descriptors at startup; heavyweight executors may materialize only when interactive session work first needs the bundled tool set.
+- The default TUI's Ink renderer materializes only when an interactive session actually starts.
 
 ---
 

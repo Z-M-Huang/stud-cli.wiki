@@ -95,6 +95,7 @@ After session start:
 | `DoubleCompactionConfigured` | Validation detected core compaction adjacent to Anthropic provider-native `contextManagement` on the same provider entry. Precedence is core compaction wins. See [Compaction and Memory](Compaction-and-Memory). |
 | `CompactionReasoningDowngraded` | Core compaction summarized reasoning content as ordinary text. The summary is **not** repackaged as a provider-native thinking block. Surfaces fidelity loss. |
 | `CompactionDoubleRan` | Both core compaction and Anthropic `contextManagement` ran on the same turn boundary. Manifest reflects core compaction's view; observability event surfaces potential cost spikes. |
+| `ContinuationLimitExceeded` | The assistant exhausted the configured continuation-round budget for one turn. Earlier tool calls may already have completed successfully; the failure is the absence of another provider continuation, not retroactive tool failure. Default-chat uses `settings.json.runtime.continuation.maxIterations` (default `50`). |
 
 ---
 

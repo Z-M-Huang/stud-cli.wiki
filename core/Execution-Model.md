@@ -74,6 +74,8 @@ The provider may emit multiple tool calls in one response. Core dispatches them 
 
 Approval prompts are **serialized** by core in tool-call order. Each prompt then fans out through the active [interactors](Headless-and-Interactor), and the first response wins — a single UI never faces two approval dialogs at once. See [Parallel Tool Approvals flow](Parallel-Tool-Approvals).
 
+For continuation accounting, that whole batch still belongs to the same continuation round. The round count advances only if core sends the tool results back to the provider and the provider emits another tool-calling response.
+
 ### Streaming
 
 `STREAM_RESPONSE` overlaps with downstream consumers through the [event bus](Event-Bus): tokens are published as they arrive. Tool calls emitted mid-stream are buffered until the provider signals the call is complete, then dispatched to `TOOL_CALL`.

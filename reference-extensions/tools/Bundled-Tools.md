@@ -6,11 +6,13 @@ The default tool set that ships with stud-cli. These tools are sourced from the 
 
 ## What is bundled
 
-stud-cli registers every non-`task-*` tool from agentool at boot:
+stud-cli registers a startup-safe descriptor for every non-`task-*` tool from agentool at boot:
 
 `ask-user`, `bash`, `diff`, `edit`, `glob`, `grep`, `http-request`, `lsp`, `memory`, `multi-edit`, `read`, `sleep`, `tool-search`, `web-fetch`, `web-search`, `write`.
 
 agentool also ships `task-create`, `task-get`, `task-list`, and `task-update`. stud-cli does **not** bundle these by default; a global or project scope may register them.
+
+Descriptor registration is intentionally lighter than executor materialization. Startup only needs the metadata the model and UI consume: tool name, description, approval posture, and argument schema. The executor implementation may load later, when interactive session work first needs the bundled tool set.
 
 [Context-Compaction](Context-Compaction) is bundled too, but is implemented in-tree as a thin wrapper that delegates summarization to agentool's `compactMessages` function. It stays in stud-cli because it must persist its result into session state — see its page.
 

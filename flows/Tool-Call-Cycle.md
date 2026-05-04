@@ -100,6 +100,8 @@ Correlation ID threads all three. See [Audit Trail](Audit-Trail).
 
 After the tool result, core composes a **follow-up request** that includes the tool result in the message history. The provider may respond with plain text (done), more tool calls (continue), or both. The cycle repeats until the model produces a terminal turn.
 
+If the provider keeps asking for more tools, core also enforces the per-turn continuation-round budget from `settings.json.runtime.continuation.maxIterations` (default `50`). The counted unit is the follow-up round, not the number of tools inside one batch, so several successful tools may appear before the turn ends with a continuation-limit error.
+
 ---
 
 ## Related pages

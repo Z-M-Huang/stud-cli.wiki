@@ -37,6 +37,7 @@ classDiagram
         contextProviders : ExtensionsByName
         logging : Logging
         active : ActiveSelectors
+        runtime : RuntimeSettings
     }
     class Env {
         "<name>" : EnvReference
@@ -54,13 +55,21 @@ classDiagram
     }
     class ActiveSelectors {
         provider : string
+        model : string
         sessionStore : string
         attachedSM : string
+    }
+    class RuntimeSettings {
+        continuation : ContinuationSettings
+    }
+    class ContinuationSettings {
+        maxIterations : integer >= 1
     }
     Settings --> Env
     Settings --> SecurityMode
     Settings --> ExtensionsByName
     Settings --> ActiveSelectors
+    Settings --> RuntimeSettings
 ```
 
 Every top-level field is **optional**. A missing field takes its default from the next-lower layer, and ultimately from the bundled layer's defaults.
@@ -212,6 +221,27 @@ Sub-fields:
 | `active.attachedSM` | The attached [State Machine](State-Machines). | Only one SM may be attached at a time; `/sm attach` can change it between turns. |
 
 There is no `active.interactor` selector. UI participation is controlled by the `ui.<name>.disable` / `enabled` configuration for each UI extension. Every enabled UI whose `roles` array includes `interactor` participates in Interaction Protocol fan-out; enabled `region` contributors are composed by their target UI. See [UI](UI) and [Cardinality and Activation](Cardinality-and-Activation).
+
+---
+
+### `runtime`
+
+| | |
+|---|---|
+| **Type** | `object` |
+| **Required** | No |
+| **Default** | `{ continuation: { maxIterations: 50 } }` |
+| **Merge** | Scalar fields: later-layer wins. |
+
+Runtime execution-policy settings that are not selectors and do not identify extensions.
+
+Sub-fields:
+
+| Field | Meaning |
+|---|---|
+| `runtime.continuation.maxIterations` | Maximum default-chat continuation rounds (`TOOL_CALL -> COMPOSE_REQUEST`) one assistant turn may consume before core halts the turn with a safety error. Shared by the top-level session loop and subagent child-session loops. |
+
+This bound counts **continuation rounds**, not individual tool invocations. If one assistant response emits three tool calls, that still counts as **one** round. The next round begins only if core sends those tool results back to the provider and the provider asks for more tools.
 
 ---
 

@@ -12,6 +12,8 @@ Every message the core sends to an LLM goes through a Provider. Providers transl
 
 Providers are extensions because the set of protocols is open. Bundled providers cover common cases; third parties add their own. Core does not hard-code a list of vendors.
 
+At startup, core may work from a **provider descriptor** rather than a fully materialized provider runtime. A descriptor is the startup-safe subset: label, default models, config schema, capability claims, and discovery metadata. The executable contract and protocol adapter may load lazily on first real provider use.
+
 ---
 
 ## Contract shape
@@ -115,12 +117,15 @@ Provider lifecycle follows the common [Extension Lifecycle](Extension-Lifecycle)
 
 | Phase | Provider responsibilities |
 |---|---|
-| `init` | Validate the config, negotiate capabilities, prepare any client handles. |
+| Descriptor registration | Expose startup-safe metadata (`configSchema`, defaults, capability claims, labels) without loading the protocol adapter's SDK stack. |
+| `init` | Materialize the executable contract, validate the selected config, negotiate capabilities, prepare any client handles. |
 | `activate` | Register every entry of `models[]` with the [model registry](Model-Capabilities) as a `(providerId, modelId)` pair; announce presence on the [event bus](Event-Bus). |
 | `deactivate` | Drain in-flight requests; stop accepting new ones. |
 | `dispose` | Close connections, release file handles, clear caches. Idempotent. |
 
 Providers that require interactive auth (device code, OAuth) drive the [Interaction Protocol](Interaction-Protocol) from `init`. A provider that cannot complete `init` is validation-rejected with a clear diagnostic.
+
+Bundled protocol adapters should also be lazy at request time where possible. A provider may materialize its contract during activation while still deferring heavyweight SDK client construction until the first `request(...)` call.
 
 ---
 

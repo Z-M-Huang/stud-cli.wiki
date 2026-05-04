@@ -27,7 +27,7 @@ stateDiagram-v2
 |---|---|
 | `Discovered` | Found during [discovery](Extension-Discovery). |
 | `Validated` | Passed shape, contract-version, core-version, config-schema checks. See [Validation Pipeline](Validation-Pipeline). |
-| `Inited` | `init()` succeeded. Host API context is available. No session work yet. |
+| `Inited` | The executable runtime instance was materialized and `init()` succeeded. Host API context is available. No session work yet. |
 | `Active` | `activate()` succeeded. Participating in the session. |
 | `Deactivated` | `deactivate()` succeeded. Holds state but is not participating. Can be re-activated (e.g., after a reload). |
 | `Disposed` | `dispose()` ran. All resources released. Terminal. |
@@ -39,7 +39,7 @@ stateDiagram-v2
 
 ### `init`
 
-Called once per extension per session after validation. Receives the Host API context. Should:
+Called once per executable runtime instance after validation and materialization. Receives the Host API context. Should:
 
 - Wire up internal state.
 - Read own config from `host.config.readOwn()`.
@@ -50,9 +50,19 @@ Should **not**:
 - Publish events (the event bus is available but session is not yet active).
 - Request interactions (no interactor is bound yet).
 
+### Descriptor registration vs runtime materialization
+
+Validation and registration may operate on a **startup-safe descriptor** instead of the full runtime implementation. This keeps cheap startup paths cheap:
+
+- Providers can expose labels, `configSchema`, defaults, and capability claims without loading SDK-backed protocol adapters.
+- Tools can expose names, descriptions, approval metadata, and argument schemas without loading every executor.
+- UIs can expose the fact that a renderer exists without constructing the renderer at process boot.
+
+Materialization is the point where the real executable implementation is loaded and enters the `init -> activate` part of the lifecycle.
+
 ### `activate`
 
-Called after init. Marks the extension as participating in session work. Now:
+Called after init. Marks the materialized runtime as participating in session work. Now:
 
 - Subscriptions take effect.
 - Tools/Providers/Stores register their active entries.

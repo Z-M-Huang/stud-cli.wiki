@@ -181,8 +181,10 @@ Stages `COMPOSE_REQUEST → SEND_REQUEST → STREAM_RESPONSE → TOOL_CALL` may 
 
 A **loop bound** applies per turn:
 
-- For a default-chat turn, core enforces a session-level loop bound (configurable; default documented on [Configuration Scopes](Configuration-Scopes)). Reaching the bound fires a terminal error.
+- For a default-chat turn, core enforces the session-resolved `settings.json.runtime.continuation.maxIterations` bound. Default: `50`. Reaching the bound fires a terminal error whose message makes it explicit that prior tool calls may already have completed successfully.
 - For an SM stage execution, the stage's `turnCap` is the loop bound. Core checks the counter **at the top of each continuation iteration**, immediately before calling `COMPOSE_REQUEST` for the next LLM turn. If `turnCap` is reached, no new LLM turn is dispatched: in-flight tool calls from the most recent LLM turn complete normally and their results are appended to the stage-local transcript, but those results are **not sent back to the LLM**. `Act` ends with `capHit: true`; `Assert` receives the finalized transcript and decides `ok`, `retry`, or `fail`. See [SM Stage Lifecycle — Act](SM-Stage-Lifecycle#act).
+
+The counted unit is a **continuation round** (`TOOL_CALL -> COMPOSE_REQUEST`), not a tool count. Multiple tool calls emitted by one provider response consume one round together.
 
 `turnCap` is a normal Act-ending branch, **not a turn cancellation.** Strict cancel (triggered by sibling failure or user interrupt) is separate and does not run `Exit`; see [Stage Executions — Strict cancellation](Stage-Executions#strict-cancellation).
 
