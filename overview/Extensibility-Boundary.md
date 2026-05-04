@@ -49,13 +49,14 @@ Every surface below ships with the runtime and **cannot be replaced by an extens
 | **Security modes** | `ask` / `yolo` / `allowlist` are bundled into core. Mode is session-fixed; policy-like gating goes through SM instead | [security/Security-Modes](Security-Modes) |
 | **MCP client** | Core integration. Reads `mcp.json` under scope rules; surfaces tools via Tools contract, resources via Resource Registry, prompts via Prompt Registry | [integrations/MCP](MCP) |
 | **Observability primitives** | Correlation IDs, spans, audit events. Loggers are extensions; the instrumentation itself is not | [operations/Observability](Observability) |
+| **Audit record projection store** | Core-owned in-memory projection over audit records used by runtime diagnostics and child-session recovery. Extensions may emit audit events; they do not replace the projection store | [operations/Observability](Observability), [Subagent Sessions](Subagent-Sessions) |
 | **Discovery and validation pipeline** | The loader is kernel. Extensions declare themselves; they do not redefine how declaration is processed | [runtime/Extension-Discovery](Extension-Discovery), [contracts/Validation-Pipeline](Validation-Pipeline) |
 
 ---
 
 ## Subagent sessions are core, not a new category
 
-[Subagent sessions](Subagent-Sessions) are a core surface — they extend the existing session machinery rather than introducing a new extension category. The bundled [`delegate` tool](Delegate-Tool) is the only sanctioned entry point; it is a [Tools](Tools) extension (category 2 above), bundled in-tree because it integrates with the core child-session machinery and the [`approveSubagentEnvelope`](Interaction-Protocol#approvesubagentenvelope) interaction kind. No new extension category is added; nothing in the table above moves.
+[Subagent sessions](Subagent-Sessions) are a core surface — they extend the existing session machinery rather than introducing a new extension category. The bundled [`delegate` tool](Delegate-Tool) is the only sanctioned entry point; it is a [Tools](Tools) extension (category 2 above), bundled in-tree because it integrates with the core child-session machinery and the [`approveSubagentEnvelope`](Interaction-Protocol#approvesubagentenvelope) interaction kind. No new extension category is added; nothing in the table above moves. The child-session runtime itself, including spawn validation, envelope enforcement, resume-scan recovery, and the in-memory subagent registry, remains core-owned.
 
 The trust principal for subagent envelope authorization is the **user**, via the `approveSubagentEnvelope` Interaction Protocol kind. Letting an extension type pre-authorize subagent envelopes (an extensible "subagent policy" surface) was considered and rejected on the same grounds as security modes — a self-reported capability flag would let any project ship one that approves everything. If richer per-project subagent governance is needed, it goes through a State Machine: the SM can refuse to call `delegate` from its stages, or guard hooks can deny the `delegate` tool call before it spawns.
 
